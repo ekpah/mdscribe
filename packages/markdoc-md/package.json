@@ -70,7 +70,7 @@
 		"check": "bun run build && bun run test && bun run typecheck",
 		"prepack": "bun run build",
 		"test": "bun test",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
 		"@markdoc/markdoc": "^0.5.14",

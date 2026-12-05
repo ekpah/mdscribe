@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ---- Base ----
 FROM oven/bun:1.4.5-slim AS base
 
@@ -9,15 +10,30 @@ COPY . .
 
 # Generate a pruned monorepo containing only app + its transitive workspace deps.
 # Use the project's pinned version so the lockfile parser cannot drift from CI.
-RUN bunx --bun "turbo@$(bun -p 'require("./package.json").devDependencies.turbo')" prune app --docker --out-dir=out
+RUN bunx --bun "turbo@$(bun -p 'require("./package.json").devDependencies.turbo')" prune app --docker --out-dir=out \
+  && bunx --bun "turbo@$(bun -p 'require("./package.json").devDependencies.turbo')" prune @repo/database --docker --out-dir=out-db
 
 # ---- Dependencies ----
 FROM base AS deps
 WORKDIR /app
 
-# Install dependencies from the pruned workspace manifests only.
+# Install dependencies from the pruned workspace manifests only. The cache
+# mount keeps Bun's package cache between builds on the same Docker host.
 COPY --from=pruner /app/out/json/ ./
-RUN bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
+
+# ---- Migration dependencies ----
+# The runtime image only needs drizzle-kit and the database driver for the
+# post-deploy `cd /app/packages/database && bun run migrate` hook, not the
+# app's full dependency tree (~90 MB instead of ~1.2 GB).
+FROM base AS migrator
+WORKDIR /app
+COPY --from=pruner /app/out-db/json/ ./
+RUN printf '[install]\nlinker = "hoisted"\n' > bunfig.toml
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --filter @repo/database --filter '!./' \
+  && rm -rf node_modules/@repo
 
 # ---- Workspace packages ----
 FROM base AS packages
@@ -55,11 +71,15 @@ ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 
 # Build only the app (docs is deployed separately).
 # Run Next directly under Node to avoid Bun worker_threads build issues.
-# Webpack output avoids Turbopack's hashed ESM externals, unsupported by the Bun runner.
+# Turbopack's production output ships its hashed externals as symlinks in
+# .next/node_modules, which the Bun runner resolves; only `next dev` creates
+# them late, so development stays on Webpack. The cache mount keeps Turbopack's
+# build cache between builds on the same Docker host.
 # Page collection imports the DB client, but must not connect to a real database.
 # Scope the placeholder to this command; runtime still requires its own database URL.
-RUN cd apps/app && POSTGRES_DATABASE_URL=postgres://build:build@127.0.0.1:1/build \
-    node ../../node_modules/next/dist/bin/next build --webpack
+RUN --mount=type=cache,target=/app/apps/app/.next/cache \
+    cd apps/app && POSTGRES_DATABASE_URL=postgres://build:build@127.0.0.1:1/build \
+    node ../../node_modules/next/dist/bin/next build --turbopack
 
 # ---- Runner ----
 FROM base AS runner
@@ -90,10 +110,12 @@ COPY --from=pruner --chown=bun:bun /app/LICENSE ./LICENSE
 COPY --from=pruner --chown=bun:bun /app/NOTICE ./NOTICE
 COPY --from=pruner --chown=bun:bun /app/THIRD_PARTY_NOTICES.md ./THIRD_PARTY_NOTICES.md
 
-# Keep the database package plus installed dependencies in the runtime image so
-# Coolify can run the post-deploy Drizzle migration hook.
-COPY --from=builder --chown=bun:bun /app/packages/database ./packages/database
-COPY --from=deps --chown=bun:bun /app/node_modules ./node_modules
+# Keep the database package plus its migration dependencies in the runtime
+# image so Coolify can run the post-deploy Drizzle migration hook. They live in
+# the package's own node_modules so they cannot replace packages traced into
+# the standalone server.
+COPY --from=pruner --chown=bun:bun /app/packages/database ./packages/database
+COPY --from=migrator --chown=bun:bun /app/node_modules ./packages/database/node_modules
 EXPOSE 3000
 
 USER bun

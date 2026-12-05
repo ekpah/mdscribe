@@ -89,8 +89,18 @@ const assertSafeTestConnectionString = (connectionString: string): void => {
 	}
 };
 
-const getTestConnectionString = (): string =>
-	process.env.POSTGRES_DATABASE_URL_TEST ?? DEFAULT_TEST_DATABASE_URL;
+// Under `bun test --parallel`, each worker gets its own database so the
+// per-test TRUNCATE in one worker cannot wipe another worker's rows.
+export const getTestConnectionString = (): string => {
+	const url = parseConnectionString(
+		process.env.POSTGRES_DATABASE_URL_TEST ?? DEFAULT_TEST_DATABASE_URL,
+	);
+	const workerId = process.env.BUN_TEST_WORKER_ID;
+	if (workerId) {
+		url.pathname = `${url.pathname}_w${workerId}`;
+	}
+	return url.toString();
+};
 
 const getAdminConnectionString = (connectionString: string): string => {
 	const url = parseConnectionString(connectionString);
@@ -166,9 +176,10 @@ const resetTestDatabase = async (client: SqlClient): Promise<void> => {
 	await client.unsafe(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
 };
 
-// The suite runs serially (--max-concurrency=1), so a single postgres client is
-// reused across every startTestServer call; per-test isolation comes from the
-// TRUNCATE in resetTestDatabase, not from reconnecting each time.
+// Each test process runs its file's tests serially (--max-concurrency=1), so a
+// single postgres client is reused across every startTestServer call; per-test
+// isolation comes from the TRUNCATE in resetTestDatabase, not from reconnecting
+// each time.
 let cachedConnection: { connectionString: string; client: SqlClient; db: TestDatabase } | null =
 	null;
 let isClosingConnection = false;
@@ -205,7 +216,7 @@ export const startTestServer = async (_testName: string): Promise<TestServer> =>
 	await resetTestDatabase(client);
 
 	return {
-		// The client is shared across the serial suite; the next startTestServer
+		// The client is shared across this process's serial tests; the next startTestServer
 		// truncates, so per-test close has nothing to tear down.
 		close: () => Promise.resolve(),
 		db,

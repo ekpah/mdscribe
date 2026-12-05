@@ -19,7 +19,7 @@
 		"push": "drizzle-kit push",
 		"bootstrap": "bun run bootstrap.ts",
 		"backfill:usernames": "bun run backfill-usernames.ts",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
 		"drizzle-orm": "^0.45.4",

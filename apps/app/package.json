@@ -4,13 +4,13 @@
 	"license": "Apache-2.0",
 	"scripts": {
 		"dev": "bun --bun next dev --webpack -p 3000",
-		"build": "next build --webpack",
+		"build": "next build --turbopack",
 		"start": "bun --bun next start",
 		"lint": "oxlint .",
 		"analyze": "bun --bun next analyze",
 		"db:seed": "bun run scripts/seed.ts",
-		"test": "bun test --max-concurrency=1 __tests__/features __tests__/orpc __tests__/lib",
-		"typecheck": "bun --bun next typegen && tsc --noEmit"
+		"test": "bun test --max-concurrency=1 __tests__/features __tests__/orpc __tests__/lib --parallel",
+		"typecheck": "bun --bun next typegen && bun check --no-script"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

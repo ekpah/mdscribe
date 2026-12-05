@@ -43,10 +43,13 @@ Thank you for your interest in contributing to MDScribe! This guide will help yo
 
    The app runs on `http://localhost:3000`.
 
-The app runs under Bun. Development and production builds use Webpack because
-Turbopack's hashed external ESM module names fail to resolve under Bun on a
-fresh start (including `sharp` and `privatemode-ai`). Docker still builds Next
-under Node for build-worker compatibility; the production server remains Bun.
+The app runs under Bun. The development server uses Webpack because
+Turbopack's dev server creates its hashed external ESM module names (including
+`sharp` and `privatemode-ai`) after Bun has already failed to resolve them.
+Production builds use Turbopack: its build output ships those names as
+symlinks in `.next/node_modules`, which the Bun server resolves. Docker still
+builds Next under Node for build-worker compatibility; the production server
+remains Bun.
 The Privatemode SDK itself does not require switching the app to Node, and is
 loaded only when a Privatemode client is needed.
 

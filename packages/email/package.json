@@ -5,7 +5,7 @@
 	"license": "Apache-2.0",
 	"scripts": {
 		"test": "bun test",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
 		"@react-email/components": "1.0.12",

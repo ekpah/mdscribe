@@ -2,15 +2,12 @@ import { expect, test } from "bun:test";
 
 import { createSqlClient } from "@repo/database/connect";
 
-import { startTestServer } from "../setup";
+import { getTestConnectionString, startTestServer } from "../setup";
 
 test("SQL clients preserve Date inference in overloaded functions outside UTC", async () => {
 	await startTestServer("database-client");
 	// Drizzle replaces timestamp serializers on its client; exercise the raw SQL client.
-	const client = createSqlClient(
-		process.env.POSTGRES_DATABASE_URL_TEST ??
-			"postgres://postgres:postgres@127.0.0.1:5432/mdscribe_test",
-	);
+	const client = createSqlClient(getTestConnectionString());
 	try {
 		await client.begin(async (sql) => {
 			await sql`set local time zone 'Europe/Berlin'`;

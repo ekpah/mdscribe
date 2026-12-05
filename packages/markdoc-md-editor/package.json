@@ -17,7 +17,7 @@
 		"./tiptap-extension/editorNodes/calcTag/calc-tag": "./tiptap-extension/editorNodes/calcTag/calc-tag.ts"
 	},
 	"scripts": {
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
 		"@repo/design-system": "workspace:*",
