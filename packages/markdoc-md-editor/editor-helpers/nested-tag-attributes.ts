@@ -53,7 +53,15 @@ const ELEMENT_KINDS: Record<string, string> = {
 };
 
 /** Tag attributes that case HTML stores verbatim and visitors may change. */
-const SCALAR_ATTRIBUTES = ["description", "formula", "primary", "source", "type", "unit"] as const;
+const SCALAR_ATTRIBUTES = [
+	"description",
+	"formula",
+	"label",
+	"primary",
+	"source",
+	"type",
+	"unit",
+] as const;
 
 const readElementAttributes = (element: Element, kind: string): Attributes => {
 	const attrs: Attributes = Object.fromEntries(

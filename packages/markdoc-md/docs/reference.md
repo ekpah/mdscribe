@@ -339,6 +339,7 @@ If the key is absent, the tag renders an empty value.
 | --- | --- | --- | --- |
 | `primary` | Yes | — | Variable/input key. It may be written as the first positional string. |
 | `type` | No | `string` | Input contract: `string`, `number`, or `date`. |
+| `label` | No | — | Short shared name, such as `"FEV1"` or `"06/26"`. Input UIs show it as the field title instead of `primary`; display tags label rows, legends, and compared values with it. Independent of `description`. |
 | `description` | No | — | Human-readable input guidance/metadata. |
 | `unit` | No | — | Unit metadata. |
 | `round` | No | — | For numeric inputs, rounds the rendered value to this many decimal places. `false` leaves it unrounded. |
@@ -442,6 +443,7 @@ empty value resumes calculation. Switch variables use globally merged case mappi
 | `formula` | Yes | — | Formula evaluated by `fparser`; bracketed names refer to variables. |
 | `primary` | Yes | — | Non-empty stable name for the calculated value. Calculations without child declarations are supported. |
 | `unit` | No | — | Display unit. |
+| `label` | No | — | Short shared name of the result, as on `info`. |
 | `round` | No | `2` | Number of decimal places, from `0` to `100`; `false` disables rounding. |
 | `renderUnit` | No | `false` | Appends `unit` to the result when true. |
 
@@ -449,7 +451,7 @@ empty value resumes calculation. Switch variables use globally merged case mappi
 
 Repeated `info`, `switch`, scalar `condition`, or named `calc` tags with the same `primary` refer to one logical value.
 They share a value domain (`text`, `enum`, `number`, `boolean`, or `date`) and must agree on
-non-empty identity settings: `unit`, `description`, `source`, and `formula`. Repeated enum cases
+non-empty identity settings: `unit`, `label` (on `info` and `calc`), `description`, `source`, and `formula`. Repeated enum cases
 must also agree on their numeric weights.
 
 Numeric `info`, `condition`, and `calc` mentions can share a primary; a categorical `switch` cannot

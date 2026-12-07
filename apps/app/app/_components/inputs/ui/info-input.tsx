@@ -151,6 +151,8 @@ const InfoInput = ({
 		/>
 	) : null;
 
+	// The short name titles the field; the variable name is the fallback.
+	const title = input.attributes.label ?? input.attributes.primary;
 	const descriptionTooltip = <DescriptionTooltip description={input.attributes.description} />;
 
 	// Date input
@@ -158,15 +160,13 @@ const InfoInput = ({
 		return (
 			<div className="w-full max-w-full *:not-first:mt-1" key={`info-${input.attributes.primary}`}>
 				<DatePicker
-					aria-label={`${input.attributes.primary} calendar`}
+					aria-label={`${title} calendar`}
 					className="*:not-first:mt-1"
 					onChange={handleDateChange}
 					value={dateValue}
 				>
 					<div className="flex items-center gap-1.5">
-						<Label className="font-medium text-foreground text-sm">
-							{input.attributes.primary}
-						</Label>
+						<Label className="font-medium text-foreground text-sm">{title}</Label>
 						{descriptionTooltip}
 					</div>
 					<div className="flex">
@@ -212,7 +212,7 @@ const InfoInput = ({
 		return (
 			<div className="w-full max-w-full *:not-first:mt-1" key={`info-${input.attributes.primary}`}>
 				<div className="flex items-center gap-1.5">
-					<Label htmlFor={controlId}>{input.attributes.primary}</Label>
+					<Label htmlFor={controlId}>{title}</Label>
 					{descriptionTooltip}
 				</div>
 				<div className="flex w-full max-w-full rounded-md shadow-xs">
@@ -228,7 +228,7 @@ const InfoInput = ({
 						onBlur={handleNumberBlur}
 						onChange={handleNumberChange}
 						onFocus={handleNumberFocus}
-						placeholder={`${input.attributes.primary} eingeben`}
+						placeholder={`${title} eingeben`}
 						ref={decimalMaskRef}
 						type="text"
 						value={displayValue}
@@ -250,7 +250,7 @@ const InfoInput = ({
 	return (
 		<div className="w-full max-w-full *:not-first:mt-1" key={`info-${input.attributes.primary}`}>
 			<div className="flex items-center gap-1.5">
-				<Label htmlFor={controlId}>{input.attributes.primary}</Label>
+				<Label htmlFor={controlId}>{title}</Label>
 				{descriptionTooltip}
 			</div>
 			<div className="flex w-full max-w-full rounded-md shadow-xs">
@@ -263,7 +263,7 @@ const InfoInput = ({
 					id={controlId}
 					name={input.attributes.primary}
 					onChange={handleTextChange}
-					placeholder={`${input.attributes.primary} eingeben`}
+					placeholder={`${title} eingeben`}
 					type="text"
 					value={displayValue}
 				/>

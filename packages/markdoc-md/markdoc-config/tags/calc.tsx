@@ -11,6 +11,8 @@ import type { RoundValue } from "./helpers/round";
 export interface CalcProps {
 	formula: string;
 	primary?: string;
+	/** Short display name for display tags and input titles. */
+	label?: string;
 	unit?: string;
 	renderUnit?: boolean;
 	round?: RoundValue;

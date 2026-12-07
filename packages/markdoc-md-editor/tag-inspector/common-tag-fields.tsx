@@ -95,68 +95,72 @@ export const CommonTagFields = ({
 			{(
 				[
 					["primary", "Variablenname", "z.B. Herzfrequenz"],
+					["label", "Kurzname (optional)", "z.B. FEV1, 06/26"],
 					["description", "Beschreibung (optional)", "Hinweis für das Ausfüllen"],
 					["source", "Quelle (optional)", "z.B. fhir://Observation..."],
 					["unit", "Einheit (optional)", "z.B. kg, mmHg"],
 				] as const
-			).map(([attribute, label, placeholder]) => (
-				<div className="space-y-1.5" key={attribute}>
-					<Label className="font-medium text-xs" htmlFor={`${id}-${attribute}`}>
-						{label}
-					</Label>
-					<Input
-						className="h-8 text-sm"
-						id={`${id}-${attribute}`}
-						ref={attribute === "primary" ? primaryRef : undefined}
-						placeholder={placeholder}
-						value={
-							attribute === "primary" && primaryDraft !== null
-								? primaryDraft
-								: node.attrs[attribute] || ""
-						}
-						onBlur={attribute === "primary" ? commitRename : undefined}
-						onKeyDown={
-							attribute === "primary"
-								? (event) => {
-										if (event.key === "Enter") {
-											commitRename();
+			)
+				// Only info and calc declare a short name; a switch's options label it.
+				.filter(([attribute]) => attribute !== "label" || "label" in node.attrs)
+				.map(([attribute, label, placeholder]) => (
+					<div className="space-y-1.5" key={attribute}>
+						<Label className="font-medium text-xs" htmlFor={`${id}-${attribute}`}>
+							{label}
+						</Label>
+						<Input
+							className="h-8 text-sm"
+							id={`${id}-${attribute}`}
+							ref={attribute === "primary" ? primaryRef : undefined}
+							placeholder={placeholder}
+							value={
+								attribute === "primary" && primaryDraft !== null
+									? primaryDraft
+									: node.attrs[attribute] || ""
+							}
+							onBlur={attribute === "primary" ? commitRename : undefined}
+							onKeyDown={
+								attribute === "primary"
+									? (event) => {
+											if (event.key === "Enter") {
+												commitRename();
+											}
 										}
-									}
-								: undefined
-						}
-						onChange={(event) => {
-							const { value } = event.target;
-							if (attribute !== "primary") {
-								updateMarkdocTagAttributes(editor, pos, { [attribute]: value || null });
-								return;
+									: undefined
 							}
-							if (!pending.current && typeof node.attrs.primary === "string") {
-								pending.current = {
-									editor,
-									from: node.attrs.primary,
-									kind: node.type.name as MarkdocTagKind,
-									pos,
-									to: null,
-								};
-								setRenameFrom(node.attrs.primary);
-							}
-							if (pending.current) {
-								pending.current.to = value || null;
-							}
-							setPrimaryDraft(value ? null : "");
-							if (value) {
-								updateMarkdocTagAttributes(editor, pos, { primary: value }, { share: false });
-							}
-						}}
-					/>
-					{attribute === "primary" && nameTaken && (
-						<p className="text-muted-foreground text-xs">
-							„{node.attrs.primary}“ wird schon verwendet. Beim Verlassen des Feldes werden beide zu
-							einer Variable zusammengeführt.
-						</p>
-					)}
-				</div>
-			))}
+							onChange={(event) => {
+								const { value } = event.target;
+								if (attribute !== "primary") {
+									updateMarkdocTagAttributes(editor, pos, { [attribute]: value || null });
+									return;
+								}
+								if (!pending.current && typeof node.attrs.primary === "string") {
+									pending.current = {
+										editor,
+										from: node.attrs.primary,
+										kind: node.type.name as MarkdocTagKind,
+										pos,
+										to: null,
+									};
+									setRenameFrom(node.attrs.primary);
+								}
+								if (pending.current) {
+									pending.current.to = value || null;
+								}
+								setPrimaryDraft(value ? null : "");
+								if (value) {
+									updateMarkdocTagAttributes(editor, pos, { primary: value }, { share: false });
+								}
+							}}
+						/>
+						{attribute === "primary" && nameTaken && (
+							<p className="text-muted-foreground text-xs">
+								„{node.attrs.primary}“ wird schon verwendet. Beim Verlassen des Feldes werden beide
+								zu einer Variable zusammengeführt.
+							</p>
+						)}
+					</div>
+				))}
 		</div>
 	);
 };

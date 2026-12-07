@@ -75,14 +75,20 @@ equal(
 );
 
 for (const tag of ["calc", "score"]) {
-	const source = `{% ${tag} primary="result" formula="1" description=${JSON.stringify('A "quoted" result')} source="Observation.value" round=false %}{% /${tag} %}`;
+	const source = `{% ${tag} primary="result" formula="1" label="06/26" description=${JSON.stringify('A "quoted" result')} source="Observation.value" round=false %}{% /${tag} %}`;
 	const first = renderTipTapHTML(source);
 	const reopened = renderTipTapHTML(htmlToMarkdoc(first));
 	equal(reopened, first);
 	const calc = new DOMParser().parseFromString(reopened, "text/html").querySelector("calc");
 	equal(calc?.getAttribute("description") ?? "", 'A "quoted" result');
 	equal(calc?.getAttribute("source") ?? "", "Observation.value");
+	equal(calc?.getAttribute("label") ?? "", "06/26");
 }
+
+equal(
+	htmlToMarkdoc(renderTipTapHTML('{% info "fev1" label="FEV1" type="number" /%}')).trim(),
+	'{% info "fev1" label="FEV1" type="number" /%}',
+);
 
 equal(
 	htmlToMarkdoc('<Details summary="Laborwerte" open="true"><p>Text</p></Details>'),

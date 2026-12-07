@@ -37,6 +37,8 @@ const roundAttribute: SchemaAttribute = {
 const calcTag: NonNullable<Config["tags"]>[string] = {
 	attributes: {
 		description: { required: false, type: String },
+		// Short name for display tags (rows, legends, compared values) and the input title.
+		label: { required: false, type: String },
 		formula: {
 			required: true,
 			type: String,
@@ -178,6 +180,11 @@ const tags: NonNullable<Config["tags"]> = {
 	info: {
 		attributes: {
 			description: {
+				required: false,
+				type: String,
+			},
+			// Short name for display tags (rows, legends, compared values) and the input title.
+			label: {
 				required: false,
 				type: String,
 			},

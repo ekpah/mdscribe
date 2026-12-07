@@ -47,7 +47,7 @@ const asMarkdocTagKind = (name: string): MarkdocTagKind | null =>
 	MARKDOC_TAG_NODE_NAMES.has(name as MarkdocTagKind) ? (name as MarkdocTagKind) : null;
 
 const SHARED_ATTRIBUTES: Record<MarkdocTagKind, ReadonlySet<string>> = {
-	calcTag: new Set(["components", "description", "formula", "primary", "source", "unit"]),
+	calcTag: new Set(["components", "description", "formula", "label", "primary", "source", "unit"]),
 	caseTag: new Set(),
 	// A condition only references variables; its member names and group
 	// metadata are local to each occurrence.
@@ -55,7 +55,7 @@ const SHARED_ATTRIBUTES: Record<MarkdocTagKind, ReadonlySet<string>> = {
 	// A details section has no shared variable identity; label and default
 	// state are local to each occurrence.
 	detailsTag: new Set(),
-	infoTag: new Set(["description", "primary", "source", "type", "unit"]),
+	infoTag: new Set(["description", "label", "primary", "source", "type", "unit"]),
 	switchTag: new Set(["description", "primary", "source", "type", "unit"]),
 };
 
@@ -346,7 +346,7 @@ const mergeSharedCalcComponent = (
 ): Record<string, unknown> => {
 	const sharedKeys =
 		updated.kind === "info"
-			? ["description", "primary", "source", "type", "unit"]
+			? ["description", "label", "primary", "source", "type", "unit"]
 			: ["primary", "source", "type"];
 	return {
 		...current,

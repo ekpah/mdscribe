@@ -609,7 +609,7 @@ const CalcValueField = ({
 		<>
 			<div className="mb-1 flex items-center gap-1.5">
 				<Label className="font-medium text-foreground text-sm" htmlFor={controlId}>
-					{fieldKey}
+					{calculation.attributes.label ?? fieldKey}
 				</Label>
 				<TooltipProvider delay={0}>
 					<Tooltip>
@@ -837,7 +837,7 @@ const CalcReference = ({
 				context={context}
 				trailing={
 					<button
-						aria-label={`${fieldKey} – ursprüngliche Berechnung öffnen`}
+						aria-label={`${calculation.attributes.label ?? fieldKey} – ursprüngliche Berechnung öffnen`}
 						className="inline-flex shrink-0 items-center gap-1 rounded-md px-1 text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 						title="Berechneter Wert – ursprüngliche Berechnung öffnen"
 						type="button"

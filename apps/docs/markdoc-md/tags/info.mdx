@@ -34,7 +34,8 @@ müssen darin übereinstimmen.
 | `primary` | Pflicht | Name der Variable. Kann als erster Wert in Anführungszeichen stehen: `{% info "gewicht" /%}` |
 | `type` | `"string"` | `"string"`, `"number"` oder `"date"`. Bestimmt das Eingabeelement und die [Domäne](/markdoc-md/concepts/variables) der Variable |
 | `unit` | – | Einheit des Werts, zum Beispiel `"kg"` |
-| `description` | – | Hinweis für alle, die das Feld ausfüllen, ob Mensch oder KI |
+| `label` | – | Kurzname, zum Beispiel `"FEV1"` oder `"06/26"`. Eingabefelder zeigen ihn statt des Variablennamens als Titel; Anzeige-Tags beschriften damit Zeilen, Legenden und Vergleichswerte |
+| `description` | – | Hinweis für alle, die das Feld ausfüllen, ob Mensch oder KI. Unabhängig von `label` |
 | `source` | – | Woher sich der Wert abrufen lässt, zum Beispiel ein [`fhir://`-Ausdruck](/markdoc-md/guides/fhir-sources). Der Renderer ruft ihn nicht ab |
 
 ### Nur die Anzeige

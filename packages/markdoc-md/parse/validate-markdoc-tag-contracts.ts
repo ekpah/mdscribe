@@ -32,6 +32,8 @@ export interface VariableContract {
 	description?: string;
 	domain: VariableDomain;
 	formula?: string;
+	/** Short display name of `info`/`calc` for display tags and input titles. */
+	label?: string;
 	/** Canonical shared calc rounding policy; omitted calc round means 2. */
 	round?: string;
 	location?: Location;
@@ -42,7 +44,13 @@ export interface VariableContract {
 }
 
 /** Identity settings that must agree across all mentions of a variable. */
-export type MarkdocContractAttribute = "description" | "formula" | "round" | "source" | "unit";
+export type MarkdocContractAttribute =
+	| "description"
+	| "formula"
+	| "label"
+	| "round"
+	| "source"
+	| "unit";
 
 export interface MarkdocSettingConflict {
 	attribute: MarkdocContractAttribute;
@@ -191,7 +199,7 @@ const toOccurrences = (node: Node): { name: string; occurrence: VariableOccurren
 				domain: deriveInfoDomain(node),
 				location,
 				role: "field",
-				settings: identitySettings(node),
+				settings: { ...identitySettings(node), label: toOptionalString(attributes.label) },
 			};
 		}
 		if (node.tag === "switch") {
@@ -212,6 +220,7 @@ const toOccurrences = (node: Node): { name: string; occurrence: VariableOccurren
 				role: "computed",
 				settings: {
 					formula: toOptionalString(attributes.formula),
+					label: toOptionalString(attributes.label),
 					round: String(attributes.round ?? 2),
 					unit: toOptionalString(attributes.unit),
 				},

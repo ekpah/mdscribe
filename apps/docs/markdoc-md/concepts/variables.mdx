@@ -36,7 +36,7 @@ Er hält fest:
 | Bestandteil | Bedeutung |
 | --- | --- |
 | `domain` | Die Art des Werts: `text`, `number`, `date`, `enum` (die Optionen eines Switch) oder `boolean` |
-| Identitätseinstellungen | `unit`, `description`, `source`, `formula` und das `round` eines Calc. Sie beschreiben den Wert selbst, deshalb müssen alle Verwendungen übereinstimmen |
+| Identitätseinstellungen | `unit`, `label`, `description`, `source`, `formula` und das `round` eines Calc. Sie beschreiben den Wert selbst, deshalb müssen alle Verwendungen übereinstimmen |
 | `roles` | Wie die Vorlage die Variable nutzt: `field` (ein `info`), `selector` (ein `switch` oder `condition`), `computed` (ein `calc`) |
 
 `analyzeMarkdocTemplate(source).variables` liefert die Verträge. Die Validierung meldet eine
@@ -46,7 +46,7 @@ Vorlage, deren Verwendungen sich nicht zu einem Vertrag vereinen lassen.
 
 <Columns cols={2}>
   <Card title="Muss übereinstimmen" icon="lock">
-    `type` (über die Domain), `unit`, `description`, `source`, `formula` und das `round` eines
+    `type` (über die Domain), `unit`, `label`, `description`, `source`, `formula` und das `round` eines
     benannten `calc`. Fehlt eine Einstellung an einer Verwendung, wird sie von einer anderen
     übernommen.
   </Card>

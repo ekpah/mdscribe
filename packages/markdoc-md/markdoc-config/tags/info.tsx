@@ -14,6 +14,8 @@ export interface InfoProps {
 	unit?: string;
 	renderUnit?: boolean;
 	description?: string;
+	/** Short display name for display tags and input titles. */
+	label?: string;
 	source?: string;
 	round?: RoundValue;
 }

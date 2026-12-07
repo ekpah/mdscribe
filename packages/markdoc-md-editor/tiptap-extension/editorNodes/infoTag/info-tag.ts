@@ -27,6 +27,8 @@ export interface InfoTagAttrs {
 	 * Optional description for helper text/tooling
 	 */
 	description: string | null;
+	/** Optional short name for display tags and the input title */
+	label: string | null;
 	/**
 	 * Optional source metadata used by upstream value-population flows
 	 */
@@ -53,6 +55,7 @@ export const InfoTag = Node.create<InfoTagAttrs>({
 					description: attributes.description,
 				}),
 			},
+			label: { default: null, parseHTML: (element) => element.getAttribute("label") },
 			primary: {
 				default: null,
 				parseHTML: (element) => element.getAttribute("primary"),
@@ -136,6 +139,7 @@ export const InfoTag = Node.create<InfoTagAttrs>({
 		];
 	},
 	renderText({ node }: { node: ProseMirrorNode }) {
+		const labelAttribute = node.attrs.label ? ` label=${JSON.stringify(node.attrs.label)}` : "";
 		const descriptionAttribute = node.attrs.description
 			? ` description=${JSON.stringify(node.attrs.description)}`
 			: "";
@@ -144,7 +148,7 @@ export const InfoTag = Node.create<InfoTagAttrs>({
 		const roundAttribute = serializeRoundAttribute(node.attrs.round);
 		const renderUnitAttribute = node.attrs.renderUnit ? " renderUnit=true" : "";
 		const sourceAttribute = node.attrs.source ? ` source=${JSON.stringify(node.attrs.source)}` : "";
-		return `{% info ${JSON.stringify(node.attrs.primary ?? "")}${descriptionAttribute}${typeAttribute}${unitAttribute}${roundAttribute}${renderUnitAttribute}${sourceAttribute} /%}`;
+		return `{% info ${JSON.stringify(node.attrs.primary ?? "")}${labelAttribute}${descriptionAttribute}${typeAttribute}${unitAttribute}${roundAttribute}${renderUnitAttribute}${sourceAttribute} /%}`;
 	},
 
 	selectable: true,

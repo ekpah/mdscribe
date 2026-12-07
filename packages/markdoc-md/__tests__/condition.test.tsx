@@ -212,6 +212,43 @@ describe("condition variables", () => {
 		).toContain("variable-domain-conflict");
 	});
 
+	test("label is shared by info and calc mentions and must agree", () => {
+		const template = (calcLabel: string) =>
+			`{% info "fev1" type="number" /%}{% calc "fev1" formula="[a]" label="${calcLabel}" /%}{% info "fev1" type="number" label="FEV1" /%}`;
+		expect(validateMarkdocTemplate(template("FEV1"))).toEqual([]);
+		expect(
+			buildVariableContracts(Markdoc.parse(template("FEV1"))).contracts.get("fev1")?.label,
+		).toBe("FEV1");
+		expect(validateMarkdocTemplate(template("FEV₁"))).toContainEqual(
+			expect.objectContaining({
+				code: "variable-settings-conflict",
+				conflicts: [
+					expect.objectContaining({
+						attribute: "label",
+						conflictingValue: "FEV1",
+						firstValue: "FEV₁",
+					}),
+				],
+			}),
+		);
+		// Label is independent of description: both may coexist and differ.
+		expect(
+			validateMarkdocTemplate(
+				`{% info "spap_0626" type="number" label="06/26" description="sPAP im Echo vom Juni 2026" /%}`,
+			),
+		).toEqual([]);
+	});
+
+	test("every input of a variable carries the label of any mention", () => {
+		const { inputs, diagnostics } = analyzeMarkdocTemplate(
+			`{% condition "psa" %}{% case lt=4 %}normal{% /case %}{% /condition %}{% calc "ratio" formula="[psa]*2" /%}\n\n{% info "psa" type="number" label="PSA" /%}{% calc "ratio" formula="[psa]*2" label="Quotient" /%}`,
+		);
+		expect(diagnostics).toEqual([]);
+		const byName = new Map(inputs.map((input) => [input.attributes.primary, input]));
+		expect(byName.get("psa")?.attributes).toMatchObject({ label: "PSA" });
+		expect(byName.get("ratio")?.attributes).toMatchObject({ label: "Quotient" });
+	});
+
 	test("calc and condition may share a variable", () => {
 		expect(
 			validateMarkdocTemplate(

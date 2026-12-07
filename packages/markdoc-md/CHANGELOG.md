@@ -4,6 +4,7 @@
 
 ### Added
 
+- `info` and `calc` accept `label`, a short name such as `"FEV1"` or `"06/26"`. It is part of the variable contract like `unit` and `description`: all mentions of a variable must agree, a conflict reports `variable-settings-conflict`, and every extracted input and `VariableContract` of the variable carries it. Input UIs show it as the field title instead of `primary`; display tags label rows, legends, and compared values with it. `description` stays the separate, longer guidance. `htmlToMarkdoc` and the rich editor keep it.
 - `htmlToMarkdoc(html, { renderers })` writes the elements of tags a host adds to the config, keyed by lowercase element name, also inside `switch` and `condition` cases. `HtmlToMarkdocRenderer` is exported from `markdoc-md/editor`.
 - Headless tag hooks `useInfoTag`, `useCalcTag`, and `useBranchTag` (from `markdoc-md/react`) expose each built-in tag's resolved value, display formatting, and case selection, so custom components can change only the markup. The default components use the same hooks. A custom `Switch` or `Condition` renders its selected case, including nested tags, through `selected`.
 - `DynamicMarkdocRenderer` accepts `onVariableChange(name, value)`, available to tag components via `useMarkdocInteraction()`, so custom components such as inline inputs can edit variables.

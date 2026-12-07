@@ -7,6 +7,7 @@ import type {
 const MARKDOC_ATTRIBUTE_LABELS: Record<MarkdocContractAttribute, string> = {
 	description: "Beschreibung",
 	formula: "Formel",
+	label: "Kurzname",
 	round: "Rundung",
 	source: "Quelle",
 	unit: "Einheit",

@@ -181,6 +181,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 		const primaryAttribute = serializeStringAttribute("primary", readAttribute(element, "primary"));
 		const formulaAttribute = ` formula=${quoteMarkdocValue(formula)}`;
 		const unitAttribute = serializeStringAttribute("unit", readAttribute(element, "unit"));
+		const labelAttribute = serializeStringAttribute("label", readAttribute(element, "label"));
 		const descriptionAttribute = serializeStringAttribute(
 			"description",
 			readAttribute(element, "description"),
@@ -191,7 +192,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 			"renderUnit",
 			readAttribute(element, "renderUnit") ?? readAttribute(element, "renderunit"),
 		);
-		return `{% calc${primaryAttribute}${formulaAttribute}${unitAttribute}${descriptionAttribute}${sourceAttribute}${roundAttribute}${renderUnitAttribute} %}${innerContent}{% /calc %}`;
+		return `{% calc${primaryAttribute}${formulaAttribute}${unitAttribute}${labelAttribute}${descriptionAttribute}${sourceAttribute}${roundAttribute}${renderUnitAttribute} %}${innerContent}{% /calc %}`;
 	},
 	case: (element, innerContent) => {
 		const casePrimary = readAttribute(element, "primary") || "";
@@ -255,6 +256,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 	},
 	info: (element) => {
 		const infoPrimary = readAttribute(element, "primary") || "";
+		const labelAttribute = serializeStringAttribute("label", readAttribute(element, "label"));
 		const descriptionAttribute = serializeStringAttribute(
 			"description",
 			readAttribute(element, "description"),
@@ -267,7 +269,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 			readAttribute(element, "renderUnit") ?? readAttribute(element, "renderunit"),
 		);
 		const sourceAttribute = serializeStringAttribute("source", readAttribute(element, "source"));
-		return `{% info ${quoteMarkdocValue(infoPrimary)}${descriptionAttribute}${typeAttribute}${unitAttribute}${roundAttribute}${renderUnitAttribute}${sourceAttribute} /%}`;
+		return `{% info ${quoteMarkdocValue(infoPrimary)}${labelAttribute}${descriptionAttribute}${typeAttribute}${unitAttribute}${roundAttribute}${renderUnitAttribute}${sourceAttribute} /%}`;
 	},
 	// Legacy editor HTML is normalized to canonical calc syntax.
 	score: (element, innerContent) => customMarkdocRenderers.calc?.(element, innerContent) ?? "",

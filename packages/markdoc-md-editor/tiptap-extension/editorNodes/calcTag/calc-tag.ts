@@ -18,6 +18,7 @@ import { CalcTagView } from "./calc-tag-view";
 export interface CalcInfoComponent {
 	description?: string | null;
 	kind: "info";
+	label?: string | null;
 	primary: string;
 	renderUnit?: boolean;
 	round?: number | false | null;
@@ -74,6 +75,7 @@ export const parseCalcComponents = (element: HTMLElement): CalcComponent[] =>
 				{
 					description: child.getAttribute("description"),
 					kind: "info",
+					label: child.getAttribute("label"),
 					primary,
 					...(round === null ? {} : { round }),
 					renderUnit:
@@ -112,6 +114,7 @@ export const renderCalcComponentHtml = (component: CalcComponent): DOMOutputSpec
 			"Info",
 			{
 				description: component.description,
+				label: component.label,
 				primary: component.primary,
 				renderUnit: component.renderUnit ? "true" : null,
 				round: renderRoundAttribute(component.round),
@@ -134,6 +137,7 @@ export const toCalcComponent = (node: ProseMirrorNode): CalcComponent | null => 
 		return {
 			description: node.attrs.description,
 			kind: "info",
+			label: node.attrs.label,
 			primary,
 			...(node.attrs.round === null ? {} : { round: node.attrs.round }),
 			renderUnit: node.attrs.renderUnit,
@@ -252,6 +256,8 @@ export interface CalcTagAttrs {
 	/** Inputs explicitly contained by and referenced from the formula. */
 	components: CalcComponent[];
 	description: string | null;
+	/** Optional short name for display tags and the input title. */
+	label: string | null;
 	source: string | null;
 	/**
 	 * Optional display key for the calculated value
@@ -281,6 +287,7 @@ export const CalcTag = Node.create<CalcTagAttrs>({
 				renderHTML: () => ({}),
 			},
 			description: { default: null, parseHTML: (element) => element.getAttribute("description") },
+			label: { default: null, parseHTML: (element) => element.getAttribute("label") },
 			formula: {
 				default: null,
 				parseHTML: (element) => element.getAttribute("formula"),

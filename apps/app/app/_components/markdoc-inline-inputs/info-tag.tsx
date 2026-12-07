@@ -65,7 +65,9 @@ export const InlineInfo = (props: InfoProps) => {
 	const text = field.draft;
 	const description = props.description ?? contract?.description;
 	const unit = props.unit ?? contract?.unit;
-	const placeholder = isDate ? "TT.MM.JJJJ" : name;
+	// The short name titles the field; the variable name is the fallback.
+	const label = props.label ?? contract?.label ?? name;
+	const placeholder = isDate ? "TT.MM.JJJJ" : label;
 	const dateValue = isDate ? parseDateInput(value) : null;
 
 	return (
@@ -76,7 +78,7 @@ export const InlineInfo = (props: InfoProps) => {
 			isActive={activeTagName === name}
 			kind="info"
 			name={name}
-			title={name}
+			title={label}
 			trigger={({ className, isOpen, onFocus, panelId }) => (
 				// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Pointer users can hit the whole chip; keyboard users reach the input itself.
 				<span
@@ -89,7 +91,7 @@ export const InlineInfo = (props: InfoProps) => {
 				>
 					<input
 						aria-describedby={isOpen ? panelId : undefined}
-						aria-label={name}
+						aria-label={label}
 						className={cn(
 							// Fit the text; browsers without field-sizing use a character estimate.
 							"inline-block w-(--field-width) min-w-[2ch] max-w-full border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-solarized-blue/50 [font:inherit] supports-[field-sizing:content]:w-auto",
@@ -182,7 +184,7 @@ export const InlineInfo = (props: InfoProps) => {
 					{isDate ? (
 						<I18nProvider locale="de-DE">
 							<Calendar
-								aria-label={`${name} im Kalender wählen`}
+								aria-label={`${label} im Kalender wählen`}
 								className="mt-2 -mx-1"
 								defaultFocusedValue={dateValue ?? undefined}
 								onChange={(date) => {

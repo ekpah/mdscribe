@@ -37,6 +37,8 @@ export type InfoInputTagType = BaseInputTag & {
 		type?: "string" | "number" | "date";
 		unit?: string;
 		description?: string;
+		/** Short display name; input UIs show it as the field title instead of `primary`. */
+		label?: string;
 		renderUnit?: boolean;
 		round?: number | false;
 		source?: string;
@@ -88,6 +90,8 @@ export type CalcInputTagType = BaseInputTag & {
 	attributes: {
 		primary: string;
 		formula?: string;
+		/** Short display name; input UIs show it as the field title instead of `primary`. */
+		label?: string;
 		unit?: string;
 		renderUnit?: boolean;
 		round?: number | false;
@@ -406,6 +410,7 @@ const toCalcTag = (node: MarkdocTagNode, children: InputTagType[]): CalcInputTag
 	({
 		attributes: {
 			formula: toKeyPart(node.attributes.formula) || undefined,
+			label: toKeyPart(node.attributes.label) || undefined,
 			primary: toKeyPart(node.attributes.primary),
 			renderUnit:
 				typeof node.attributes.renderUnit === "boolean" ? node.attributes.renderUnit : undefined,
@@ -690,7 +695,7 @@ const applyFieldContracts = (
 		if (input.name !== "Case") {
 			const contract = contracts.get(input.attributes.primary);
 			if (contract) {
-				for (const key of ["unit", "description", "source"] as const) {
+				for (const key of ["unit", "description", "label", "source"] as const) {
 					if (contract[key] !== undefined) {
 						Object.assign(input.attributes, { [key]: contract[key] });
 					}

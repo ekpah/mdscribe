@@ -79,18 +79,19 @@ export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; un
 	const isEditable = !isComputed && (contract?.domain ?? "number") === "number";
 	const unit = contract?.unit ?? fallbackUnit;
 	const override = useCalcOverride(isComputed ? name : undefined, value, value);
+	const label = contract?.label ?? name;
 
 	return (
 		<label className="flex items-center justify-between gap-3 py-2">
 			<span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-				{name}
+				{label}
 				<FieldSourceBadge name={name} value={value} />
 			</span>
 			<span className="flex shrink-0 items-center gap-1">
 				{isEditable ? (
 					<span className={cn(fieldClassName("info", false, false), "inline-flex items-baseline")}>
 						<input
-							aria-label={name}
+							aria-label={label}
 							className={cn(
 								"w-16 border-0 bg-transparent py-0.5 text-right text-solarized-blue tabular-nums outline-none placeholder:text-solarized-blue/50",
 								touchInputClassName,
@@ -115,7 +116,7 @@ export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; un
 					<span className={cn(fieldClassName("calc", false, false), "inline-flex items-baseline")}>
 						<Sigma aria-hidden className="mr-1 inline h-3 w-3 self-center" />
 						<input
-							aria-label={`${name} überschreiben`}
+							aria-label={`${label} überschreiben`}
 							className={cn(
 								"w-16 border-0 bg-transparent py-0.5 text-right text-solarized-violet tabular-nums outline-none placeholder:text-solarized-violet/50",
 								touchInputClassName,
@@ -214,7 +215,7 @@ const CalcResult = ({
 	);
 };
 export const InlineCalc = (props: CalcProps) => {
-	const { name, display, formulaLabel, isPending, value } = useCalcTag(props);
+	const { name, contract, display, formulaLabel, isPending, value } = useCalcTag(props);
 	const shownDisplay = useLayoutValue(display);
 	const shownValue = useLayoutValue(value);
 	const { state } = useFieldState(name);
@@ -230,7 +231,7 @@ export const InlineCalc = (props: CalcProps) => {
 			</>
 		);
 	}
-	const title = name ?? "Berechnung";
+	const title = props.label ?? contract?.label ?? name ?? "Berechnung";
 	// markdoc-md lists the dependencies and evaluates the formula.
 	const dependencies = getFormulaVariables(props.formula);
 
@@ -263,7 +264,7 @@ export const InlineCalc = (props: CalcProps) => {
 								touchInputClassName,
 								"pointer-coarse:scroll-mb-24",
 							)}
-							data-inline-input={title}
+							data-inline-input={name ?? "Berechnung"}
 							data-source={state?.source}
 							data-tag-focus
 							data-unit={props.unit}
