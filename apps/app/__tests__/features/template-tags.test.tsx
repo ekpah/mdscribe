@@ -1,13 +1,24 @@
 import { describe, expect, test } from "bun:test";
 
+import { createTagCatalog, defineTag, variable } from "markdoc-md/config";
 import { renderTipTapHTML } from "markdoc-md/editor";
 import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "markdoc-md/parse";
 import { renderMarkdocAsReact } from "markdoc-md/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { templateTagComponents } from "../../features/template-tags/components";
-import { appMarkdocConfig, validateAppTemplate } from "../../features/template-tags/config";
-import { getTemplateSections, splitSectionOutput } from "../../features/template-tags/sections";
+import {
+	appMarkdocConfig,
+	templateTagCatalog,
+	validateAppTemplate,
+} from "../../features/template-tags/config";
+import {
+	getTemplateAsides,
+	getTemplateSections,
+	isAsideSection,
+	removeAsideSections,
+	splitSectionOutput,
+} from "../../features/template-tags/sections";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
 {% ai %}Hauptdiagnose{% /ai %}
@@ -110,5 +121,118 @@ describe("splitSectionOutput", () => {
 		});
 		expect(splitSectionOutput('{% section id="a" %}Text{% /sec')).toEqual({ a: "Text" });
 		expect(splitSectionOutput('<section id="a">Text</section>')).toEqual({});
+	});
+});
+
+const WITH_ASIDE = `{% section id="anamnese" title="Anamnese" %}
+Text A
+{% /section %}
+
+{% section id="lufu" title="Lungenfunktion" type="aside" %}
+FEV1: {% info "FEV1" type="number" unit="l" /%}
+{% /section %}
+
+{% section id="beurteilung" title="Beurteilung" %}
+Text B
+{% /section %}`;
+
+describe("aside sections", () => {
+	test("a template without type behaves exactly as before", () => {
+		expect(validateAppTemplate(LETTER)).toEqual([]);
+		expect(getTemplateSections(LETTER).map((section) => section.id)).toEqual([
+			"diagnosen",
+			"anamnese",
+		]);
+		expect(getTemplateAsides(LETTER)).toEqual([]);
+		expect(removeAsideSections(LETTER)).toBe(LETTER);
+		expect(renderTemplate(LETTER)).not.toContain("data-markdoc-aside");
+	});
+
+	test("only text sections are letter parts; each aside sits above the next part", () => {
+		expect(validateAppTemplate(WITH_ASIDE)).toEqual([]);
+		expect(getTemplateSections(WITH_ASIDE).map((section) => section.id)).toEqual([
+			"anamnese",
+			"beurteilung",
+		]);
+		expect(getTemplateAsides(WITH_ASIDE)).toEqual([
+			{ before: "beurteilung", id: "lufu", title: "Lungenfunktion" },
+		]);
+		// One text section with an aside is no multi-part letter.
+		const single = WITH_ASIDE.slice(0, WITH_ASIDE.lastIndexOf("\n\n{% section"));
+		expect(getTemplateSections(single)).toEqual([]);
+		expect(getTemplateAsides(single)).toEqual([]);
+	});
+
+	test("model output for an aside id is ignored; the template split can include asides", () => {
+		const output =
+			'{% section id="anamnese" %}A{% /section %}\n{% section id="lufu" type="aside" %}erfunden{% /section %}\n{% section id="beurteilung" %}B';
+		expect(splitSectionOutput(output)).toEqual({ anamnese: "A", beurteilung: "B" });
+		expect(splitSectionOutput(WITH_ASIDE, { asides: true }).lufu).toBe(
+			'FEV1: {% info "FEV1" type="number" unit="l" /%}',
+		);
+	});
+
+	test("removeAsideSections leaves the letter parts without a gap", () => {
+		expect(removeAsideSections(WITH_ASIDE)).toBe(
+			'{% section id="anamnese" title="Anamnese" %}\nText A\n{% /section %}\n\n{% section id="beurteilung" title="Beurteilung" %}\nText B\n{% /section %}',
+		);
+	});
+
+	test("section rules apply to asides: unique ids, top level, a known type", () => {
+		const duplicate = WITH_ASIDE.replace('id="lufu"', 'id="anamnese"');
+		expect(ids(duplicate)).toEqual(["section-duplicate-id"]);
+		expect(ids(WITH_ASIDE.replace('type="aside"', 'type="grafik"'))).toEqual([
+			"attribute-value-invalid",
+		]);
+		expect(
+			ids(
+				'{% section id="a" %}\n{% section id="b" type="aside" %}\nX\n{% /section %}\n{% /section %}',
+			),
+		).toEqual(["section-nested"]);
+	});
+
+	test("an aside renders as a marked working view; editor HTML keeps its type", () => {
+		const html = renderTemplate(WITH_ASIDE);
+		expect(html).toMatch(/<section[^>]*data-markdoc-aside=""[^>]*data-section-id="lufu"/u);
+		expect(html).toContain("Arbeitsansicht");
+		expect(renderTipTapHTML(WITH_ASIDE, { config: appMarkdocConfig })).toContain(
+			'<Section id="lufu" title="Lungenfunktion" type="aside">',
+		);
+	});
+
+	test("an aside-only display tag is valid in an aside, not in a text section or outside sections", () => {
+		const gauge = defineTag({
+			attributes: { value: variable({ domain: "number" }) },
+			description: "Test display tag",
+			asideOnly: true,
+			name: "gauge",
+			render: "Gauge",
+			selfClosing: true,
+		});
+		// The app's own config plus the display tag, checked through Markdoc validation.
+		const config = {
+			...appMarkdocConfig,
+			tags: {
+				...appMarkdocConfig.tags,
+				...createTagCatalog([gauge], { aside: isAsideSection }).tags,
+			},
+		};
+		const placement = (content: string) =>
+			validateMarkdocTemplate(content, config).map((d) =>
+				d.code === "markdoc-schema" ? d.id : d.code,
+			);
+		const tag = '{% gauge value="FEV1" /%}';
+		expect(placement(WITH_ASIDE.replace("FEV1: ", `${tag}\n`))).toEqual([]);
+		expect(placement(WITH_ASIDE.replace("Text A", tag))).toEqual(["tag-aside-only"]);
+		expect(placement(`${tag}\n\n${WITH_ASIDE}`)).toEqual(["tag-aside-only"]);
+	});
+
+	test("the app's tags come from their definitions", () => {
+		expect(templateTagCatalog.definitions.map((definition) => definition.name)).toEqual([
+			"ai",
+			"section",
+		]);
+		expect(appMarkdocConfig.tags?.section?.attributes?.type).toBeDefined();
+		expect(templateTagCatalog.guidance).toHaveLength(1);
 	});
 });

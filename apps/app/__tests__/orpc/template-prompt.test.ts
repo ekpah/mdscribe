@@ -100,3 +100,31 @@ describe("template prompt", () => {
 		expect(first?.content).not.toContain("<entwurf>");
 	});
 });
+
+describe("aside sections in the prompt", () => {
+	const ASIDE = `{% section id="lufu" title="Lungenfunktion" type="aside" %}
+Arbeitsansicht FEV1 {% info "FEV1" /%}
+{% /section %}`;
+	const withAside = `${LETTER.replace('\n\n{% section id="epikrise"', `\n\n${ASIDE}\n\n{% section id="epikrise"`)}`;
+
+	test("the model never sees an aside, its content or its id", () => {
+		const [system, user] = composeTemplatePrompt({
+			notes: "Notizen",
+			template: { ...template, content: withAside },
+		});
+		expect(system?.content).toContain("{% section %}-Abschnitten");
+		expect(user?.content).toContain(LETTER);
+		expect(user?.content).not.toContain("lufu");
+		expect(user?.content).not.toContain("Arbeitsansicht FEV1");
+	});
+
+	test("an aside is not a regeneration target and not part of <dokument>", () => {
+		const [, user] = composeTemplatePrompt({
+			sections: { diagnosen: "Pneumonie", lufu: "Werte" },
+			targetSectionId: "lufu",
+			template: { ...template, content: withAside },
+		});
+		expect(user?.content).not.toContain("<aufgabe>");
+		expect(user?.content).not.toContain("lufu");
+	});
+});

@@ -8,7 +8,20 @@ export interface TemplateSection {
 	title: string;
 }
 
+/** An aside section: a working view rendered above the letter part `before` (or after the last part). */
+export interface TemplateAside extends TemplateSection {
+	before?: string;
+}
+
 const isSection = (node: Node): boolean => node.type === "tag" && node.tag === "section";
+
+/**
+ * `{% section type="aside" %}`: a working view beside the letter, e.g. graphics or
+ * reference values. It is rendered from the inputs, never generated, sent to the
+ * model or copied. A section without `type` is a part of the letter ("text").
+ */
+export const isAsideSection = (node: Node): boolean =>
+	isSection(node) && node.attributes.type === "aside";
 
 const toTemplateSection = (node: Node): TemplateSection => {
 	const id = typeof node.attributes.id === "string" ? node.attributes.id : "";
@@ -16,19 +29,48 @@ const toTemplateSection = (node: Node): TemplateSection => {
 	return { id, title: title || id };
 };
 
-/** The top-level sections of a template in order, or `[]` for a template without sections. */
+const topLevelSections = (content: string): Node[] =>
+	parse(content).children.filter(
+		(node) => isSection(node) && typeof node.attributes.id === "string" && node.attributes.id,
+	);
+
+/**
+ * The letter parts of a template in order, or `[]` for a template without them.
+ * Only text sections count; asides are never generated (see `getTemplateAsides`).
+ */
 export const getTemplateSections = (content: string): TemplateSection[] => {
-	const sections = parse(content)
-		.children.filter(isSection)
-		.map(toTemplateSection)
-		.filter((section) => section.id);
+	const sections = topLevelSections(content)
+		.filter((node) => !isAsideSection(node))
+		.map(toTemplateSection);
 	// A document has two or more sections or none; a sole section is plain text.
 	return sections.length >= 2 ? sections : [];
+};
+
+/** The asides of a multi-part template, each with the letter part it sits above. */
+export const getTemplateAsides = (content: string): TemplateAside[] => {
+	if (getTemplateSections(content).length === 0) {
+		return [];
+	}
+	const asides: TemplateAside[] = [];
+	let pending: TemplateAside[] = [];
+	for (const node of topLevelSections(content)) {
+		if (isAsideSection(node)) {
+			pending.push(toTemplateSection(node));
+			continue;
+		}
+		const before = toTemplateSection(node).id;
+		asides.push(...pending.map((aside) => ({ ...aside, before })));
+		pending = [];
+	}
+	return [...asides, ...pending];
 };
 
 const SECTION_BLOCK = /\{%\s*section\b([^%]*?)%\}([\s\S]*?)\{%\s*\/section\s*%\}/gu;
 const OPEN_SECTION = /\{%\s*section\b([^%]*?)%\}([\s\S]*)$/u;
 const SECTION_ID = /(?:\bid=\s*"([^"]*)"|#([\w-]+))/u;
+// A section with the blank lines after it, so a removed aside leaves no gap.
+const SECTION_BLOCK_WITH_GAP = /\{%\s*section\b([^%]*?)%\}[\s\S]*?\{%\s*\/section\s*%\}\s*/gu;
+const ASIDE_TYPE = /\btype=\s*"aside"/u;
 
 const readSectionId = (attributes: string): string => {
 	const match = SECTION_ID.exec(attributes);
@@ -39,24 +81,37 @@ const readSectionId = (attributes: string): string => {
  * Section texts of a (possibly still streaming) model response, keyed by id.
  * Text outside sections is ignored; a trailing section without its closing tag
  * is included as it grows. A partial closing tag at the very end is held back.
+ * Aside sections are never model output and are skipped unless `asides` is set,
+ * as when splitting a template into the sources of its parts.
  */
-export const splitSectionOutput = (output: string): Record<string, string> => {
+export const splitSectionOutput = (
+	output: string,
+	{ asides = false }: { asides?: boolean } = {},
+): Record<string, string> => {
 	const sections: Record<string, string> = {};
+	const read = (attributes: string) =>
+		!asides && ASIDE_TYPE.test(attributes) ? "" : readSectionId(attributes);
 	let rest = 0;
 	for (const match of output.matchAll(SECTION_BLOCK)) {
-		const id = readSectionId(match[1] ?? "");
+		const id = read(match[1] ?? "");
 		if (id) {
 			sections[id] = (match[2] ?? "").trim();
 		}
 		rest = (match.index ?? 0) + match[0].length;
 	}
 	const open = OPEN_SECTION.exec(output.slice(rest));
-	const id = open ? readSectionId(open[1] ?? "") : "";
+	const id = open ? read(open[1] ?? "") : "";
 	if (open && id) {
 		sections[id] = (open[2] ?? "").replace(/\{%[^%]*%?$/u, "").trim();
 	}
 	return sections;
 };
+
+/** The template without its aside sections, as the model sees it. */
+export const removeAsideSections = (content: string): string =>
+	content.replaceAll(SECTION_BLOCK_WITH_GAP, (block, attributes: string) =>
+		ASIDE_TYPE.test(attributes) ? "" : block,
+	);
 
 /** An empty line between sections, such as the editor's `&nbsp;` paragraph, is not content (trim drops U+00A0). */
 const isBlankParagraph = (node: Node): boolean =>

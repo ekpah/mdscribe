@@ -1,7 +1,7 @@
 // Prompt for generating text straight from a template: one clinical core
 // prompt plus the template itself (content, instructions, examples). All
 // document-specific rules live in the template, so there is no harness.
-import { getTemplateSections } from "@/features/template-tags/sections";
+import { getTemplateSections, removeAsideSections } from "@/features/template-tags/sections";
 import type { TemplateSection } from "@/features/template-tags/sections";
 import { hasContent, toTrimmedString, todaysDateDE } from "@/orpc/scribe/_lib/text";
 import { MARKDOC_TAG_GUIDANCE } from "@/orpc/scribe/context/template/guidance";
@@ -103,7 +103,8 @@ export interface TemplatePromptInput extends Partial<Record<TextInputId, string>
 
 const renderTemplate = (template: TemplatePromptTemplate): string => {
 	const blocks = [
-		`<content>\n${template.content.trim()}\n</content>`,
+		// Asides are rendered by AI Scribe from the inputs; the model never sees them.
+		`<content>\n${removeAsideSections(template.content).trim()}\n</content>`,
 		hasContent(template.information)
 			? `<anweisungen>\n${template.information.trim()}\n</anweisungen>`
 			: "",

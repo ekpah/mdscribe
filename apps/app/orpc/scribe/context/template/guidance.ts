@@ -1,3 +1,5 @@
+import { templateTagCatalog } from "@/features/template-tags/config";
+import { removeAsideSections } from "@/features/template-tags/sections";
 import { hasContent, toTrimmedString } from "@/orpc/scribe/_lib/text";
 import type { TemplateContextInput } from "@/orpc/scribe/context/types";
 
@@ -8,9 +10,10 @@ const TEMPLATE_CONTEXT_USAGE = `Nutze diese Vorlage als primäre Zielstruktur un
 - Inhalte dürfen AUSSCHLIEßLICH aus den bereitgestellten Eingaben und dem Patientenkontext stammen.
 - Übernimm nicht den Titel aus <title>; nutze ihn nur als Kontext und gib keine XML-Tags zurück.`;
 
+// The lines of the app's own tags come from their definitions (`templateTagCatalog`).
 export const MARKDOC_TAG_GUIDANCE = `Markdoc-Tags in der Vorlage sind nur Platzhalterlogik.
 - Gib in der finalen Ausgabe niemals Markdoc-Syntax aus (kein {% ... %}).
-- {% ai %}...{% /ai %} und ((...)): Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.
+${templateTagCatalog.guidance.map((line) => `- ${line}`).join("\n")}
 - {% info ... /%}: durch passenden Wert ersetzen; falls unbekannt: [nicht dokumentiert].
 - {% switch ... %}{% case ... %}{% /switch %}: nur Text des passenden case ausgeben; passt keine Option, den default-Fall (falls vorhanden); falls unklar: [nicht dokumentiert].
 - Bei {% switch ... type="boolean" %} oder type="checkbox": case "true" für wahr, case "false" für falsch verwenden.
@@ -32,7 +35,8 @@ export const renderTemplateContext = (template?: TemplateContextInput | null): s
 	}
 
 	const title = toTrimmedString(template.title);
-	const content = toTrimmedString(template.content);
+	// Asides are rendered by AI Scribe from the inputs; the model never sees them.
+	const content = removeAsideSections(toTrimmedString(template.content)).trim();
 	const examples = toExamples(template.examples);
 	const information = toTrimmedString(template.information);
 

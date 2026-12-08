@@ -10,35 +10,20 @@ import {
 } from "@repo/design-system/components/ui/dropdown-menu";
 import { cn } from "@repo/design-system/lib/utils";
 import { Bot, Ellipsis, Eraser, Redo2, Undo2 } from "lucide-react";
-import { createMdscribeSource } from "markdoc-md/citations";
-import type { CitationRequest, CitationTextSource } from "markdoc-md/citations";
+import type { CitationRequest } from "markdoc-md/citations";
 import type { InputTagType } from "markdoc-md/parse";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CitationPreviewDialog } from "@/app/_components/citation-preview-dialog";
 import { InputContextControls } from "@/app/_components/input-context/input-context-controls";
-import type {
-	InputContextController,
-	InputContextTextContext,
-	UploadedContextFile,
-} from "@/app/_components/input-context/types";
-import { useCitationPreview } from "@/app/_components/use-citation-preview";
-import { trackEvent } from "@/lib/analytics";
+import type { InputContextController } from "@/app/_components/input-context/types";
 import { useSession } from "@/lib/auth-client";
-import type { OcrResult } from "@/lib/ocr-types";
-import { orpc } from "@/lib/orpc";
-import { inputName } from "@/orpc/scribe/prompts/template";
 
-import type {
-	FillInputsAudioFile,
-	FillInputsContextFile,
-	FillInputsInputField,
-	FillInputsResult,
-	TemplateFields,
-} from "./inputs/inputs";
+import type { TemplateFields } from "./inputs/inputs";
 import { collectFillInputFields, useTemplateFields } from "./inputs/inputs";
 import type { InlineFields } from "./markdoc-inline-inputs";
+import { useFillInputs } from "./use-fill-inputs";
 
 /** Where field edits happen: inline tags, their details, and the document step bar. */
 const fieldEditorSelector = "[data-markdoc-input], [data-inline-panel], [data-field-editor]";
@@ -69,17 +54,6 @@ interface InputPreviewSectionProps {
 	toolbarActions?: ReactNode;
 }
 
-const createTextSourceSnapshot = (
-	textContext: InputContextTextContext,
-): ReadonlyMap<string, CitationTextSource> =>
-	new Map(
-		Object.entries(textContext)
-			.filter((entry): entry is [keyof InputContextTextContext, string] =>
-				Boolean(entry[1]?.trim()),
-			)
-			.map(([id, text]) => [createMdscribeSource("input", id), { label: inputName(id), text }]),
-	);
-
 export const InputPreviewSection = ({
 	contentType,
 	edgeTabs,
@@ -95,102 +69,32 @@ export const InputPreviewSection = ({
 	toolbarActions,
 }: InputPreviewSectionProps) => {
 	const [previewPanelElement, setPreviewPanelElement] = useState<HTMLDivElement | null>(null);
-	const citationFilesRef = useRef<ReadonlyMap<string, File>>(new Map());
-	// Submission rotates images into new files with new IDs; cite those, not stale state.
-	const submittedFilesRef = useRef<readonly UploadedContextFile[]>([]);
-	const citationOcrResultsRef = useRef<ReadonlyMap<File, OcrResult>>(new Map());
-	const citationTextSourcesRef = useRef<ReadonlyMap<string, CitationTextSource>>(new Map());
 	const lastReviewedFieldRef = useRef<string | null>(null);
 	const { data: session } = useSession();
 	const isLoggedIn = Boolean(session?.user?.id);
 	const hasInputTags = inputTags.length > 0;
-
-	const inputContextControllerRef = useRef(inputContextController);
-	inputContextControllerRef.current = inputContextController;
 
 	const handlePreviewPanelRef = useCallback((node: HTMLDivElement | null) => {
 		setPreviewPanelElement(node);
 	}, []);
 
 	const {
-		previews: citationPreviews,
-		onOpenChange: handleCitationDialogChange,
-		prefetch: prefetchCitations,
-		selectCitations: handleCitationsSelect,
-	} = useCitationPreview({
-		getSources: useCallback(() => {
-			const ocrResults = citationOcrResultsRef.current;
-			return {
-				files: citationFilesRef.current,
-				getOcrResult: (file: File) => ocrResults.get(file),
-				texts: citationTextSourcesRef.current,
-			};
-		}, []),
+		citationPreview: {
+			previews: citationPreviews,
+			onOpenChange: handleCitationDialogChange,
+			selectCitations: handleCitationsSelect,
+		},
+		fillInputs,
+		setSubmittedFiles,
+	} = useFillInputs({
+		contentType,
+		controller: inputContextController,
+		templateExamples,
+		templateInformation,
 	});
 
-	const handleFillInputs = useCallback(
-		async (
-			inputFields: FillInputsInputField[],
-			audioFiles: FillInputsAudioFile[],
-			textContext: InputContextTextContext,
-			contextFiles: FillInputsContextFile[],
-			onProgress?: (result: FillInputsResult, stage: "decisions" | "values") => void,
-		) => {
-			const textSourceSnapshot = createTextSourceSnapshot(textContext);
-			const submittedFileIds = new Set(contextFiles.map(({ id }) => id));
-			const fileSourceSnapshot = new Map(
-				submittedFilesRef.current
-					.filter(({ id }) => submittedFileIds.has(id))
-					.map(({ file, id }) => [id, file]),
-			);
-			// Citations of early decision-model answers must already be resolvable.
-			const rememberSources = ({ ocrResults }: FillInputsResult) => {
-				inputContextControllerRef.current.setContextFileOcrResults(
-					ocrResults,
-					contextFiles.map(({ id }) => id),
-				);
-				citationFilesRef.current = fileSourceSnapshot;
-				citationOcrResultsRef.current = new Map(
-					contextFiles.flatMap((contextFile, index) => {
-						const file = contextFile.id ? fileSourceSnapshot.get(contextFile.id) : undefined;
-						const ocrResult = ocrResults[index] ?? contextFile.ocrResult;
-						return file && ocrResult ? [[file, ocrResult] as const] : [];
-					}),
-				);
-				citationTextSourcesRef.current = textSourceSnapshot;
-			};
-			let complete: FillInputsResult | undefined;
-			const events = await orpc.scribe.fillInputsStream.call({
-				audioFiles,
-				contextFiles,
-				inputFields,
-				templateExamples,
-				templateInformation,
-				textContext,
-			});
-			for await (const event of events) {
-				rememberSources(event);
-				if (event.stage === "complete") {
-					complete = event;
-				} else {
-					onProgress?.(event, event.stage);
-				}
-			}
-			if (!complete) {
-				throw new Error("Die Antwort ist unvollständig.");
-			}
-			trackEvent(`${contentType}-filled-with-ai`);
-			// Locate document citations right away, so opening one does not wait.
-			prefetchCitations(
-				Object.values(complete.suggestions).flatMap(({ citations }) => citations ?? []),
-			);
-			return complete;
-		},
-		[contentType, prefetchCitations, templateExamples, templateInformation],
-	);
-
 	const fields = useTemplateFields(inputTags, {
-		onFillInputs: isLoggedIn ? handleFillInputs : undefined,
+		onFillInputs: isLoggedIn ? fillInputs : undefined,
 	});
 	const { reset, setValue, clearHandlers, states, values, fieldSources, undo, redo } = fields;
 
@@ -288,7 +192,7 @@ export const InputPreviewSection = ({
 				closeOnSubmit
 				controller={inputContextController}
 				onSubmit={async ({ audioFiles, contextFiles, preparedContextFiles, textContext }) => {
-					submittedFilesRef.current = preparedContextFiles;
+					setSubmittedFiles(preparedContextFiles);
 					await fields.fill?.(audioFiles, textContext, contextFiles);
 				}}
 				// Panels open over the preview at every width, so the bar keeps its buttons in place.

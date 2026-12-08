@@ -170,3 +170,22 @@ for (const [draft, expected] of [
 
 document.documentElement.dataset.clipboardTest =
 	"PASS: four clipboard fixtures, stylesheet-free paste, and helper-generated code/citation copying";
+
+// Asides are a working view beside the letter: copying leaves them out of both formats.
+const withAside = document.createElement("div");
+withAside.innerHTML = renderToStaticMarkup(
+	renderMarkdocAsReact(
+		'{% section id="a" title="A" %}\nAlpha\n{% /section %}\n\n{% section id="x" title="Werte" type="aside" %}\nNur Ansicht\n{% /section %}\n\n{% section id="b" title="B" %}\nBeta\n{% /section %}',
+		{ components: templateTagComponents, config: appMarkdocConfig, layout: "template" },
+	),
+);
+document.body.append(withAside);
+try {
+	const { html, text } = getRenderedClipboardContent(withAside);
+	equal(text.includes("Nur Ansicht") || text.includes("Arbeitsansicht"), false);
+	equal(text.includes("Alpha") && text.includes("Beta"), true);
+	equal(html.includes("data-markdoc-aside"), false);
+	equal(withAside.querySelectorAll("[data-markdoc-aside]").length, 1);
+} finally {
+	withAside.remove();
+}

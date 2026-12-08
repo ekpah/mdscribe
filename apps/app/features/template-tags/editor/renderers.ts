@@ -12,6 +12,8 @@ export const templateTagRenderers: Record<string, HtmlToMarkdocRenderer> = {
 	section: (element, innerContent) => {
 		const title = element.getAttribute("title");
 		const titleAttribute = title ? ` title=${quote(title)}` : "";
-		return `{% section id=${quote(element.getAttribute("id") ?? "")}${titleAttribute} %}\n${innerContent}{% /section %}\n\n`;
+		const type = element.getAttribute("type");
+		const typeAttribute = type ? ` type=${quote(type)}` : "";
+		return `{% section id=${quote(element.getAttribute("id") ?? "")}${titleAttribute}${typeAttribute} %}\n${innerContent}{% /section %}\n\n`;
 	},
 };

@@ -82,6 +82,14 @@ export {
 } from "./render/utils/citation-source";
 export type { CitationSourceReference } from "./render/utils/citation-source";
 export { markdocConfig } from "./markdoc-config";
+export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
+export type {
+	TagCatalog,
+	TagCatalogOptions,
+	TagDefinition,
+	TagVariableAttribute,
+	TagVariableReference,
+} from "./markdoc-config/define-tag";
 export { sanitizeMarkdocForRendering } from "./render/utils/sanitize-markdoc-for-rendering";
 export { inspectMarkdocSources, resolveMarkdocSources } from "./sources/resolve-markdoc-sources";
 export type {

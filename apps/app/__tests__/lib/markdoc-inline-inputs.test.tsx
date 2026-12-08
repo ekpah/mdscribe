@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
+import { parseMarkdocToInputs } from "markdoc-md/parse";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { inlineInputComponents } from "../../app/_components/markdoc-inline-inputs";
+import { collectFillInputFields } from "../../app/_components/inputs/inputs";
+import {
+	InlineFieldsProvider,
+	inlineInputComponents,
+} from "../../app/_components/markdoc-inline-inputs";
+import type { InlineFields } from "../../app/_components/markdoc-inline-inputs";
+import { templateTagComponents } from "../../features/template-tags/components";
+import { appMarkdocConfig } from "../../features/template-tags/config";
 
 const markdocContent = `{% switch "symptom" %}{% case "none" %}No symptoms{% /case %}{% case "present" %}Symptoms for {% info "days" type="number" /%} days{% /case %}{% /switch %}
 
@@ -54,5 +62,58 @@ describe("inline template inputs", () => {
 		expect(html).toContain("93 kg / 181 cm: 28.4 kg/m²");
 		expect(html).not.toContain("<input");
 		expect(html).not.toContain("<button");
+	});
+});
+
+describe("inline inputs in an aside", () => {
+	const content = `{% section id="befund" title="Befund" %}
+Gewicht: {% info "weight" type="number" /%}
+{% /section %}
+
+{% section id="werte" title="Werte" type="aside" %}
+Gewicht {% info "weight" type="number" unit="kg" renderUnit=true /%}, FEV1 {% info "FEV1" type="number" /%}
+{% /section %}
+
+{% section id="beurteilung" title="Beurteilung" %}
+Stabil
+{% /section %}`;
+	const fields: InlineFields = {
+		clearValue: () => {},
+		setValue: () => {},
+		showSources: () => {},
+		states: {
+			weight: {
+				citations: [{ quote: "93 kg", source: "mdscribe://input/background" }],
+				source: "ai",
+			},
+		},
+	};
+	const html = renderToStaticMarkup(
+		<InlineFieldsProvider value={fields}>
+			<DynamicMarkdocRenderer
+				components={{ ...inlineInputComponents, ...templateTagComponents }}
+				config={appMarkdocConfig}
+				markdocContent={content}
+				onVariableChange={() => {}}
+				variables={{ weight: 93 }}
+			/>
+		</InlineFieldsProvider>,
+	);
+	const aside = html.slice(
+		html.indexOf("data-markdoc-aside"),
+		html.indexOf('data-section-id="beurteilung"'),
+	);
+
+	test("aside fields are the same editable inline inputs as in letter parts", () => {
+		expect(html.slice(0, html.indexOf("data-markdoc-aside"))).toContain('aria-label="weight"');
+		expect(aside).toContain('aria-label="weight"');
+		expect(aside).toContain('aria-label="FEV1"');
+	});
+
+	test("one fill run covers fields that appear only in an aside", () => {
+		const labels = collectFillInputFields(
+			parseMarkdocToInputs(content, appMarkdocConfig),
+		).fields.map(({ label }) => label);
+		expect(labels).toEqual(["weight", "FEV1"]);
 	});
 });

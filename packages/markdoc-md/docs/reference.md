@@ -19,7 +19,7 @@ React for parsing, validation, citation resolution, or FHIR source evaluation.
 | Import | Purpose | Runtime |
 | --- | --- | --- |
 | `markdoc-md` | Headless config, validation, input analysis, source and citation helpers | Node or browser |
-| `markdoc-md/config` | Default Markdoc schema | Node or browser |
+| `markdoc-md/config` | Default Markdoc schema and the `defineTag` tag catalog | Node or browser |
 | `markdoc-md/parse` | Input analysis, validation, and boolean coercion | Node or browser |
 | `markdoc-md/citations` | Source parsing and injectable citation resolvers | Browser-oriented; HTTPS/FHIR work in Node |
 | `markdoc-md/sources` | FHIRPath-backed input source evaluation | Node or browser |
@@ -122,6 +122,64 @@ const markdoc = htmlToMarkdoc(html, {
 ```
 
 Renderers are keyed by lowercase element name and also apply inside `switch` and `condition` cases.
+
+### Tag definitions and catalogs
+
+Instead of writing a schema, a component name, placement rules, and model guidance separately, a host
+can declare each tag once with `defineTag` and collect its tags with `createTagCatalog`. Templates never
+bring code: only tags the host registers exist.
+
+```ts
+import { createTagCatalog, defineTag, markdocConfig, variable } from "markdoc-md/config";
+import { validateMarkdocTemplate } from "markdoc-md/parse";
+
+const gauge = defineTag({
+  name: "gauge",
+  description: "Shows a measured value against its range.",
+  asideOnly: true,
+  selfClosing: true,
+  attributes: { value: variable({ domain: "number" }) },
+  render: "Gauge", // the host's component map supplies the component
+  prompt: "{% gauge /%}: display only; never output.",
+});
+const scale = defineTag({ name: "scale", description: "Bands.", children: ["band"], render: "Scale" });
+const band = defineTag({ name: "band", description: "One band.", selfClosing: true, render: "Band" });
+
+const catalog = createTagCatalog([gauge, scale, band], {
+  // Which container counts as an aside is the host's decision.
+  aside: (node) => node.type === "tag" && node.tag === "panel",
+});
+
+const config = { ...markdocConfig, tags: { ...markdocConfig.tags, ...catalog.tags } };
+const diagnostics = validateMarkdocTemplate(source, config); // includes placement errors
+```
+
+`TagDefinition` fields:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Markdoc tag name. Names must be unique within a catalog. |
+| `description` | One line for docs; becomes the schema's `description`. |
+| `asideOnly` | The tag may only stand inside a node the catalog's `aside` option accepts, at any depth. |
+| `children` | Tags allowed directly inside this one; unset allows any. Every tag listed in some definition's `children` becomes child-only: it may stand only directly inside a tag that lists it (non-tag nodes such as paragraphs and list items in between do not count). |
+| `content` | Markdoc node types allowed as children, Markdoc's schema `children`. |
+| `attributes` | Markdoc attribute schemas. `variable({ domain })` marks an attribute that names a variable the tag only reads. |
+| `selfClosing`, `inline`, `transform`, `validate` | Passed to the Markdoc schema; `validate` holds whole-node rules, e.g. across children. |
+| `render` | Component name, resolved through the host's component map. |
+| `prompt` | Guidance line for a model; tags without one are not described. |
+
+Placement is part of Markdoc validation. Each generated schema's `validate` runs the definition's own
+`validate` and then checks, from Markdoc's `config.validation.parents`, whether the tag stands in an
+aside (`tag-aside-only`) and directly inside one of its parents (`tag-parent-invalid`); a tag with
+`children` also checks the nearest tags inside it (`tag-child-invalid`, located at the child), which
+catches tags outside the catalog, such as `info`. All three surface through `validateMarkdocTemplate`
+with the merged config as `markdoc-schema` errors.
+
+A catalog returns:
+
+- `tags`: the Markdoc `Config["tags"]` entries, with the placement rules above.
+- `guidance`: every definition's `prompt`, in catalog order.
+- `variableReferences(content)`: each variable a `variable()` attribute names, with its tag, attribute, and domain. These references do not yet take part in `buildVariableContracts` or input extraction; a host that needs them as inputs reads them here.
 
 For `info`, `switch`, and `case`, the first positional string is the `primary` attribute. These two
 `info` forms are therefore equivalent:

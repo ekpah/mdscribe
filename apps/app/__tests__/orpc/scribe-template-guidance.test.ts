@@ -22,3 +22,19 @@ describe("Scribe template helpers", () => {
 		expect(fallbackContextValue).toContain("<title>\nStandardstruktur Entlassbrief\n</title>");
 	});
 });
+
+describe("template context", () => {
+	test("leaves aside sections out and lists the app tags from their definitions", () => {
+		const context = renderTemplateContext({
+			content:
+				'{% section id="a" %}\nA\n{% /section %}\n\n{% section id="x" type="aside" %}\nGeheim\n{% /section %}\n\n{% section id="b" %}\nB\n{% /section %}',
+			examples: [],
+			title: "Brief",
+		});
+		expect(context).not.toContain("Geheim");
+		expect(context).toContain('{% section id="b" %}');
+		expect(context).toContain(
+			"- {% ai %}...{% /ai %} und ((...)): Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.\n- {% info",
+		);
+	});
+});

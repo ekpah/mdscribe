@@ -2,18 +2,33 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { Kbd } from "@repo/design-system/components/ui/kbd";
-import { Check, Copy, FileText, LoaderCircle } from "lucide-react";
+import { Check, Copy, FileText, ListChecks, LoaderCircle } from "lucide-react";
+import { parseMarkdocToInputs } from "markdoc-md/parse";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { CitationPreviewDialog } from "@/app/_components/citation-preview-dialog";
 import { useCase } from "@/app/_components/input-context/case-context";
 import { InputContextControls } from "@/app/_components/input-context/input-context-controls";
-import type { InputContextSubmission } from "@/app/_components/input-context/types";
+import type {
+	InputContextController,
+	InputContextSubmission,
+} from "@/app/_components/input-context/types";
+import { useTemplateFields } from "@/app/_components/inputs/inputs";
+import {
+	InlineFieldsProvider,
+	inlineInputComponents,
+} from "@/app/_components/markdoc-inline-inputs";
+import type { InlineFields } from "@/app/_components/markdoc-inline-inputs";
 import { useCitationPreview } from "@/app/_components/use-citation-preview";
+import { useFillInputs } from "@/app/_components/use-fill-inputs";
 import { TemplateNavigation } from "@/app/templates/_components/template-navigation";
+import { templateTagComponents } from "@/features/template-tags/components";
+import { appMarkdocConfig } from "@/features/template-tags/config";
 import { copyToClipboard, getRenderedClipboardContent } from "@/lib/rendered-clipboard";
+import { USER_MESSAGES } from "@/lib/user-messages";
 
 import { DoctorsNoteAgentPanel } from "./doctors-note-agent-panel";
 import { DoctorsNoteSection } from "./doctors-note-section";
@@ -28,8 +43,140 @@ import {
 
 const SECTION_MIN_HEIGHT = 200;
 
+/** A `{% section type="aside" %}`: a working view rendered from the template, never generated. */
+interface DoctorsNoteAside {
+	/** The letter part it sits above; the end of the letter when unset. */
+	before?: string;
+	id: string;
+	label: string;
+	template: string;
+}
+
+const asideComponents = { ...inlineInputComponents, ...templateTagComponents };
+
+/**
+ * Shows an aside's template with the template's field values as inline inputs,
+ * exactly like the template page.
+ */
+const AsideView = ({
+	aside,
+	fields,
+	values,
+}: {
+	aside: DoctorsNoteAside;
+	fields: InlineFields;
+	values: Record<string, unknown>;
+}) => (
+	<InlineFieldsProvider value={fields}>
+		<DynamicMarkdocRenderer
+			// As wide as the letter parts, not prose width.
+			className="prose prose-slate prose-sm max-w-none"
+			components={asideComponents}
+			config={appMarkdocConfig}
+			layout="template"
+			markdocContent={`{% section id="${aside.id}" title=${JSON.stringify(aside.label)} type="aside" %}\n${aside.template}\n{% /section %}`}
+			onVariableChange={fields.setValue}
+			variables={values}
+		/>
+	</InlineFieldsProvider>
+);
+
+const NO_ASIDES: DoctorsNoteAside[] = [];
+
+/** The whole template, whose fields one fill run fills for the asides. */
+interface DoctorsNoteFieldTemplate {
+	content: string;
+	examples: string[];
+	information: string;
+}
+
+/**
+ * One set of field values for the template, filled from the case with the same
+ * fill run as the template page; the asides show them.
+ */
+const useAsideFields = (
+	fieldTemplate: DoctorsNoteFieldTemplate | undefined,
+	inputContext: InputContextController,
+) => {
+	const inputTags = useMemo(
+		() => (fieldTemplate ? parseMarkdocToInputs(fieldTemplate.content, appMarkdocConfig) : []),
+		[fieldTemplate],
+	);
+	const { citationPreview, fillInputs, setSubmittedFiles } = useFillInputs({
+		contentType: "template",
+		controller: inputContext,
+		templateExamples: fieldTemplate?.examples,
+		templateInformation: fieldTemplate?.information,
+	});
+	const { clearHandlers, fill, setValue, states, values } = useTemplateFields(inputTags, {
+		onFillInputs: fillInputs,
+	});
+	const { selectCitations } = citationPreview;
+	const inlineFields = useMemo<InlineFields>(
+		() => ({
+			clearValue: (key) => clearHandlers[key]?.(),
+			setValue,
+			showSources: selectCitations,
+			states,
+		}),
+		[clearHandlers, selectCitations, setValue, states],
+	);
+	const [isFilling, setIsFilling] = useState(false);
+	const fillFromCase = useCallback(async () => {
+		setIsFilling(true);
+		try {
+			const submission = await inputContext.prepareSubmission();
+			setSubmittedFiles(submission.preparedContextFiles);
+			await fill?.(submission.audioFiles, submission.textContext, submission.contextFiles);
+		} catch (error) {
+			toast.error(
+				error instanceof Error && error.message ? error.message : USER_MESSAGES.unknownError,
+			);
+		}
+		setIsFilling(false);
+	}, [fill, inputContext, setSubmittedFiles]);
+	return {
+		citationPreview,
+		fillFromCase,
+		hasFields: inputTags.length > 0,
+		inlineFields,
+		isFilling,
+		values,
+	};
+};
+
+/** Fills the template's fields from the sources, for the asides. */
+const FillFieldsButton = ({
+	disabled,
+	isFilling,
+	onFill,
+}: {
+	disabled: boolean;
+	isFilling: boolean;
+	onFill: () => void;
+}) => (
+	<Button
+		disabled={disabled || isFilling}
+		onClick={onFill}
+		size="sm"
+		title="Felder der Arbeitsansichten aus den Quellen ausfüllen"
+		variant="outline"
+	>
+		{isFilling ? (
+			<LoaderCircle aria-hidden className="h-4 w-4 animate-spin" />
+		) : (
+			<ListChecks aria-hidden className="h-4 w-4" />
+		)}
+		<span className="max-sm:sr-only">Werte ausfüllen</span>
+	</Button>
+);
+
 interface DoctorsNoteEditorProps {
 	title: string;
+	/** The template's aside sections, each shown above its letter part. */
+	asides?: DoctorsNoteAside[];
+	/** The template whose fields fill the asides, as on the template page. */
+	fieldTemplate?: DoctorsNoteFieldTemplate;
 	/** The template's `{% section %}` blocks; each one is an editor field. */
 	sections: DoctorsNoteSectionConfig[];
 	templateId: string;
@@ -45,6 +192,8 @@ interface DoctorsNoteEditorProps {
 
 export const DoctorsNoteEditor = ({
 	title,
+	asides = NO_ASIDES,
+	fieldTemplate,
 	sections,
 	templateId,
 	onValuesChange,
@@ -61,6 +210,7 @@ export const DoctorsNoteEditor = ({
 	});
 	// The case input is shared by the whole-letter generation and each section's ✨.
 	const inputContext = useCase();
+	const asideFields = useAsideFields(fieldTemplate, inputContext);
 	const handleSectionChange = useCallback(
 		(sectionId: string, value: string) => {
 			setSectionValues((prev) => {
@@ -270,6 +420,16 @@ export const DoctorsNoteEditor = ({
 						<FileText aria-hidden className="h-4 w-4" />
 						<span className="max-sm:sr-only">Vorlage öffnen</span>
 					</Button>
+					{/* Only a template with asides passes its fields. */}
+					{asideFields.hasFields ? (
+						<FillFieldsButton
+							disabled={disabled || !inputContext.hasAnyContext}
+							isFilling={asideFields.isFilling}
+							onFill={() => {
+								void asideFields.fillFromCase();
+							}}
+						/>
+					) : null}
 					<Button
 						disabled={!canGenerate || isGenerating}
 						onClick={() => {
@@ -308,30 +468,52 @@ export const DoctorsNoteEditor = ({
 							}
 
 							return (
-								<section className="space-y-2" key={section.id}>
-									<h2 className="font-semibold text-foreground text-sm">{section.label}</h2>
-									<div className="min-w-0">
-										<DoctorsNoteSection
-											config={section}
-											context={getContextForSection(section.id)}
-											disabled={disabled || isGenerating}
-											evidence={evidenceBySection[section.id]}
-											minHeight={SECTION_MIN_HEIGHT}
-											onChange={sectionChangeHandler}
-											onCitationSelect={showCitations}
-											prefetchCitations={prefetchCitations}
-											onProposalResolved={proposalResolvedHandlers[section.id]}
-											onSuggestionValueChange={handleSuggestionValueChange}
-											proposal={agentProposals[section.id] ?? null}
-											caseInput={caseInput}
-											hasCaseInput={inputContext.hasAnyContext}
-											templateId={templateId}
-											value={sectionValues[section.id] || ""}
-										/>
-									</div>
-								</section>
+								<Fragment key={section.id}>
+									{asides
+										.filter((aside) => aside.before === section.id)
+										.map((aside) => (
+											<AsideView
+												aside={aside}
+												fields={asideFields.inlineFields}
+												key={aside.id}
+												values={asideFields.values}
+											/>
+										))}
+									<section className="space-y-2">
+										<h2 className="font-semibold text-foreground text-sm">{section.label}</h2>
+										<div className="min-w-0">
+											<DoctorsNoteSection
+												config={section}
+												context={getContextForSection(section.id)}
+												disabled={disabled || isGenerating}
+												evidence={evidenceBySection[section.id]}
+												minHeight={SECTION_MIN_HEIGHT}
+												onChange={sectionChangeHandler}
+												onCitationSelect={showCitations}
+												prefetchCitations={prefetchCitations}
+												onProposalResolved={proposalResolvedHandlers[section.id]}
+												onSuggestionValueChange={handleSuggestionValueChange}
+												proposal={agentProposals[section.id] ?? null}
+												caseInput={caseInput}
+												hasCaseInput={inputContext.hasAnyContext}
+												templateId={templateId}
+												value={sectionValues[section.id] || ""}
+											/>
+										</div>
+									</section>
+								</Fragment>
 							);
 						})}
+						{asides
+							.filter((aside) => !aside.before)
+							.map((aside) => (
+								<AsideView
+									aside={aside}
+									fields={asideFields.inlineFields}
+									key={aside.id}
+									values={asideFields.values}
+								/>
+							))}
 					</div>
 
 					{/* Footer hint */}
@@ -381,6 +563,10 @@ export const DoctorsNoteEditor = ({
 				</div>
 			</div>
 			<CitationPreviewDialog onOpenChange={handleCitationChange} previews={citationPreviews} />
+			<CitationPreviewDialog
+				onOpenChange={asideFields.citationPreview.onOpenChange}
+				previews={asideFields.citationPreview.previews}
+			/>
 		</div>
 	);
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@repo/design-system/lib/utils";
 import type { Editor, NodeViewProps } from "@tiptap/react";
 import { NodeViewContent, NodeViewWrapper } from "@tiptap/react";
 import { Merge, X } from "lucide-react";
@@ -46,6 +47,7 @@ export const focusSectionTitle = (editor: Editor, pos: number, frames = 10) => {
 export const SectionTagView = ({ editor, getPos, node, updateAttributes }: NodeViewProps) => {
 	const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
 	const title = typeof node.attrs.title === "string" ? node.attrs.title : "";
+	const aside = node.attrs.type === "aside";
 
 	const handleTitleChange = useCallback(
 		(event: ChangeEvent<HTMLInputElement>) => {
@@ -93,9 +95,20 @@ export const SectionTagView = ({ editor, getPos, node, updateAttributes }: NodeV
 				<span className="flex-1 border-t border-dashed" />
 			</div>
 			<div
-				className="flex items-center gap-2 rounded-t-md border border-b-0 bg-muted/40 px-2 py-1"
+				className={cn(
+					"flex items-center gap-2 rounded-t-md border border-b-0 px-2 py-1",
+					aside ? "border-dashed bg-muted/20 text-muted-foreground" : "bg-muted/40",
+				)}
 				contentEditable={false}
 			>
+				{aside ? (
+					<span
+						className="shrink-0 rounded-sm border border-dashed px-1.5 text-xs"
+						title="Arbeitsansicht: wird mit den Eingaben angezeigt, nie generiert oder kopiert"
+					>
+						Arbeitsansicht
+					</span>
+				) : null}
 				<input
 					aria-label="Titel des Abschnitts"
 					className="min-w-0 flex-1 bg-transparent font-medium text-sm outline-none placeholder:font-normal placeholder:text-muted-foreground placeholder:italic"
@@ -124,7 +137,12 @@ export const SectionTagView = ({ editor, getPos, node, updateAttributes }: NodeV
 					<X className="size-3.5" />
 				</button>
 			</div>
-			<NodeViewContent className="flex flex-col rounded-b-md border px-2 py-1 leading-normal whitespace-normal" />
+			<NodeViewContent
+				className={cn(
+					"flex flex-col rounded-b-md border px-2 py-1 leading-normal whitespace-normal",
+					aside && "border-dashed bg-muted/20",
+				)}
+			/>
 		</NodeViewWrapper>
 	);
 };

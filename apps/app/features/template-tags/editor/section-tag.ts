@@ -10,6 +10,8 @@ export interface SectionTagAttrs {
 	id: string;
 	/** Label above the section; the document falls back to the id. */
 	title: string | null;
+	/** `"aside"` for a working view beside the letter; unset for a part of the letter. */
+	type: string | null;
 }
 
 /**
@@ -37,6 +39,11 @@ export const SectionTag = Node.create<SectionTagAttrs>({
 				default: null,
 				parseHTML: (element) => element.getAttribute("title")?.trim() || null,
 				renderHTML: (attributes) => (attributes.title ? { title: attributes.title } : {}),
+			},
+			type: {
+				default: null,
+				parseHTML: (element) => element.getAttribute("type") || null,
+				renderHTML: (attributes) => (attributes.type ? { type: attributes.type } : {}),
 			},
 		};
 	},

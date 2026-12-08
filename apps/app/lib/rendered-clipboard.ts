@@ -36,6 +36,10 @@ export const getRenderedClipboardContent = (
 		citation.replaceWith(...citation.childNodes);
 	}
 	removeAiInstructions(clone);
+	// Asides are a working view beside the letter, never part of it.
+	for (const aside of clone.querySelectorAll("[data-markdoc-aside]")) {
+		aside.remove();
+	}
 	const html = clone.innerHTML;
 	for (const section of clone.querySelectorAll<HTMLDetailsElement>("details")) {
 		section.open = true;

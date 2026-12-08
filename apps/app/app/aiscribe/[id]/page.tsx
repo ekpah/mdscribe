@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { AiscribeTemplate } from "@/app/aiscribe/_components/aiscribe-template";
 import { DoctorsNoteEditor } from "@/app/aiscribe/_components/doctors-note-editor";
 import { redirectLegacyAiscribePath } from "@/app/aiscribe/_lib/legacy-redirect";
-import { getTemplateSections, splitSectionOutput } from "@/features/template-tags/sections";
+import {
+	getTemplateAsides,
+	getTemplateSections,
+	splitSectionOutput,
+} from "@/features/template-tags/sections";
 import { doctorsNoteAgentFlag, unifiedAiscribeFlag } from "@/flags";
 import { getQueryClient } from "@/lib/get-query-client";
 import { orpc } from "@/lib/orpc";
@@ -49,14 +53,33 @@ export default async function AiscribeTemplatePage(props: AiscribeTemplatePagePr
 		const sectionTemplates = templateSections.length
 			? splitSectionOutput(template.content)
 			: { text: template.content };
+		// Asides are not generated: each shows its template text above its letter part.
+		const asideTemplates = splitSectionOutput(template.content, { asides: true });
+		const asides = getTemplateAsides(template.content);
 		return (
 			<DoctorsNoteEditor
+				asides={asides.map((aside) => ({
+					before: aside.before,
+					id: aside.id,
+					label: aside.title,
+					template: asideTemplates[aside.id] ?? "",
+				}))}
 				sections={sections.map((section) => ({
 					id: section.id,
 					label: section.title,
 					placeholder: `${section.title} eingeben oder diktieren …`,
 					template: sectionTemplates[section.id],
 				}))}
+				// The asides show the template's fields, filled from the case.
+				fieldTemplate={
+					asides.length
+						? {
+								content: template.content,
+								examples: template.examples ?? [],
+								information: template.information ?? "",
+							}
+						: undefined
+				}
 				showAgent={await doctorsNoteAgentFlag()}
 				templateId={template.id}
 				title={template.title}
