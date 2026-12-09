@@ -36,21 +36,17 @@ import {
 } from "@/orpc/scribe/providers";
 import type { DecisionModelSelection, MediaPlan } from "@/orpc/scribe/providers";
 import type { FillInputsInputPayload, FillInputsResult, InputField } from "@/orpc/scribe/types";
+import { audioPlugin } from "@/plugins/audio/server";
 
-import {
-	formatAudioTranscriptsForPrompt,
-	prepareAudioInputForModel,
-	transcribeAudioFilesWithPrompt,
-} from "./audio-input";
 import { createContextFileParts, extractContextFiles } from "./context-file-input";
 import { assertAtMost, validateScribeAudioFiles, validateScribeContextFiles } from "./media-limits";
-import type { AudioPayloadSummary, ContextFilePayloadSummary } from "./media-limits";
+import type { ContextFilePayloadSummary } from "./media-limits";
 import { logMediaPreprocessingUsage } from "./preprocessing-usage";
 import { enforceScribeUsageLimit } from "./usage-limit";
 import { scheduleDeferredTask } from "./usage-logging";
 
 interface FillInputPayloadSummary {
-	audioFiles: AudioPayloadSummary[];
+	audioTranscriptCharacters: number;
 	contextFiles: ContextFilePayloadSummary[];
 	inputFieldCount: number;
 	templateExampleCount: number;
@@ -268,14 +264,12 @@ const summarizeAndValidatePayload = (input: FillInputsInputPayload): FillInputPa
 		);
 	}
 
-	const audioSummaries = validateScribeAudioFiles(audioFiles);
+	validateScribeAudioFiles(audioFiles);
 	const fileSummaries = validateScribeContextFiles(contextFiles);
-	const totalPayloadBytes =
-		audioSummaries.reduce((sum, file) => sum + file.totalBytes, 0) +
-		fileSummaries.reduce((sum, file) => sum + file.payloadBytes, 0);
+	const totalPayloadBytes = fileSummaries.reduce((sum, file) => sum + file.payloadBytes, 0);
 
 	return {
-		audioFiles: audioSummaries,
+		audioTranscriptCharacters: audioFiles.reduce((sum, { text }) => sum + text.length, 0),
 		contextFiles: fileSummaries,
 		inputFieldCount: input.inputFields.length,
 		templateExampleCount: templateExamples.length,
@@ -290,7 +284,6 @@ const buildFillInputUsageInputData = (
 	input: FillInputsInputPayload,
 	payloadSummary: FillInputPayloadSummary,
 ): UsageInputData => ({
-	audioFiles: payloadSummary.audioFiles,
 	contextFiles: payloadSummary.contextFiles,
 	inputFields: input.inputFields,
 	templateExampleCount: payloadSummary.templateExampleCount,
@@ -301,7 +294,6 @@ const buildFillInputUsageInputData = (
 
 type FillInputsGenerationStrategy = Awaited<ReturnType<typeof resolveGenerationStrategy>>;
 type FillInputsGenerationSelection = FillInputsGenerationStrategy["generation"];
-type FillInputsPreparedAudio = Awaited<ReturnType<typeof prepareAudioInputForModel>>;
 
 const assertFillInputsRequest = ({
 	hasAudio,
@@ -334,61 +326,6 @@ const describeMediaPlan = (plan: MediaPlan<unknown> | undefined): string | undef
 		return undefined;
 	}
 	return plan.mode === "native" ? "native" : `preprocess-${plan.strategy}`;
-};
-
-const prepareFillInputsAudio = async ({
-	audioFiles,
-	db,
-	generationStrategy,
-	userId,
-	zdr,
-}: {
-	audioFiles: FillInputsInputPayload["audioFiles"];
-	db: Database;
-	generationStrategy: FillInputsGenerationStrategy;
-	userId: string;
-	zdr: boolean;
-}): Promise<FillInputsPreparedAudio> => {
-	const files = audioFiles ?? [];
-	if (files.length === 0) {
-		return { contentParts: [], strategy: "native", transcripts: [] };
-	}
-
-	const audioPlan = generationStrategy.audio;
-	if (!audioPlan) {
-		throw new ORPCError("BAD_REQUEST", { message: USER_MESSAGES.modelUnavailable });
-	}
-
-	if (audioPlan.mode === "native") {
-		return prepareAudioInputForModel({
-			audioFiles: files,
-			db,
-			mode: "native",
-			resolvedModel: generationStrategy.generation.model,
-			userId,
-			zdr,
-		});
-	}
-
-	if (audioPlan.strategy === "multimodal") {
-		const transcripts = await transcribeAudioFilesWithPrompt({
-			audioFiles: files,
-			db,
-			resolvedModel: audioPlan.selection.model,
-			userId,
-			zdr,
-		});
-		return { contentParts: [], strategy: "transcription", transcripts };
-	}
-
-	return prepareAudioInputForModel({
-		audioFiles: files,
-		db,
-		mode: "transcription",
-		resolvedModel: audioPlan.selection.model,
-		userId,
-		zdr,
-	});
 };
 
 const extractFillInputFileText = async ({
@@ -435,18 +372,14 @@ const extractFillInputFileText = async ({
 
 const buildFillInputUserContent = ({
 	nativeContextFiles,
-	preparedAudio,
 	userPrompt,
 }: {
 	nativeContextFiles: FillInputsInputPayload["contextFiles"];
-	preparedAudio: FillInputsPreparedAudio;
 	userPrompt: string;
 }) => {
-	const hasNativeAudioParts = preparedAudio.contentParts.length > 0;
-	if (hasNativeAudioParts || (nativeContextFiles?.length ?? 0) > 0) {
+	if ((nativeContextFiles?.length ?? 0) > 0) {
 		return [
 			{ text: userPrompt, type: "text" as const },
-			...preparedAudio.contentParts,
 			...createContextFileParts(nativeContextFiles ?? []),
 		];
 	}
@@ -459,24 +392,20 @@ const buildFillInputUsageMetadata = ({
 	generationSelection,
 	generationStrategy,
 	payloadSummary,
-	preparedAudio,
 	zdr,
 }: {
 	fileTextContext: string;
 	generationSelection: FillInputsGenerationSelection;
 	generationStrategy: FillInputsGenerationStrategy;
 	payloadSummary: FillInputPayloadSummary;
-	preparedAudio: FillInputsPreparedAudio;
 	zdr: boolean;
 }): UsageMetadata => ({
 	credentialSource: generationSelection.model.credentialSource,
 	endpoint: "input_fill",
 	generationStrategy: {
-		audioMode: describeMediaPlan(generationStrategy.audio),
 		fileMode: describeMediaPlan(generationStrategy.files),
 		usedFilePreprocessing: Boolean(fileTextContext),
-		usedNativeAudio: preparedAudio.contentParts.length > 0,
-		usedTranscription: preparedAudio.transcripts.length > 0,
+		usedTranscription: payloadSummary.audioTranscriptCharacters > 0,
 	},
 	modelConfig: {
 		reasoningEffort: generationSelection.reasoningEffort,
@@ -487,10 +416,6 @@ const buildFillInputUsageMetadata = ({
 		fileImageModel:
 			generationStrategy.files?.mode === "preprocess"
 				? generationStrategy.files.selection.model.modelName
-				: undefined,
-		speechToTextModel:
-			generationStrategy.audio?.mode === "preprocess"
-				? generationStrategy.audio.selection.model.modelName
 				: undefined,
 	},
 	promptName: FILL_INPUTS_PROMPT_NAME,
@@ -842,7 +767,6 @@ const runFillInputs = async function* runFillInputs({
 	});
 
 	const generationStrategy = await resolveGenerationStrategy(context.db, {
-		hasAudio,
 		hasFiles,
 		userId: context.session.user.id,
 	}).catch((error: unknown) => {
@@ -864,19 +788,6 @@ const runFillInputs = async function* runFillInputs({
 	});
 
 	const generationSelection = generationStrategy.generation;
-	const preparedAudio = await prepareFillInputsAudio({
-		audioFiles,
-		db: context.db,
-		generationStrategy,
-		userId: context.session.user.id,
-		zdr: entitlements.hasActiveSubscription,
-	}).catch((error: unknown) => {
-		if (error instanceof ORPCError) {
-			throw error;
-		}
-		const message = error instanceof Error ? error.message : USER_MESSAGES.unknownError;
-		throw new ORPCError("BAD_REQUEST", { message });
-	});
 	const citationSources = getCitationSources(input);
 	const sourceUris = citationSources.map(({ source }) => source);
 	const extractedFiles = await extractFillInputFileText({
@@ -923,8 +834,9 @@ const runFillInputs = async function* runFillInputs({
 		suggestions: prefilled,
 	};
 	if (remainingFields.length) {
+		const audioPart = audioPlugin.prompt(audioFiles);
 		const messages = composeFillInputsPrompt({
-			audioTranscripts: formatAudioTranscriptsForPrompt(preparedAudio.transcripts),
+			audioTranscripts: audioPart?.context,
 			citationSources,
 			contextFiles: nativeContextFiles,
 			contextXml: buildFillInputContext(input),
@@ -936,7 +848,6 @@ const runFillInputs = async function* runFillInputs({
 
 		const userContent = buildFillInputUserContent({
 			nativeContextFiles,
-			preparedAudio,
 			userPrompt: messages[1]?.content ?? "",
 		});
 		const generationModel = generationSelection.model.model;
@@ -945,7 +856,11 @@ const runFillInputs = async function* runFillInputs({
 			abortSignal: signal,
 			allowSystemInMessages: true,
 			messages: [
-				{ content: messages[0]?.content ?? "", role: "system" },
+				{
+					// Plugin instructions follow Core's system prompt, as in scribe generation.
+					content: [messages[0]?.content, audioPart?.system].filter(Boolean).join("\n\n"),
+					role: "system",
+				},
 				{ content: userContent, role: "user" },
 			],
 			model:
@@ -998,7 +913,6 @@ const runFillInputs = async function* runFillInputs({
 			generationSelection,
 			generationStrategy,
 			payloadSummary,
-			preparedAudio,
 			zdr: entitlements.hasActiveSubscription,
 		});
 

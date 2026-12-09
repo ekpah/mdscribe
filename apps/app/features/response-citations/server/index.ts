@@ -8,7 +8,7 @@ import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { citeWithDecisionModel } from "@/orpc/scribe/decisions/cite";
 import type { DecisionResponse, DecisionTarget } from "@/orpc/scribe/decisions/client";
 import type { NamedInput } from "@/orpc/scribe/prompts/template";
-import type { FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 import { addScribeCitations } from "../markup";
 import type { ScribeCitation } from "../markup";
@@ -17,17 +17,21 @@ import { streamResponseCitations } from "./annotate";
 type LlmFinish = NonNullable<Parameters<typeof streamText>[0]["onFinish"]>;
 
 /**
- * The evidence of one generation: its background inputs, as in the prompt, and the
- * OCR text of its files with page geometry. Notes and audio transcripts are not cited.
+ * The evidence of one generation: its background inputs, as in the prompt, the
+ * OCR text of its files with page geometry, and the audio transcripts. A
+ * transcript is a text source named after its recording, so the browser can
+ * map a cited passage to its time in the recording. Notes are not cited.
  */
 export const createResponseCitationSources = ({
 	contextFiles,
 	inputs,
 	ocrResults,
+	transcripts = [],
 }: {
 	contextFiles: FillInputsContextFile[];
 	inputs: readonly NamedInput[];
 	ocrResults: OcrResult[];
+	transcripts?: readonly ScribeAudioInput[];
 }): CitationSource[] => [
 	...inputs.map(({ id, name, text }) => ({
 		label: name,
@@ -47,6 +51,9 @@ export const createResponseCitationSources = ({
 				]
 			: [];
 	}),
+	...transcripts.flatMap(({ id, name, text }) =>
+		id && text.trim() ? [{ label: name, source: createMdscribeSource("input", id), text }] : [],
+	),
 ];
 
 interface CiteOptions {

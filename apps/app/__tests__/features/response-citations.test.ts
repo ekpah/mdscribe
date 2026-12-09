@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { parse } from "@markdoc/markdoc";
+import { parseCitationSource } from "markdoc-md/citations";
 import { renderToStaticMarkup } from "react-dom/server";
+
+import { collectPassages } from "@/features/citation-engine/passages";
+import { createResponseCitationSources } from "@/features/response-citations/server";
+import { formatTranscriptText } from "@/plugins/audio/transcript-format";
+import { locateTranscriptQuote } from "@/plugins/audio/transcript-quote";
 
 import renderMarkdocAsReact from "../../../../packages/markdoc-md/render/utils/render-markdoc-as-react";
 import { addScribeCitations } from "../../features/response-citations/markup";
@@ -100,5 +106,49 @@ describe("AIScribe presentation code normalization", () => {
 				expect(result).toContain(tag("CRP 112 mg/l."));
 			}
 		}
+	});
+});
+
+describe("audio transcript citations", () => {
+	test("a cited transcript line points to its recording and to the time it was said", () => {
+		const transcription = {
+			backend: "stt" as const,
+			text: "Rauchen Sie? Ich rauche seit 20 Jahren.",
+			words: [
+				{ end: 0.5, speaker: "0", start: 0, text: "Rauchen" },
+				{ end: 1, speaker: "0", start: 0.6, text: "Sie?" },
+				{ end: 3.2, speaker: "1", start: 3, text: "Ich" },
+				{ end: 3.6, speaker: "1", start: 3.3, text: "rauche" },
+				{ end: 3.9, speaker: "1", start: 3.7, text: "seit" },
+				{ end: 4.2, speaker: "1", start: 4, text: "20" },
+				{ end: 4.8, speaker: "1", start: 4.3, text: "Jahren." },
+			],
+		};
+		const sources = createResponseCitationSources({
+			contextFiles: [],
+			inputs: [],
+			ocrResults: [],
+			transcripts: [
+				{
+					id: "audio-1",
+					kind: "transcript",
+					name: "Aufnahme 1",
+					text: formatTranscriptText(transcription),
+				},
+				// Without a recording ID nothing could play it: not a source.
+				{ kind: "transcript", name: "Aufnahme 2", text: "Diktat" },
+			],
+		});
+		expect(sources.map((entry) => ({ label: entry.label, source: entry.source }))).toEqual([
+			{ label: "Aufnahme 1", source: "mdscribe://input/audio-1" },
+		]);
+		// The citation engine stores the literal line, speaker label included.
+		const passage = collectPassages(sources).find(({ text }) => text.includes("rauche"));
+		expect(passage?.quote).toBe("Sprecher 2: Ich rauche seit 20 Jahren.");
+		expect(parseCitationSource(passage?.source)).toMatchObject({ id: "audio-1", kind: "input" });
+		expect(locateTranscriptQuote(transcription, passage?.quote ?? "")).toMatchObject({
+			end: 4.8,
+			start: 3,
+		});
 	});
 });

@@ -73,7 +73,7 @@ describe("Shared Resolver Usage (admin/documents)", () => {
 		expect(legacyAdminEvent).toBeUndefined();
 	});
 
-	test("shared attachment flow adds audio and context file parts", async () => {
+	test("shared attachment flow adds transcripts as text and context file parts", async () => {
 		const resolvedModel: ResolvedModel = {
 			isOpenRouter: true,
 			model: {} as ResolvedModel["model"],
@@ -85,7 +85,6 @@ describe("Shared Resolver Usage (admin/documents)", () => {
 			supportsReasoning: false,
 		};
 		const generationStrategy: ResolvedGenerationStrategy = {
-			audio: { mode: "native" },
 			files: { mode: "native" },
 			generation: {
 				defaultTemperature: null,
@@ -96,16 +95,7 @@ describe("Shared Resolver Usage (admin/documents)", () => {
 		};
 
 		const { messages: resultMessages } = await appendScribeInputAttachmentsToMessages({
-			audioFiles: [
-				{
-					data: Buffer.from("webm-audio").toString("base64"),
-					mimeType: "audio/webm;codecs=opus",
-					wavFallback: {
-						data: Buffer.from("wav-audio").toString("base64"),
-						mimeType: "audio/wav",
-					},
-				},
-			],
+			audioFiles: [{ kind: "transcript", name: "Aufnahme 1", text: "Ich rauche." }],
 			contextFiles: [
 				{
 					data: Buffer.from("pdf-bytes").toString("base64"),
@@ -124,10 +114,10 @@ describe("Shared Resolver Usage (admin/documents)", () => {
 		const content = resultMessages.at(-1)?.content;
 		expect(Array.isArray(content)).toBe(true);
 		const parts = content as { mediaType?: string; text?: string; type: string }[];
-		expect(
-			parts.some((part) => part.type === "text" && part.text?.includes("<audio_context>")),
-		).toBe(true);
-		expect(parts.some((part) => part.type === "file" && part.mediaType === "audio/wav")).toBe(true);
+		expect(parts.some((part) => part.type === "text" && part.text?.includes("Ich rauche."))).toBe(
+			true,
+		);
+		expect(parts.some((part) => part.mediaType?.startsWith("audio/"))).toBe(false);
 		expect(parts.some((part) => part.type === "file" && part.mediaType === "application/pdf")).toBe(
 			true,
 		);
@@ -170,49 +160,31 @@ describe("Shared Resolver Usage (admin/documents)", () => {
 		expect(typeof result[Symbol.asyncIterator]).toBe("function");
 	});
 
-	test("admin.scribe.run sends audio natively to the selected comparison model", async () => {
-		const originalFetch = globalThis.fetch;
-		try {
-			globalThis.fetch = (() => {
-				throw new Error("Comparison audio should not call transcription fetch");
-			}) as unknown as typeof fetch;
-
-			const result = await call(
-				scribeHandler.run,
-				{
-					audioFiles: [
-						{
-							data: Buffer.from("webm-audio").toString("base64"),
-							mimeType: "audio/webm;codecs=opus",
-							wavFallback: {
-								data: Buffer.from("wav-audio").toString("base64"),
-								mimeType: "audio/wav",
-							},
-						},
-					],
-					messages: [
-						{
-							content: "test",
-							role: "user",
-						},
-					],
-					model: seeded.modelRecordId,
-					parameters: {
-						maxTokens: 512,
-						reasoningEffort: "none",
-						temperature: 0.7,
-						thinking: false,
-						thinkingExplicit: false,
-					},
-				},
-				{ context },
-			);
-
-			expect(result).toBeDefined();
-			expect(typeof result[Symbol.asyncIterator]).toBe("function");
-		} finally {
-			globalThis.fetch = originalFetch;
-		}
+	test("admin.scribe.run refuses raw recordings; the playground sends transcripts", async () => {
+		const input = {
+			messages: [{ content: "test", role: "user" as const }],
+			model: seeded.modelRecordId,
+			parameters: {
+				maxTokens: 512,
+				reasoningEffort: "none" as const,
+				temperature: 0.7,
+				thinking: false,
+				thinkingExplicit: false,
+			},
+		};
+		const recording = {
+			data: Buffer.from("webm-audio").toString("base64"),
+			mimeType: "audio/webm",
+		};
+		await expect(
+			call(scribeHandler.run, { ...input, audioFiles: [recording as never] }, { context }),
+		).rejects.toThrow();
+		const result = await call(
+			scribeHandler.run,
+			{ ...input, audioFiles: [{ kind: "transcript", name: "Aufnahme 1", text: "Ich rauche." }] },
+			{ context },
+		);
+		expect(typeof result[Symbol.asyncIterator]).toBe("function");
 	});
 
 	test("documents.parseForm resolves file/image default model", async () => {

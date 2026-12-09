@@ -3,18 +3,11 @@ import { ORPCError } from "@orpc/server";
 import {
 	FILL_INPUT_PAYLOAD_LIMITS,
 	formatPayloadBytes,
-	getBase64DecodedByteLength,
+	getAudioTranscriptError,
 	getContextDocumentPayloadByteLength,
 } from "@/lib/input-fill-limits";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
-
-export interface AudioPayloadSummary {
-	index: number;
-	mediaType: string;
-	payloadBytes: number;
-	wavFallbackBytes: number;
-	totalBytes: number;
-}
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
+import { isAudioTranscriptDocument } from "@/plugins/audio/server";
 
 export interface ContextFilePayloadSummary {
 	index: number;
@@ -30,46 +23,24 @@ export const assertAtMost = (value: number, limit: number, message: string) => {
 	}
 };
 
-/** Enforce the shared audio limits and summarize each recording for usage logging. */
-export const validateScribeAudioFiles = (audioFiles: AudioFile[]): AudioPayloadSummary[] => {
+/**
+ * Enforce the shared audio limits. Drafting requests take only the audio
+ * plugin's transcripts; a raw recording is refused, so no audio reaches Core.
+ */
+export const validateScribeAudioFiles = (audioFiles: ScribeAudioInput[]): void => {
 	assertAtMost(
 		audioFiles.length,
 		FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles,
 		`Maximal ${FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles} Audioaufnahmen können berücksichtigt werden.`,
 	);
-
-	const summaries = audioFiles.map((audioFile, index): AudioPayloadSummary => {
-		const payloadBytes = getBase64DecodedByteLength(audioFile.data);
-		const wavFallbackBytes = getBase64DecodedByteLength(audioFile.wavFallback?.data);
-		const totalBytes = payloadBytes + wavFallbackBytes;
-
-		if (payloadBytes === 0) {
-			throw new ORPCError("BAD_REQUEST", {
-				message: `Audioaufnahme ${index + 1} enthält keine Audiodaten.`,
-			});
+	for (const [index, audioFile] of audioFiles.entries()) {
+		const message = isAudioTranscriptDocument(audioFile)
+			? getAudioTranscriptError(audioFile, index)
+			: `Aufnahme ${index + 1} wurde nicht transkribiert. Bitte ein Spracherkennungsmodell konfigurieren.`;
+		if (message) {
+			throw new ORPCError("BAD_REQUEST", { message });
 		}
-		assertAtMost(
-			totalBytes,
-			FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesPerRecording,
-			`Audioaufnahme ${index + 1} ist zu groß. Maximal erlaubt sind ${formatPayloadBytes(FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesPerRecording)} pro Aufnahme.`,
-		);
-
-		return {
-			index: index + 1,
-			mediaType: audioFile.mimeType,
-			payloadBytes,
-			totalBytes,
-			wavFallbackBytes,
-		};
-	});
-
-	assertAtMost(
-		summaries.reduce((sum, file) => sum + file.totalBytes, 0),
-		FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesTotal,
-		`Die Audioaufnahmen sind zusammen zu groß. Maximal erlaubt sind ${formatPayloadBytes(FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesTotal)}.`,
-	);
-
-	return summaries;
+	}
 };
 
 /** Enforce the shared context-file limits and summarize each file for usage logging. */

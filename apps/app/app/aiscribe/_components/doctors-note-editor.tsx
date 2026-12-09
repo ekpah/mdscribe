@@ -321,9 +321,10 @@ export const DoctorsNoteEditor = ({
 				files: caseInput.sources.files,
 				getOcrResult: (_file: File, citation: { source: string }) =>
 					caseInput.sources.ocrResults.get(citation.source),
+				recordings: inputContext.audioRecordings,
 				texts: caseInput.sources.texts,
 			}),
-			[caseInput.sources],
+			[caseInput.sources, inputContext.audioRecordings],
 		),
 	});
 

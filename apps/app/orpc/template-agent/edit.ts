@@ -32,7 +32,6 @@ export const templateAgentEditHandler = authed
 		}
 
 		const strategy = await resolveAgentGenerationStrategy(context.db, {
-			hasAudio: (input.audioFiles?.length ?? 0) > 0,
 			hasFiles: (input.contextFiles?.length ?? 0) > 0,
 			userId: context.session.user.id,
 		});
@@ -79,7 +78,7 @@ export const templateAgentEditHandler = authed
 					// usage as before, like the OpenRouter usage in `providerMetadata`.
 					event: { ...event, usage: event.finalStep.usage },
 					inputData: {
-						audioFiles: preparedMedia.audioSummaries,
+						audioTranscriptCount: input.audioFiles?.length ?? 0,
 						contextFiles: preparedMedia.fileSummaries,
 						messageCount: input.messages.length,
 					},
@@ -102,11 +101,14 @@ export const templateAgentEditHandler = authed
 			...callOptions,
 			// Room for a few validation retries and the closing summary.
 			stopWhen: stepCountIs(6),
-			system: buildTemplateAgentSystemPrompt({
-				content: input.content,
-				examples: input.examples ?? [],
-				information: input.information ?? "",
-			}),
+			system: [
+				buildTemplateAgentSystemPrompt({
+					content: input.content,
+					examples: input.examples ?? [],
+					information: input.information ?? "",
+				}),
+				...preparedMedia.systemParts,
+			].join("\n\n"),
 			temperature,
 			tools: { updateTemplate: createUpdateTemplateTool() },
 		});

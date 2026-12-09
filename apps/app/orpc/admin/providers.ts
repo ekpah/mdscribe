@@ -15,6 +15,12 @@ import {
 	normalizeProviderBaseUrl,
 	PROVIDER_BASE_URL_ERROR_MESSAGE,
 } from "@/lib/openai-compatible";
+import {
+	CORTI_DEFAULT_BASE_URL,
+	isMediaServiceProvider,
+	isTranscriptionProvider,
+	TRANSCRIPTION_MODEL_IDS,
+} from "@/lib/transcription-protocol";
 import { authed } from "@/orpc";
 import { requiredAdminMiddleware } from "@/orpc/middlewares/admin";
 import { isDecisionProtocol } from "@/orpc/scribe/decisions/client";
@@ -30,6 +36,7 @@ import type {
 	MediaPreprocessStrategy,
 	ReasoningEffort,
 } from "@/orpc/scribe/providers";
+import { callCortiApi, parseCortiConnection } from "@/plugins/audio/server";
 
 const admin = authed.use(requiredAdminMiddleware);
 
@@ -44,6 +51,7 @@ const PROVIDER_PROTOCOLS = [
 	"ocr-http",
 	"mistral-ocr",
 	"privatemode-ocr",
+	"corti",
 ] as const;
 
 const TINFOIL_DEFAULT_BASE_URL = "https://inference.tinfoil.sh/v1";
@@ -79,11 +87,21 @@ const OPENAI_DECISION_MODELS: Record<string, ModelCost> = {
 const modelKey = (model: { kind?: ModelKind; modelId: string }) =>
 	`${model.kind ?? "chat"}:${model.modelId}`;
 
-/** Workers AI keeps the account ID in options so the base URL stays a template. */
+/**
+ * Workers AI keeps the account ID in options so the base URL stays a template;
+ * Corti keeps its OAuth client ID there, next to the secret as encrypted key.
+ */
 const normalizeProviderOptions = (
 	protocol: ProviderProtocol,
 	options: ProviderOptions | undefined,
 ): ProviderOptions => {
+	if (protocol === "corti") {
+		const clientId = options?.clientId?.trim() ?? "";
+		if (!clientId) {
+			throw new ORPCError("BAD_REQUEST", { message: "Corti benötigt eine Client-ID" });
+		}
+		return { clientId };
+	}
 	if (protocol !== "workers-ai") {
 		return options ?? {};
 	}
@@ -229,6 +247,9 @@ const normalizeConfiguredBaseUrl = (
 	}
 	if (protocol === "workers-ai") {
 		return baseUrl ? normalizeProviderBaseUrl(baseUrl) : WORKERS_AI_BASE_URL;
+	}
+	if (protocol === "corti") {
+		return normalizeProviderBaseUrl(baseUrl || CORTI_DEFAULT_BASE_URL).replace(/\/+$/u, "");
 	}
 	if (!baseUrl) {
 		return null;
@@ -499,6 +520,28 @@ const fetchWorkersAiModels = async (
 	}
 };
 
+/** Checks the client credentials and API access with a token and one listing call. */
+const fetchCortiModel = async (config: ProviderFetchConfig): Promise<FetchedProviderModel[]> => {
+	try {
+		const connection = parseCortiConnection(config);
+		await callCortiApi(connection, "/interactions?pageSize=1");
+	} catch (error: unknown) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: `Corti-Prüfung fehlgeschlagen: ${error instanceof Error ? error.message : "unbekannter Fehler"}`,
+		});
+	}
+	return [
+		{
+			displayName: "Corti Speech-to-Text (Deutsch, Sprecher)",
+			input: ["audio"],
+			kind: "transcription",
+			modelId: TRANSCRIPTION_MODEL_IDS.corti,
+			supportedParameters: [],
+			supportsReasoning: false,
+		},
+	];
+};
+
 export const fetchProviderModels = async (
 	config: ProviderFetchConfig,
 ): Promise<FetchedProviderModel[]> => {
@@ -523,6 +566,10 @@ export const fetchProviderModels = async (
 	}[config.protocol as string];
 	if (fetchCatalog) {
 		return fetchCatalog(config, signal);
+	}
+
+	if (config.protocol === "corti") {
+		return fetchCortiModel(config);
 	}
 
 	if (config.protocol === "openrouter") {
@@ -742,6 +789,17 @@ const syncFetchedModelsForProvider = async (
 	};
 };
 
+/** OCR and speech-to-text services expose one model whose ID cannot change. */
+const getFixedServiceModelId = (protocol: string): string | undefined => {
+	if (isOcrProvider(protocol)) {
+		return OCR_MODEL_IDS[protocol];
+	}
+	if (isTranscriptionProvider(protocol)) {
+		return TRANSCRIPTION_MODEL_IDS[protocol];
+	}
+	return undefined;
+};
+
 const getProviderById = async (db: Database, id: string) => {
 	const provider = await db.query.aiProvider.findFirst({
 		where: eq(aiProvider.id, id),
@@ -906,10 +964,11 @@ const updateProviderHandler = admin
 		const nextProtocol = input.protocol ?? (existing.protocol as ProviderProtocol);
 		if (
 			nextProtocol !== existing.protocol &&
-			(isOcrProvider(nextProtocol) || isOcrProvider(existing.protocol))
+			(isMediaServiceProvider(nextProtocol) || isMediaServiceProvider(existing.protocol))
 		) {
 			throw new ORPCError("BAD_REQUEST", {
-				message: "Für einen Wechsel zwischen OCR und LLM bitte einen neuen Provider anlegen.",
+				message:
+					"Für einen Wechsel zwischen OCR, Transkription und LLM bitte einen neuen Provider anlegen.",
 			});
 		}
 		const nextBaseUrl =
@@ -994,8 +1053,10 @@ const setProviderByokEnabledHandler = admin
 	.input(setProviderByokEnabledInput)
 	.handler(async ({ input, context }) => {
 		const existing = await getProviderById(context.db, input.id);
-		if (input.enabled && isOcrProvider(existing.protocol)) {
-			throw new ORPCError("BAD_REQUEST", { message: "BYOK ist für OCR HTTP nicht verfügbar" });
+		if (input.enabled && isMediaServiceProvider(existing.protocol)) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "BYOK ist für OCR- und Transkriptionsdienste nicht verfügbar",
+			});
 		}
 		// A user's Cloudflare token belongs to their own account, but the account ID is the operator's.
 		if (input.enabled && existing.protocol === "workers-ai") {
@@ -1066,9 +1127,9 @@ const createModelInput = z.object({
 
 const createModelHandler = admin.input(createModelInput).handler(async ({ input, context }) => {
 	const provider = await getProviderById(context.db, input.providerId);
-	if (isOcrProvider(provider.protocol)) {
+	if (isMediaServiceProvider(provider.protocol)) {
 		throw new ORPCError("BAD_REQUEST", {
-			message: "OCR HTTP stellt genau einen OCR-Endpunkt bereit",
+			message: "Dieser Dienst stellt genau ein Modell bereit",
 		});
 	}
 	const supportedParameters = normalizeSupportedParameters(input.supportedParameters);
@@ -1105,13 +1166,10 @@ const updateModelHandler = admin.input(updateModelInput).handler(async ({ input,
 	if (!existing) {
 		throw new ORPCError("NOT_FOUND", { message: "Model not found" });
 	}
-	if (
-		isOcrProvider(existing.provider.protocol) &&
-		input.modelId !== undefined &&
-		input.modelId !== OCR_MODEL_IDS[existing.provider.protocol]
-	) {
+	const fixedModelId = getFixedServiceModelId(existing.provider.protocol);
+	if (fixedModelId && input.modelId !== undefined && input.modelId !== fixedModelId) {
 		throw new ORPCError("BAD_REQUEST", {
-			message: "Die OCR-Endpunkt-ID kann nicht geändert werden",
+			message: "Die Modell-ID dieses Dienstes kann nicht geändert werden",
 		});
 	}
 	if (input.openRouterRoutingMode !== undefined && existing.provider.protocol !== "openrouter") {
@@ -1369,13 +1427,25 @@ const setDefaultHandler = admin.input(setDefaultInput).handler(async ({ input, c
 				message: "OCR HTTP kann nur als Dokumenten-Modell verwendet werden",
 			});
 		}
+		if (
+			isTranscriptionProvider(existing.provider.protocol) &&
+			input.defaultType !== "speech-to-text"
+		) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "Transkriptionsdienste können nur als Audio-Modell verwendet werden",
+			});
+		}
 		if (input.defaultType === "decision") {
 			if (existing.kind !== "decision" || !isDecisionProtocol(existing.provider.protocol)) {
 				throw new ORPCError("BAD_REQUEST", {
 					message: "Als Entscheidungsmodell ist nur ein Decisions-Modell möglich",
 				});
 			}
-		} else if (existing.kind !== "chat" && existing.kind !== "ocr") {
+		} else if (
+			existing.kind !== "chat" &&
+			existing.kind !== "ocr" &&
+			existing.kind !== "transcription"
+		) {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "Entscheidungs- und Extraktionsmodelle können keine Chat-Slots belegen",
 			});

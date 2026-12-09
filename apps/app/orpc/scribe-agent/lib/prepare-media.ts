@@ -2,11 +2,6 @@ import type { Database } from "@repo/database";
 import type { ModelMessage } from "ai";
 
 import {
-	formatAudioTranscriptsForPrompt,
-	prepareAudioInputForModel,
-	transcribeAudioFilesWithPrompt,
-} from "@/orpc/scribe/handlers/audio-input";
-import {
 	createContextFileParts,
 	extractContextFileText,
 	formatContextFileMetadataForPrompt,
@@ -15,17 +10,12 @@ import {
 	validateScribeAudioFiles,
 	validateScribeContextFiles,
 } from "@/orpc/scribe/handlers/media-limits";
-import type {
-	AudioPayloadSummary,
-	ContextFilePayloadSummary,
-} from "@/orpc/scribe/handlers/media-limits";
+import type { ContextFilePayloadSummary } from "@/orpc/scribe/handlers/media-limits";
 import type { AgentGenerationStrategy, MediaPlan } from "@/orpc/scribe/providers";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
+import { audioPlugin } from "@/plugins/audio/server";
 
-/**
- * AI SDK file part for native multimodal input. Shared by the prepared audio
- * recordings and the attached context files.
- */
+/** AI SDK file part for context files the agent's model reads natively. */
 interface PreparedFilePart {
 	data: Buffer;
 	filename?: string;
@@ -38,28 +28,23 @@ export interface PreparedAgentMedia {
 	nativeContentParts: PreparedFilePart[];
 	/** Text blocks (transcripts / extracted file text / metadata) injected as context. */
 	injectedTextBlocks: string[];
-	/** Audio transcripts produced by preprocessing. Empty when audio was native or absent. */
-	audioTranscripts: string[];
-	audioSummaries: AudioPayloadSummary[];
+	/** Context plugin instructions for the agent's system prompt. */
+	systemParts: string[];
 	/** Extracted text from preprocessed files. Empty when files were native or absent. */
 	fileTextContext: string;
 	fileSummaries: ContextFilePayloadSummary[];
-	usedNativeAudio: boolean;
 	usedTranscription: boolean;
 	usedFilePreprocessing: boolean;
-	audioMode?: string;
 	fileMode?: string;
 }
 
 const EMPTY_PREPARED_MEDIA: PreparedAgentMedia = {
-	audioSummaries: [],
-	audioTranscripts: [],
 	fileSummaries: [],
 	fileTextContext: "",
 	injectedTextBlocks: [],
 	nativeContentParts: [],
+	systemParts: [],
 	usedFilePreprocessing: false,
-	usedNativeAudio: false,
 	usedTranscription: false,
 };
 
@@ -74,7 +59,7 @@ const describeMediaMode = (plan: MediaPlan<unknown> | undefined): string | undef
  * Prepares the agent's per-turn audio/file attachments for the standard model.
  *
  * Reuses the shared scribe media pipeline: the document slot takes precedence
- * over native vision; audio uses native capability or speech-to-text. The
+ * over native vision; audio arrives as the audio plugin's transcripts. The
  * returned `nativeContentParts` are appended to the latest user turn while
  * `injectedTextBlocks` carry transcripts, structured OCR, and metadata.
  */
@@ -86,7 +71,7 @@ export const prepareAgentMedia = async ({
 	userId,
 	zdr,
 }: {
-	audioFiles: AudioFile[];
+	audioFiles: ScribeAudioInput[];
 	contextFiles: FillInputsContextFile[];
 	db: Database;
 	strategy: AgentGenerationStrategy;
@@ -99,54 +84,20 @@ export const prepareAgentMedia = async ({
 		return EMPTY_PREPARED_MEDIA;
 	}
 
-	const audioSummaries = validateScribeAudioFiles(audioFiles);
+	validateScribeAudioFiles(audioFiles);
 	const fileSummaries = validateScribeContextFiles(contextFiles);
 
 	const nativeContentParts: PreparedFilePart[] = [];
 	const injectedTextBlocks: string[] = [];
-	let audioTranscripts: string[] = [];
+	const systemParts: string[] = [];
 	let fileTextContext = "";
-	let usedNativeAudio = false;
-	let usedTranscription = false;
 	let usedFilePreprocessing = false;
 
-	const audioPlan = strategy.audio;
-	if (hasAudio && audioPlan) {
-		if (audioPlan.mode === "native") {
-			const prepared = await prepareAudioInputForModel({
-				audioFiles,
-				db,
-				mode: "native",
-				resolvedModel: strategy.generation.model,
-				userId,
-				zdr,
-			});
-			nativeContentParts.push(...prepared.contentParts);
-			usedNativeAudio = prepared.contentParts.length > 0;
-		} else {
-			if (audioPlan.strategy === "multimodal") {
-				audioTranscripts = await transcribeAudioFilesWithPrompt({
-					audioFiles,
-					db,
-					resolvedModel: audioPlan.selection.model,
-					userId,
-					zdr,
-				});
-			} else {
-				({ transcripts: audioTranscripts } = await prepareAudioInputForModel({
-					audioFiles,
-					db,
-					mode: "transcription",
-					resolvedModel: audioPlan.selection.model,
-					userId,
-					zdr,
-				}));
-			}
-			const transcriptBlock = formatAudioTranscriptsForPrompt(audioTranscripts);
-			if (transcriptBlock) {
-				injectedTextBlocks.push(transcriptBlock);
-				usedTranscription = true;
-			}
+	const audioPart = audioPlugin.prompt(audioFiles);
+	if (audioPart) {
+		injectedTextBlocks.push(audioPart.context);
+		if (audioPart.system) {
+			systemParts.push(audioPart.system);
 		}
 	}
 
@@ -174,17 +125,14 @@ export const prepareAgentMedia = async ({
 	}
 
 	return {
-		audioMode: describeMediaMode(audioPlan),
-		audioSummaries,
-		audioTranscripts,
 		fileMode: describeMediaMode(filesPlan),
 		fileSummaries,
 		fileTextContext,
 		injectedTextBlocks,
 		nativeContentParts,
+		systemParts,
 		usedFilePreprocessing,
-		usedNativeAudio,
-		usedTranscription,
+		usedTranscription: Boolean(audioPart),
 	};
 };
 

@@ -36,6 +36,7 @@ const PROTOCOLS = [
 	{ label: "OCR HTTP (selbst gehostet)", value: "ocr-http" },
 	{ label: "Mistral OCR (native Dokumenten-API)", value: "mistral-ocr" },
 	{ label: "Privatemode OCR (verschlüsselt, DeepSeek OCR 2)", value: "privatemode-ocr" },
+	{ label: "Corti Speech-to-Text (medizinisches Diktat)", value: "corti" },
 	{ label: "OpenRouter", value: "openrouter" },
 	{ label: "Vercel AI Gateway", value: "vercel-ai-gateway" },
 	{ label: "OpenAI", value: "openai" },
@@ -45,6 +46,7 @@ const PROTOCOLS = [
 ] as const;
 
 const BASE_URL_PLACEHOLDERS: Record<string, string> = {
+	corti: "https://api.eu.corti.app/v2",
 	"mistral-ocr": "https://api.mistral.ai/v1",
 	"ocr-http": "http://localhost:8000/ocr",
 	"openai-compatible": "http://localhost:11434/v1",
@@ -75,6 +77,7 @@ export const AddProviderDialog = () => {
 	const [protocol, setProtocol] = useState<string>("openai-compatible");
 	const [baseUrl, setBaseUrl] = useState("");
 	const [apiKey, setApiKey] = useState("");
+	const [clientId, setClientId] = useState("");
 	const [validated, setValidated] = useState(false);
 
 	const queryClient = useQueryClient();
@@ -96,20 +99,24 @@ export const AddProviderDialog = () => {
 			normalizedBaseUrl = protocol === "ocr-http" ? baseUrl.trim() : normalizeMaybeBaseUrl(baseUrl);
 		}
 
+		// Corti's OAuth client ID is not secret; the client secret is the key.
+		const options: Record<string, string> | undefined =
+			protocol === "corti" ? { clientId: clientId.trim() } : undefined;
 		return {
 			apiKey: apiKey.trim() || undefined,
 			baseUrl: normalizedBaseUrl,
 			name: name.trim(),
-			options: undefined,
+			options,
 			protocol: protocol as (typeof PROTOCOLS)[number]["value"],
 		};
-	}, [name, protocol, baseUrl, apiKey]);
+	}, [name, protocol, baseUrl, apiKey, clientId]);
 
 	const handleReset = useCallback(() => {
 		setName("");
 		setProtocol("openai-compatible");
 		setBaseUrl("");
 		setApiKey("");
+		setClientId("");
 		setValidated(false);
 		setOpen(false);
 	}, []);
@@ -188,6 +195,13 @@ export const AddProviderDialog = () => {
 		[handleFieldChange],
 	);
 
+	const handleClientIdChange = useCallback(
+		(event: ChangeEvent<HTMLInputElement>) => {
+			handleFieldChange(setClientId, event.target.value);
+		},
+		[handleFieldChange],
+	);
+
 	const handleCheck = useCallback(() => {
 		if (!providerPayload.name) {
 			toast.error("Bitte einen Namen eingeben");
@@ -210,6 +224,11 @@ export const AddProviderDialog = () => {
 			return;
 		}
 
+		if (providerPayload.protocol === "corti" && !(clientId.trim() && apiKey.trim())) {
+			toast.error("Corti benötigt Client-ID und Client-Secret");
+			return;
+		}
+
 		if (
 			providerPayload.protocol !== "workers-ai" &&
 			baseUrl.trim() &&
@@ -220,7 +239,7 @@ export const AddProviderDialog = () => {
 		}
 
 		checkMutation.mutate();
-	}, [baseUrl, checkMutation, providerPayload]);
+	}, [apiKey, baseUrl, checkMutation, clientId, providerPayload]);
 
 	const handleCreate = useCallback(() => {
 		if (!validated) {
@@ -303,12 +322,32 @@ export const AddProviderDialog = () => {
 						/>
 					</div>
 
+					{protocol === "corti" && (
+						<div className="space-y-2">
+							<Label htmlFor="provider-client-id">Client-ID (erforderlich)</Label>
+							<Input
+								id="provider-client-id"
+								autoComplete="off"
+								value={clientId}
+								onChange={handleClientIdChange}
+							/>
+							<p className="text-solarized-base01 text-xs">
+								API-Client aus der Corti Console. Die Region ergibt sich aus der Base URL (eu oder
+								us). Jede Aufnahme wird nach der Transkription bei Corti gelöscht.
+							</p>
+						</div>
+					)}
+
 					<div className="space-y-2">
 						<Label htmlFor="provider-key">
-							API Key (
-							{["mistral-ocr", "privatemode-ocr", "vercel-ai-gateway", "workers-ai"].includes(
-								protocol,
-							)
+							{protocol === "corti" ? "Client-Secret" : "API Key"} (
+							{[
+								"corti",
+								"mistral-ocr",
+								"privatemode-ocr",
+								"vercel-ai-gateway",
+								"workers-ai",
+							].includes(protocol)
 								? "erforderlich"
 								: "optional"}
 							)
@@ -316,7 +355,7 @@ export const AddProviderDialog = () => {
 						<Input
 							id="provider-key"
 							type="password"
-							placeholder="sk-..."
+							placeholder={protocol === "corti" ? "" : "sk-..."}
 							value={apiKey}
 							onChange={handleApiKeyChange}
 						/>

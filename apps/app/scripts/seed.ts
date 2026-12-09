@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { encryptApiKey } from "../lib/encryption-core";
 import { isOcrProvider, OCR_MODEL_IDS } from "../lib/ocr-protocol";
+import { TRANSCRIPTION_MODEL_IDS } from "../lib/transcription-protocol";
 
 type SeedTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -202,6 +203,7 @@ const seedAiDefaults = async (
 	db: SeedTransaction,
 	modelId: string,
 	decisionModelId: string,
+	speechToTextModelId: string,
 ): Promise<void> => {
 	const defaults = {
 		defaultAgentModelId: modelId,
@@ -211,7 +213,7 @@ const seedAiDefaults = async (
 		defaultFileImageModelId: modelId,
 		// Uploads run OCR immediately; Gemini's default thinking makes it slow.
 		defaultFileImageReasoningEffort: "minimal",
-		defaultSpeechToTextModelId: modelId,
+		defaultSpeechToTextModelId: speechToTextModelId,
 		defaultStandardSupportsAgent: true,
 		defaultStandardSupportsAudio: true,
 		defaultStandardSupportsDocuments: true,
@@ -277,7 +279,58 @@ const seedAiModels = async (db: SeedTransaction, providerId: string): Promise<vo
 			target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
 		})
 		.returning({ id: schema.aiModel.id });
-	await seedAiDefaults(db, model.id, decisionModel.id);
+	// Dictation is transcribed on stop; MAI-Transcribe 2 returns speakers and word timing.
+	const [speechModel] = await db
+		.insert(schema.aiModel)
+		.values({
+			displayName: "MAI-Transcribe 2",
+			input: ["audio"],
+			modelId: "microsoft/mai-transcribe-2",
+			providerId,
+		})
+		.onConflictDoUpdate({
+			set: { displayName: "MAI-Transcribe 2" },
+			target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
+		})
+		.returning({ id: schema.aiModel.id });
+	await seedAiDefaults(db, model.id, decisionModel.id, speechModel.id);
+};
+
+/**
+ * Makes Corti selectable as audio model when its API client is configured.
+ * MAI-Transcribe 2 stays the default; switch the audio model in the admin UI.
+ */
+const seedCortiProvider = async (db: SeedTransaction): Promise<void> => {
+	const clientId = process.env.CORTI_CLIENT_ID?.trim();
+	const clientSecret = process.env.CORTI_CLIENT_SECRET?.trim();
+	if (!(clientId && clientSecret)) {
+		return;
+	}
+	const environment = process.env.CORTI_ENVIRONMENT?.trim() || "eu";
+	const provider = {
+		apiKey: await encryptApiKey(clientSecret, process.env.BETTER_AUTH_SECRET ?? ""),
+		baseUrl: `https://api.${environment}.corti.app/v2`,
+		name: "Corti",
+		options: { clientId },
+		protocol: "corti",
+	};
+	await db
+		.insert(schema.aiProvider)
+		.values({ ...provider, id: "seed-corti" })
+		.onConflictDoUpdate({ set: provider, target: schema.aiProvider.id });
+	await db
+		.insert(schema.aiModel)
+		.values({
+			displayName: "Corti Speech-to-Text (Deutsch, Sprecher)",
+			input: ["audio"],
+			kind: "transcription",
+			modelId: TRANSCRIPTION_MODEL_IDS.corti,
+			providerId: "seed-corti",
+		})
+		.onConflictDoNothing({
+			target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
+		});
+	console.log("Seeded AI provider: Corti");
 };
 
 const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
@@ -341,6 +394,7 @@ const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
 		}
 		console.log(`Seeded AI provider: ${name}`);
 	}
+	await seedCortiProvider(db);
 };
 
 const seedTestSubscription = async (db: SeedTransaction) => {

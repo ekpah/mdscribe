@@ -9,7 +9,6 @@ import {
 	writeResponseCitations,
 } from "@/features/response-citations/server";
 import type { Session } from "@/lib/auth-types";
-import { FILL_INPUT_PAYLOAD_LIMITS } from "@/lib/input-fill-limits";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { AI_SCRIBE_GENERATION_EVENT_NAME } from "@/lib/usage-event-names";
 import { USER_MESSAGES } from "@/lib/user-messages";
@@ -19,23 +18,21 @@ import { toTrimmedString } from "@/orpc/scribe/_lib/text";
 import { composeUserContext } from "@/orpc/scribe/context/user";
 import { resolveCitationDecisionModel } from "@/orpc/scribe/decisions/cite";
 import {
-	formatAudioTranscriptsForPrompt,
-	prepareAudioInputForModel,
-	transcribeAudioFilesWithPrompt,
-} from "@/orpc/scribe/handlers/audio-input";
-import {
 	createContextFileParts,
 	extractContextFiles,
 	formatContextFileMetadataForPrompt,
 } from "@/orpc/scribe/handlers/context-file-input";
 import {
-	assertAtMost,
 	validateScribeAudioFiles,
 	validateScribeContextFiles,
 } from "@/orpc/scribe/handlers/media-limits";
 import { logMediaPreprocessingUsage } from "@/orpc/scribe/handlers/preprocessing-usage";
 import { enforceScribeUsageLimit } from "@/orpc/scribe/handlers/usage-limit";
 import { scheduleScribeUsageLogging } from "@/orpc/scribe/handlers/usage-logging";
+import {
+	appendPluginPromptPart,
+	appendTextToLastUserMessage,
+} from "@/orpc/scribe/prompts/plugin-part";
 import {
 	composeTemplatePrompt,
 	evidenceInputs,
@@ -49,12 +46,13 @@ import {
 	resolveGenerationStrategy,
 } from "@/orpc/scribe/providers";
 import type {
-	AudioFile,
 	FillInputsContextFile,
 	ModelConfig,
 	PromptMessage,
+	ScribeAudioInput,
 } from "@/orpc/scribe/types";
 import { getUserPersonalContext } from "@/orpc/user/personal-context";
+import { audioPlugin } from "@/plugins/audio/server";
 
 import type { ScribeEntitlements } from "./usage-limit";
 
@@ -140,41 +138,6 @@ const hasFileLikeInput = (value: unknown): boolean => {
 	return false;
 };
 
-const appendTextToLastUserMessage = (messages: ModelMessage[], text: string): ModelMessage[] => {
-	if (!text) {
-		return messages;
-	}
-
-	const lastUserIndex = messages.findLastIndex((message) => message.role === "user");
-	if (lastUserIndex === -1) {
-		return [...messages, { content: text, role: "user" }];
-	}
-
-	return messages.map((message, index) => {
-		if (index !== lastUserIndex || message.role !== "user") {
-			return message;
-		}
-
-		if (typeof message.content === "string") {
-			return {
-				...message,
-				content: `${message.content}\n\n${text}`,
-			};
-		}
-
-		return {
-			...message,
-			content: [
-				...message.content,
-				{
-					text,
-					type: "text" as const,
-				},
-			],
-		};
-	});
-};
-
 const appendFilePartsToLastUserMessage = (
 	messages: ModelMessage[],
 	fileParts: ReturnType<typeof createContextFileParts>,
@@ -213,12 +176,8 @@ const appendFilePartsToLastUserMessage = (
 export interface ScribeStreamInput {
 	templateId: string;
 	messages: UIMessage[];
-	audioFiles?: AudioFile[];
-	/**
-	 * Transcripts of the case's recordings from an earlier generation, sent instead of
-	 * the audio so it is not transcribed again; ignored when `audioFiles` are sent.
-	 */
-	audioTranscripts?: string[];
+	/** Recordings the client transcribed arrive as transcripts, others as audio. */
+	audioFiles?: ScribeAudioInput[];
 	contextFiles?: FillInputsContextFile[];
 }
 
@@ -331,7 +290,6 @@ const resolveTemplateRequest = async ({
 	};
 };
 
-type PreparedAudio = Awaited<ReturnType<typeof prepareAudioInputForModel>>;
 export type ResolvedGenerationStrategy = Awaited<ReturnType<typeof resolveGenerationStrategy>>;
 interface PreparedContextFiles {
 	fileParts: ReturnType<typeof createContextFileParts>;
@@ -340,67 +298,6 @@ interface PreparedContextFiles {
 	mode: "native" | "text";
 	ocrResults: OcrResult[];
 }
-
-const appendNativeAudioToMessages = (
-	messages: ModelMessage[],
-	preparedAudio: PreparedAudio,
-): ModelMessage[] => {
-	const audioInstructionPart = {
-		text: [
-			"<audio_context>",
-			"Die angehängten Audioaufnahmen sind klinischer Input für diese Anfrage.",
-			"Berücksichtige die gesprochenen Inhalte vollständig und nutze sie wie zusätzliche Nutzerangaben.",
-			"Wenn Textfelder leer sind oder von der Audioaufnahme abweichen, verwende die Audioaufnahme als eigenständige Quelle.",
-			"</audio_context>",
-		].join("\n"),
-		type: "text" as const,
-	};
-
-	const lastMessage = messages.at(-1);
-	if (lastMessage?.role === "user") {
-		const content =
-			typeof lastMessage.content === "string"
-				? [
-						{
-							text: lastMessage.content,
-							type: "text" as const,
-						},
-						audioInstructionPart,
-						...preparedAudio.contentParts,
-					]
-				: [...lastMessage.content, audioInstructionPart, ...preparedAudio.contentParts];
-
-		return [
-			...messages.slice(0, -1),
-			{
-				...lastMessage,
-				content,
-			},
-		];
-	}
-
-	return [
-		...messages,
-		{
-			content: [audioInstructionPart, ...preparedAudio.contentParts],
-			role: "user",
-		},
-	];
-};
-
-const appendPreparedAudioToMessages = (
-	messages: ModelMessage[],
-	preparedAudio: PreparedAudio,
-): ModelMessage[] => {
-	if (preparedAudio.strategy === "transcription") {
-		return appendTextToLastUserMessage(
-			messages,
-			formatAudioTranscriptsForPrompt(preparedAudio.transcripts),
-		);
-	}
-
-	return appendNativeAudioToMessages(messages, preparedAudio);
-};
 
 const appendPreparedContextFilesToMessages = (
 	messages: ModelMessage[],
@@ -478,7 +375,7 @@ export const appendScribeInputAttachmentsToMessages = async ({
 	userId,
 	zdr,
 }: {
-	audioFiles: AudioFile[];
+	audioFiles: ScribeAudioInput[];
 	contextFiles: FillInputsContextFile[];
 	db: Database;
 	generationStrategy: ResolvedGenerationStrategy;
@@ -486,58 +383,10 @@ export const appendScribeInputAttachmentsToMessages = async ({
 	userId: string;
 	zdr: boolean;
 }): Promise<{
-	audioTranscripts: string[];
 	fileTextContext: string;
 	messages: ModelMessage[];
 	ocrResults: OcrResult[];
 }> => {
-	const prepareAudio = async (): Promise<PreparedAudio | null> => {
-		if (audioFiles.length === 0) {
-			return null;
-		}
-
-		const audioPlan = generationStrategy.audio;
-		if (!audioPlan) {
-			throw new ORPCError("BAD_REQUEST", {
-				message: USER_MESSAGES.modelUnavailable,
-			});
-		}
-
-		if (audioPlan.mode === "native") {
-			return prepareAudioInputForModel({
-				audioFiles,
-				db,
-				mode: "native",
-				resolvedModel: generationStrategy.generation.model,
-				userId,
-				zdr,
-			});
-		}
-
-		if (audioPlan.strategy === "multimodal") {
-			return {
-				contentParts: [],
-				strategy: "transcription",
-				transcripts: await transcribeAudioFilesWithPrompt({
-					audioFiles,
-					db,
-					resolvedModel: audioPlan.selection.model,
-					userId,
-					zdr,
-				}),
-			};
-		}
-
-		return prepareAudioInputForModel({
-			audioFiles,
-			db,
-			mode: "transcription",
-			resolvedModel: audioPlan.selection.model,
-			userId,
-			zdr,
-		});
-	};
-
 	const prepareFiles = (): Promise<PreparedContextFiles | null> | null =>
 		contextFiles.length > 0
 			? prepareContextFilesForMessages({
@@ -549,51 +398,21 @@ export const appendScribeInputAttachmentsToMessages = async ({
 				})
 			: null;
 
-	const [preparedAudio, preparedFiles] = await Promise.all([prepareAudio(), prepareFiles()]).catch(
-		(error: unknown) => {
-			const message = error instanceof Error ? error.message : USER_MESSAGES.unknownError;
-			throw new ORPCError("BAD_REQUEST", { message });
-		},
-	);
+	const preparedFiles = await Promise.resolve(prepareFiles()).catch((error: unknown) => {
+		const message = error instanceof Error ? error.message : USER_MESSAGES.unknownError;
+		throw new ORPCError("BAD_REQUEST", { message });
+	});
 
-	const withAudio = preparedAudio
-		? appendPreparedAudioToMessages(messages, preparedAudio)
-		: messages;
+	const withAudio = appendPluginPromptPart(messages, audioPlugin.prompt(audioFiles));
 	const nextMessages = preparedFiles
 		? appendPreparedContextFilesToMessages(withAudio, preparedFiles)
 		: withAudio;
 
 	return {
-		audioTranscripts: preparedAudio?.transcripts ?? [],
 		fileTextContext: preparedFiles?.fileTextContext ?? "",
 		messages: nextMessages,
 		ocrResults: preparedFiles?.ocrResults ?? [],
 	};
-};
-
-/**
- * Transcripts an earlier generation returned for the same recordings. They take
- * the place of the audio, so they keep the audio count limit and a transcript of
- * at most the longest recording.
- */
-const toReusedTranscripts = (transcripts: unknown): string[] => {
-	const reused = (Array.isArray(transcripts) ? transcripts : []).filter(
-		(transcript): transcript is string =>
-			typeof transcript === "string" && Boolean(transcript.trim()),
-	);
-	assertAtMost(
-		reused.length,
-		FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles,
-		`Maximal ${FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles} Audioaufnahmen können berücksichtigt werden.`,
-	);
-	for (const transcript of reused) {
-		assertAtMost(
-			transcript.length,
-			FILL_INPUT_PAYLOAD_LIMITS.maxAudioTranscriptCharacters,
-			"Ein Transkript ist zu lang. Bitte die Aufnahme erneut hochladen.",
-		);
-	}
-	return reused;
 };
 
 /**
@@ -628,8 +447,6 @@ export const runScribeGeneration = async ({
 	const prompt = extractPromptFromMessages(inputMessages);
 
 	// Validate input
-	const reusedTranscripts =
-		audioFiles.length > 0 ? [] : toReusedTranscripts(input.audioTranscripts);
 	const hasAudio = audioFiles.length > 0;
 	const hasContextFiles = contextFiles.length > 0;
 	const rawPrompt = parsePromptPayload(prompt);
@@ -637,7 +454,7 @@ export const runScribeGeneration = async ({
 		...TEXT_INPUT_IDS.map((id) => rawPrompt[id]),
 		...Object.values(toStringRecord(rawPrompt.sections)),
 	];
-	if (!(hasAudio || reusedTranscripts.length || hasContextFiles || hasNonEmptyInput(promptFacts))) {
+	if (!(hasAudio || hasContextFiles || hasNonEmptyInput(promptFacts))) {
 		throw new ORPCError("BAD_REQUEST", {
 			message: USER_MESSAGES.missingInput,
 		});
@@ -656,7 +473,6 @@ export const runScribeGeneration = async ({
 	const [resolvedRequest, generationStrategy] = await Promise.all([
 		resolvedRequestPromise,
 		resolveGenerationStrategy(context.db, {
-			hasAudio,
 			hasFiles: hasFileInput || hasContextFiles,
 			userId: context.session.user.id,
 		}),
@@ -679,21 +495,15 @@ export const runScribeGeneration = async ({
 		userId: context.session.user.id,
 		zdr: entitlements.hasActiveSubscription,
 	});
-	const audioTranscripts = [...attachmentsResult.audioTranscripts, ...reusedTranscripts];
 	const messages = appendTextToLastUserMessage(
 		attachmentsResult.messages,
-		[
-			reusedTranscripts.length ? formatAudioTranscriptsForPrompt(reusedTranscripts) : "",
-			preparedAttachmentText ?? "",
-		]
-			.filter(Boolean)
-			.join("\n\n"),
+		preparedAttachmentText ?? "",
 	);
 
 	// Media that a preprocessing model parsed to text becomes part of the
 	// logged notes so the event stays reviewable and replayable as text.
 	const parsedMediaSections = [
-		audioTranscripts.length > 0 ? formatAudioTranscriptsForPrompt(audioTranscripts) : "",
+		audioPlugin.prompt(audioFiles)?.context ?? "",
 		attachmentsResult.fileTextContext,
 		preparedAttachmentText ?? "",
 	].filter(Boolean);
@@ -793,11 +603,10 @@ export const runScribeGeneration = async ({
 		contextFiles,
 		inputs: resolvedRequest.inputs,
 		ocrResults: attachmentsResult.ocrResults,
+		transcripts: audioFiles,
 	});
 
 	return {
-		/** Recordings transcribed for this request; the client sends them back instead of the audio. */
-		audioTranscripts: attachmentsResult.audioTranscripts,
 		citationSources,
 		generation: result,
 		ocrResults: attachmentsResult.ocrResults,
@@ -875,12 +684,11 @@ export const scribeStreamHandler = authed
 	.use(scribeEntitlementsMiddleware)
 	.input(type<ScribeStreamInput>())
 	.handler(async ({ input, context, signal }) => {
-		const { audioTranscripts, citationSources, generation, ocrResults, writeCitations } =
-			await runScribeGeneration({
-				context,
-				input,
-				signal,
-			});
+		const { citationSources, generation, ocrResults, writeCitations } = await runScribeGeneration({
+			context,
+			input,
+			signal,
+		});
 		const stream = createUIMessageStream<OcrUIMessage>({
 			execute: async ({ writer }) => {
 				if (ocrResults.length > 0) {
@@ -889,11 +697,6 @@ export const scribeStreamHandler = authed
 						transient: true,
 						type: "data-ocr-results",
 					});
-				}
-				// Only one transcript per recording can be matched to its recording; a
-				// combined or partial transcription is not sent back for reuse.
-				if (audioTranscripts.length > 0 && audioTranscripts.length === input.audioFiles?.length) {
-					writer.write({ data: audioTranscripts, transient: true, type: "data-audio-transcripts" });
 				}
 				// Forward the original text immediately, but keep the transport open
 				// after text-end so citations can arrive individually on the same message.

@@ -368,7 +368,7 @@ export const templateCollectionTemplate = pgTable(
 // null when a provider does not report it.
 
 /** What a model answers. Each default slot accepts specific kinds. */
-export type ModelKind = "chat" | "decision" | "extraction" | "ocr";
+export type ModelKind = "chat" | "decision" | "extraction" | "ocr" | "transcription";
 export type ModelInput = "text" | "image" | "audio" | "document";
 
 /** Token rates in USD per million tokens. */

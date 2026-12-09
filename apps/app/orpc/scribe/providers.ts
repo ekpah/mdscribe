@@ -6,19 +6,29 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { aiDefaults, aiModel, aiProvider, and, eq, userAiProvider } from "@repo/database";
 import type { Database } from "@repo/database";
 import { database } from "@repo/database/client";
-import { createGateway, transcribe } from "ai";
+import { createGateway } from "ai";
 import type { JSONValue, LanguageModel } from "ai";
 import { revalidateTag, unstable_cache } from "next/cache";
-import { SecureClient, TinfoilAI, toFile } from "tinfoil";
+import { SecureClient } from "tinfoil";
 
 import { decrypt } from "@/lib/encryption";
 import { isOcrProvider } from "@/lib/ocr-protocol";
 import type { OcrProviderProtocol } from "@/lib/ocr-protocol";
 import { normalizeOpenAICompatibleBaseUrl } from "@/lib/openai-compatible";
+import { isTranscriptionProvider } from "@/lib/transcription-protocol";
 import { USER_MESSAGES } from "@/lib/user-messages";
 import { isDecisionProtocol } from "@/orpc/scribe/decisions/client";
 import type { DecisionTarget } from "@/orpc/scribe/decisions/client";
 import type { ReasoningEffort } from "@/orpc/scribe/types";
+// The plugin's adapter entry, not its index: the index's handler imports this module.
+import {
+	createLiveTranscriptionAdapter,
+	createTranscriptionAdapter,
+} from "@/plugins/audio/server/transcription";
+import type {
+	LiveTranscriptionAdapter,
+	TranscriptionAdapter,
+} from "@/plugins/audio/server/transcription";
 
 export type { ReasoningEffort } from "@/orpc/scribe/types";
 
@@ -45,18 +55,6 @@ export const normalizeOpenRouterRoutingMode = (
 		? (value as OpenRouterRoutingMode)
 		: "default";
 
-interface TranscribeAudioInput {
-	data: Buffer;
-	filename: string;
-	mediaType: string;
-}
-
-interface TranscribeAudioResult {
-	providerMetadata?: Record<string, unknown>;
-	text: string;
-	usage?: unknown;
-}
-
 export interface ResolvedModel {
 	credentialSource?: "operator" | "user_byok";
 	isOpenRouter: boolean;
@@ -67,7 +65,9 @@ export interface ResolvedModel {
 	providerProtocol: ProviderProtocol;
 	supportedParameters: string[];
 	supportsReasoning: boolean;
-	transcribeAudio?: (input: TranscribeAudioInput) => Promise<TranscribeAudioResult>;
+	transcribeAudio?: TranscriptionAdapter;
+	/** Real-time session the browser streams to while recording. */
+	liveTranscription?: LiveTranscriptionAdapter;
 }
 
 export interface ResolvedDefaultModelSelection {
@@ -108,7 +108,6 @@ export type MediaPlan<T = ResolvedDefaultModelSelection> =
 	  };
 
 interface GenerationStrategy {
-	audio?: MediaPlan;
 	files?: MediaPlan<ResolvedOcrSelection>;
 	generation: ResolvedDefaultModelSelection;
 }
@@ -222,7 +221,6 @@ export const invalidateAiProviderResolutionCaches = (): void => {
 type TinfoilProvider = ReturnType<typeof createOpenAICompatible>;
 
 const tinfoilProviderCache = new Map<string, Promise<TinfoilProvider>>();
-const tinfoilTranscriptionClientCache = new Map<string, TinfoilAI>();
 
 const getTinfoilCacheKey = (apiKey: string | undefined, baseUrl: string | null): string =>
 	`${apiKey ?? ""}:${baseUrl ?? ""}`;
@@ -275,22 +273,21 @@ const getTinfoilProvider = (
 	return created;
 };
 
-const getTinfoilTranscriptionClient = (
-	apiKey: string | undefined,
-	baseUrl: string | null,
-): TinfoilAI => {
-	const cacheKey = getTinfoilCacheKey(apiKey, baseUrl);
-	const cached = tinfoilTranscriptionClientCache.get(cacheKey);
-	if (cached) {
-		return cached;
-	}
-
-	const client = new TinfoilAI({
-		apiKey: apiKey ?? "",
-		...(baseUrl ? { baseURL: baseUrl } : {}),
-	});
-	tinfoilTranscriptionClientCache.set(cacheKey, client);
-	return client;
+/**
+ * Speech-to-text services have no chat model. Their resolved model only
+ * carries `transcribeAudio`; any prompted use fails with a clear error.
+ */
+const createTranscriptionOnlyModel = (protocol: string, modelId: string): LanguageModel => {
+	const unsupported = () =>
+		Promise.reject(new Error(`${protocol} ist ein reiner Transkriptionsdienst.`));
+	return {
+		doGenerate: unsupported,
+		doStream: unsupported,
+		modelId,
+		provider: protocol,
+		specificationVersion: "v3",
+		supportedUrls: {},
+	};
 };
 
 const createProviderModelUncached = async (
@@ -300,6 +297,9 @@ const createProviderModelUncached = async (
 	baseUrl: string | null,
 	isUserCredential = false,
 ): Promise<LanguageModel> => {
+	if (isTranscriptionProvider(protocol)) {
+		return createTranscriptionOnlyModel(protocol, modelId);
+	}
 	switch (protocol) {
 		case "vercel-ai-gateway": {
 			const provider = createGateway({
@@ -365,186 +365,6 @@ const createProviderModel = (
 	getProcessCachedValue(cacheKey, languageModelCache, () =>
 		createProviderModelUncached(protocol, modelId, apiKey, baseUrl),
 	);
-
-const isOpenAITranscriptionModel = (modelId: string): boolean => {
-	const id = modelId.toLowerCase();
-	return id === "whisper-1" || id.includes("transcribe") || id.includes("transcription");
-};
-
-const getOpenRouterAudioFormat = (mediaType: string): string => {
-	const baseType = mediaType.split(";")[0]?.trim().toLowerCase();
-
-	switch (baseType) {
-		case "audio/mpeg":
-		case "audio/mp3": {
-			return "mp3";
-		}
-		case "audio/mp4":
-		case "audio/m4a":
-		case "audio/x-m4a": {
-			return "m4a";
-		}
-		case "audio/wave":
-		case "audio/wav":
-		case "audio/x-wav": {
-			return "wav";
-		}
-		case "audio/webm": {
-			return "webm";
-		}
-		case "audio/ogg": {
-			return "ogg";
-		}
-		case "audio/flac": {
-			return "flac";
-		}
-		case "audio/aac": {
-			return "aac";
-		}
-		case "audio/aiff": {
-			return "aiff";
-		}
-		default: {
-			return baseType?.replace(/^audio\//, "") || "webm";
-		}
-	}
-};
-
-/**
- * Creates a speech-to-text adapter for providers that expose transcription
- * through a separate API path. The adapter is only used when a model is selected
- * in the global speech-to-text slot; multimodal defaults still receive native
- * audio parts.
- */
-const createAudioTranscriber = (
-	protocol: string,
-	modelId: string,
-	apiKey: string | undefined,
-	baseUrl: string | null,
-	isUserCredential = false,
-): ResolvedModel["transcribeAudio"] | undefined => {
-	if (protocol === "tinfoil") {
-		return async ({ data, filename, mediaType }) => {
-			const client = isUserCredential
-				? new TinfoilAI({
-						apiKey: apiKey ?? "",
-						...(baseUrl ? { baseURL: baseUrl } : {}),
-					})
-				: getTinfoilTranscriptionClient(apiKey, baseUrl);
-			const file = await toFile(data, filename, { type: mediaType });
-			const result = await client.audio.transcriptions.create({
-				file,
-				model: modelId,
-			});
-			const text = result.text.trim();
-			if (!text) {
-				throw new Error("Tinfoil-Transkription lieferte keinen Text.");
-			}
-			return { text };
-		};
-	}
-
-	if (protocol === "openai" && isOpenAITranscriptionModel(modelId)) {
-		const provider = createOpenAI({ apiKey: apiKey ?? "" });
-		const transcriptionModel = provider.transcription(
-			modelId as Parameters<typeof provider.transcription>[0],
-		);
-		return async ({ data }) => {
-			const result = await transcribe({
-				audio: data,
-				model: transcriptionModel,
-			});
-			return {
-				providerMetadata: (result as { providerMetadata?: Record<string, unknown> })
-					.providerMetadata,
-				text: result.text.trim(),
-				usage: (result as { usage?: unknown }).usage,
-			};
-		};
-	}
-
-	if (protocol === "openai-compatible") {
-		if (!baseUrl) {
-			throw new Error("OpenAI-compatible provider is missing a base URL");
-		}
-		const endpoint = `${normalizeOpenAICompatibleBaseUrl(baseUrl)}/audio/transcriptions`;
-		return async ({ data, filename, mediaType }) => {
-			const formData = new FormData();
-			formData.append("file", new File([new Uint8Array(data)], filename, { type: mediaType }));
-			formData.append("model", modelId);
-
-			const response = await fetch(endpoint, {
-				body: formData,
-				...(apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
-				method: "POST",
-			});
-
-			if (!response.ok) {
-				throw new Error(`Transkription fehlgeschlagen: HTTP ${response.status}`);
-			}
-
-			const body = (await response.json()) as { text?: unknown };
-			const text = typeof body.text === "string" ? body.text.trim() : "";
-			if (!text) {
-				throw new Error("Transkription lieferte keinen Text.");
-			}
-			return {
-				providerMetadata: body as Record<string, unknown>,
-				text,
-			};
-		};
-	}
-
-	if (protocol === "openrouter") {
-		return async ({ data, mediaType }) => {
-			const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
-				body: JSON.stringify({
-					input_audio: {
-						data: data.toString("base64"),
-						format: getOpenRouterAudioFormat(mediaType),
-					},
-					language: "de",
-					model: modelId,
-				}),
-				headers: {
-					...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-					"Content-Type": "application/json",
-				},
-				method: "POST",
-			});
-
-			if (!response.ok) {
-				throw new Error(`OpenRouter-Transkription fehlgeschlagen: HTTP ${response.status}`);
-			}
-
-			const body = (await response.json()) as {
-				text?: unknown;
-				transcription?: unknown;
-			};
-			const { text: responseText, transcription } = body;
-			let text = "";
-			if (typeof responseText === "string") {
-				text = responseText;
-			} else if (typeof transcription === "string") {
-				text = transcription;
-			}
-			if (!text.trim()) {
-				throw new Error("OpenRouter-Transkription lieferte keinen Text.");
-			}
-			return {
-				providerMetadata: {
-					openrouter: {
-						usage: (body as { usage?: unknown }).usage,
-					},
-				},
-				text: text.trim(),
-				usage: (body as { usage?: unknown }).usage,
-			};
-		};
-	}
-
-	return undefined;
-};
 
 const resolveProviderCredentials = async (
 	provider: AiProviderRow,
@@ -641,13 +461,21 @@ const buildResolvedModel = async (
 				apiKey,
 				baseUrl,
 			);
-	const transcribeAudio = createAudioTranscriber(
-		provider.protocol,
-		model.modelId,
+	const transcribeAudio = createTranscriptionAdapter({
 		apiKey,
 		baseUrl,
 		isUserCredential,
-	);
+		modelId: model.modelId,
+		options: provider.options,
+		protocol: provider.protocol,
+	});
+	const liveTranscription = createLiveTranscriptionAdapter({
+		apiKey,
+		baseUrl,
+		modelId: model.modelId,
+		options: provider.options,
+		protocol: provider.protocol,
+	});
 	const supportedParameters = model.supportedParameters ?? [];
 
 	return {
@@ -661,6 +489,7 @@ const buildResolvedModel = async (
 		supportedParameters,
 		supportsReasoning: model.supportsReasoning || supportedParameters.includes("reasoning"),
 		...(transcribeAudio ? { transcribeAudio } : {}),
+		...(liveTranscription ? { liveTranscription } : {}),
 	};
 };
 
@@ -935,30 +764,61 @@ const normalizeMediaPreprocessStrategy = (
 	fallback: MediaPreprocessStrategy,
 ): MediaPreprocessStrategy => (value === "direct" || value === "multimodal" ? value : fallback);
 
+/** Dedicated speech-to-text services only have their direct endpoint. */
+const buildSpeechToTextPlan = async (
+	db: Database,
+	defaults: AiDefaultsRow,
+	userId?: string,
+): Promise<{ selection: ResolvedDefaultModelSelection; strategy: MediaPreprocessStrategy }> => {
+	const selection = await buildDefaultSelection(db, defaults, "speech-to-text", userId);
+	return {
+		selection,
+		strategy: isTranscriptionProvider(selection.model.providerProtocol)
+			? "direct"
+			: normalizeMediaPreprocessStrategy(defaults.defaultSpeechToTextMode, "direct"),
+	};
+};
+
+export interface ResolvedTranscriptionSelection {
+	selection: ResolvedDefaultModelSelection;
+	strategy: MediaPreprocessStrategy;
+}
+
+/**
+ * The audio plugin's transcription engine: the speech-to-text slot, else an
+ * audio-capable standard model prompted to transcribe; null when neither is
+ * set. Either way only its text reaches generation.
+ */
+export const resolveTranscriptionSelection = async (
+	db: Database,
+	userId?: string,
+): Promise<ResolvedTranscriptionSelection | null> => {
+	const defaults = await getDefaults(db);
+	if (defaults.defaultSpeechToTextModelId) {
+		return buildSpeechToTextPlan(db, defaults, userId);
+	}
+	if (defaults.defaultStandardSupportsAudio) {
+		return {
+			selection: await buildDefaultSelection(db, defaults, "text", userId),
+			strategy: "multimodal",
+		};
+	}
+	return null;
+};
+
 /**
  * Resolves the global model strategy for a generation request.
  *
  * The standard (text) model produces the final answer. A selected document
  * model always handles files; native vision is used only without that slot.
- * Audio uses native capability or the configured speech-to-text slot.
+ * Audio never reaches generation: the audio plugin submits transcripts.
  */
 export const resolveGenerationStrategy = async (
 	db: Database,
-	options: { hasAudio?: boolean; hasFiles?: boolean; userId?: string },
+	options: { hasFiles?: boolean; userId?: string },
 ): Promise<GenerationStrategy> => {
 	const defaults = await getDefaults(db);
 	const { userId } = options;
-
-	const buildAudioPlan = async (): Promise<MediaPlan> => {
-		if (defaults.defaultStandardSupportsAudio) {
-			return { mode: "native" };
-		}
-		return {
-			mode: "preprocess",
-			selection: await buildDefaultSelection(db, defaults, "speech-to-text", userId),
-			strategy: normalizeMediaPreprocessStrategy(defaults.defaultSpeechToTextMode, "direct"),
-		};
-	};
 
 	const buildFilesPlan = async (): Promise<MediaPlan<ResolvedOcrSelection>> => {
 		if (!defaults.defaultFileImageModelId && defaults.defaultStandardSupportsDocuments) {
@@ -971,14 +831,12 @@ export const resolveGenerationStrategy = async (
 		};
 	};
 
-	const [audio, files, generation] = await Promise.all([
-		options.hasAudio ? buildAudioPlan() : Promise.resolve(null),
+	const [files, generation] = await Promise.all([
 		options.hasFiles ? buildFilesPlan() : Promise.resolve(null),
 		buildDefaultSelection(db, defaults, "text", userId),
 	]);
 
 	return {
-		...(audio ? { audio } : {}),
 		...(files ? { files } : {}),
 		generation,
 	};
@@ -987,32 +845,18 @@ export const resolveGenerationStrategy = async (
 /**
  * Resolves the documentation-agent model. The standard model can explicitly
  * cover the agent; otherwise the dedicated MDScribe Agent slot becomes the
- * generator and declares its own native audio/document capabilities.
+ * generator and declares its own native document capability.
  */
 export const resolveAgentGenerationStrategy = async (
 	db: Database,
-	options: { hasAudio?: boolean; hasFiles?: boolean; userId?: string },
+	options: { hasFiles?: boolean; userId?: string },
 ): Promise<AgentGenerationStrategy> => {
 	const defaults = await getDefaults(db);
 	const { userId } = options;
 	const usesStandardModel = defaults.defaultStandardSupportsAgent;
-	const supportsAudio = usesStandardModel
-		? defaults.defaultStandardSupportsAudio
-		: defaults.defaultAgentSupportsAudio;
 	const supportsDocuments = usesStandardModel
 		? defaults.defaultStandardSupportsDocuments
 		: defaults.defaultAgentSupportsDocuments;
-
-	const buildAudioPlan = async (): Promise<MediaPlan> => {
-		if (supportsAudio) {
-			return { mode: "native" };
-		}
-		return {
-			mode: "preprocess",
-			selection: await buildDefaultSelection(db, defaults, "speech-to-text", userId),
-			strategy: normalizeMediaPreprocessStrategy(defaults.defaultSpeechToTextMode, "direct"),
-		};
-	};
 
 	const buildFilesPlan = async (): Promise<MediaPlan<ResolvedOcrSelection>> => {
 		if (!defaults.defaultFileImageModelId && supportsDocuments) {
@@ -1025,14 +869,12 @@ export const resolveAgentGenerationStrategy = async (
 		};
 	};
 
-	const [generation, audio, files] = await Promise.all([
+	const [generation, files] = await Promise.all([
 		buildDefaultSelection(db, defaults, usesStandardModel ? "text" : "agent", userId),
-		options.hasAudio ? buildAudioPlan() : Promise.resolve(null),
 		options.hasFiles ? buildFilesPlan() : Promise.resolve(null),
 	]);
 
 	return {
-		...(audio ? { audio } : {}),
 		...(files ? { files } : {}),
 		generation,
 		usesStandardModel,
@@ -1043,12 +885,8 @@ export const isGenerationStrategyFullyByok = (strategy: GenerationStrategy): boo
 	if (strategy.generation.model.credentialSource !== "user_byok") {
 		return false;
 	}
-	for (const plan of [strategy.audio, strategy.files]) {
-		if (plan?.mode === "preprocess" && plan.selection.model.credentialSource !== "user_byok") {
-			return false;
-		}
-	}
-	return true;
+	const plan = strategy.files;
+	return !(plan?.mode === "preprocess" && plan.selection.model.credentialSource !== "user_byok");
 };
 
 /**

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type {
-	InputContextAudioFile,
+	InputContextAudioInput,
 	InputContextController,
 	InputContextFile,
 	InputContextSubmission,
@@ -77,10 +77,8 @@ export interface CitationSources {
 }
 
 interface CaseRequest {
-	audioFiles: InputContextAudioFile[];
-	audioTranscripts?: string[];
+	audioFiles: InputContextAudioInput[];
 	contextFiles: InputContextFile[];
-	recordingIds: string[];
 	textContext: InputContextTextContext;
 }
 
@@ -97,8 +95,8 @@ const toOcrSources = (contextFiles: InputContextFile[], results: (OcrResult | un
 
 /**
  * The letter's case input as every generation sends it, whole letter or one section:
- * text, files with their OCR text, and audio, which goes as its transcript once a
- * generation has transcribed it. Collects the sources the citations open.
+ * text, files with their OCR text, and audio, which goes as the transcript made after
+ * dictation when a speech-to-text model is configured. Collects the sources the citations open.
  */
 export const useCaseInput = (controller: InputContextController) => {
 	const controllerRef = useRef(controller);
@@ -121,9 +119,6 @@ export const useCaseInput = (controller: InputContextController) => {
 		async (prepared?: InputContextSubmission): Promise<CaseRequest> => {
 			const { current } = controllerRef;
 			const submission = prepared ?? (await current.prepareSubmission());
-			const recordingIds = current.audioRecordings.map(({ id }) => id);
-			const transcripts = current.audioRecordings.map(({ transcript }) => transcript ?? "");
-			const reuseTranscripts = recordingIds.length > 0 && transcripts.every(Boolean);
 			addSources({
 				files: new Map(submission.preparedContextFiles.map(({ file, id }) => [id, file])),
 				ocrResults: toOcrSources(
@@ -132,10 +127,8 @@ export const useCaseInput = (controller: InputContextController) => {
 				),
 			});
 			return {
-				audioFiles: reuseTranscripts ? [] : submission.audioFiles,
-				audioTranscripts: reuseTranscripts ? transcripts : undefined,
+				audioFiles: submission.audioFiles,
 				contextFiles: submission.contextFiles,
-				recordingIds,
 				textContext: submission.textContext,
 			};
 		},
@@ -150,19 +143,6 @@ export const useCaseInput = (controller: InputContextController) => {
 					request.contextFiles.map(({ id }) => id),
 				);
 				addSources({ ocrResults: toOcrSources(request.contextFiles, part.data) });
-			} else if (
-				part.type === "data-audio-transcripts" &&
-				// Only one transcript per recording can be matched to its recording.
-				part.data.length === request.recordingIds.length
-			) {
-				// Stored on the recording, so every template of the case reuses it.
-				const { current } = controllerRef;
-				current.setAudioRecordings(
-					current.audioRecordings.map((recording) => {
-						const transcript = part.data[request.recordingIds.indexOf(recording.id)];
-						return transcript ? { ...recording, transcript } : recording;
-					}),
-				);
 			} else if (part.type === "data-citation-sources") {
 				addSources({ texts: new Map(part.data.map((source) => [source.source, source])) });
 			}
@@ -216,7 +196,6 @@ export const useCaseGeneration = ({
 					await orpc.scribeStream.call(
 						{
 							audioFiles: request?.audioFiles.length ? request.audioFiles : undefined,
-							audioTranscripts: request?.audioTranscripts,
 							contextFiles: request?.contextFiles.length ? request.contextFiles : undefined,
 							messages: options.messages,
 							templateId,

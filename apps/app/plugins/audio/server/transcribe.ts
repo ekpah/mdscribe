@@ -5,27 +5,19 @@ import { getBase64Payload } from "@/lib/input-fill-limits";
 import { AI_SCRIBE_STT_EVENT_NAME } from "@/lib/usage-event-names";
 import type { StandardUsage } from "@/lib/usage-logging";
 import { USER_MESSAGES } from "@/lib/user-messages";
-import { SCRIBE_AUDIO_TRANSCRIPTION_PROMPT } from "@/orpc/scribe/prompts/core/audio-transcription";
+import { logMediaPreprocessingUsage } from "@/orpc/scribe/handlers/preprocessing-usage";
 import { buildCallOptions } from "@/orpc/scribe/providers";
 import type { ResolvedModel } from "@/orpc/scribe/providers";
 import type { AudioFile } from "@/orpc/scribe/types";
+import type { TranscriptionResult } from "@/plugins/audio/transcription-types";
 
-import { logMediaPreprocessingUsage } from "./preprocessing-usage";
-
-type AudioDeliveryStrategy = "native" | "transcription";
-type AudioPreparationMode = "native" | "transcription";
+import { SCRIBE_AUDIO_TRANSCRIPTION_PROMPT } from "./transcription-prompt";
 
 interface PreparedAudioContentPart {
 	data: Buffer;
 	filename: string;
 	mediaType: string;
 	type: "file";
-}
-
-interface PreparedAudioInput {
-	contentParts: PreparedAudioContentPart[];
-	strategy: AudioDeliveryStrategy;
-	transcripts: string[];
 }
 
 const OPENAI_CHAT_AUDIO_MEDIA_TYPES = new Set(["audio/mp3", "audio/mpeg", "audio/wav"]);
@@ -166,69 +158,101 @@ const selectNativeAudioPart = (
 };
 
 /**
- * Transcribes audio with a dedicated speech-to-text model.
+ * Transcribes one recording with a dedicated speech-to-text model.
  *
- * This path is used when the configured audio model exposes an AI SDK
- * transcription interface, such as OpenAI `whisper-1` or `gpt-4o-transcribe`.
- * The original browser recording is preferred because transcription endpoints
- * accept a broader set of containers than chat/audio adapters.
+ * This path is used when the configured audio model exposes a transcription
+ * adapter, such as OpenAI `whisper-1`, Mistral Voxtral or OpenRouter STT
+ * models. The original browser recording is preferred because transcription
+ * endpoints accept a broader set of containers than chat/audio adapters.
+ * Timing and speakers are logged for review unless ZDR applies.
  */
-const transcribeAudioFiles = async (
-	audioFiles: AudioFile[],
-	resolvedModel: ResolvedModel,
-	options?: {
-		db?: Database;
-		userId?: string;
-		zdr?: boolean;
-	},
-): Promise<string[]> => {
+/** Decoded recording bytes; the WAV copy is only for endpoints that need it. */
+export interface RecordingAudio {
+	data: Buffer;
+	mimeType: string;
+	wavFallback?: Buffer;
+}
+
+export const decodeAudioFile = (audioFile: AudioFile): RecordingAudio => ({
+	data: toBuffer(audioFile.data),
+	mimeType: audioFile.mimeType,
+	...(audioFile.wavFallback ? { wavFallback: toBuffer(audioFile.wavFallback.data) } : {}),
+});
+
+export const transcribeAudioRecording = async ({
+	audio,
+	db,
+	index,
+	resolvedModel,
+	userId,
+	zdr,
+}: {
+	audio: RecordingAudio;
+	db?: Database;
+	index: number;
+	resolvedModel: ResolvedModel;
+	userId?: string;
+	zdr?: boolean;
+}): Promise<TranscriptionResult> => {
 	if (!resolvedModel.transcribeAudio) {
 		throw new Error(USER_MESSAGES.audioNotSupported);
 	}
 
-	const transcripts = await Promise.all(
-		audioFiles.map(async (audioFile, index) => {
-			const mediaType = normalizeAudioMediaType(audioFile.mimeType);
-			const requestStartedAt = Date.now();
-			const result = (await resolvedModel.transcribeAudio?.({
-				data: toBuffer(audioFile.data),
-				filename: getAudioFilename(mediaType, index),
-				mediaType,
-			})) as
-				| Awaited<ReturnType<NonNullable<ResolvedModel["transcribeAudio"]>>>
-				| string
-				| undefined;
-			const timeToCompletionMs = Date.now() - requestStartedAt;
-			const transcript = typeof result === "string" ? result.trim() : (result?.text.trim() ?? "");
-			await logMediaPreprocessingUsage({
-				db: options?.db,
-				inputData: {
-					audioFiles: [getAudioPayloadSummary(audioFile, index)],
+	if (audio.data.length === 0) {
+		throw new Error(`Audioaufnahme ${index + 1} enthält keine Audiodaten.`);
+	}
+	const mediaType = normalizeAudioMediaType(audio.mimeType);
+	const requestStartedAt = Date.now();
+	const { providerMetadata, usage, ...output } = await resolvedModel.transcribeAudio({
+		data: audio.data,
+		filename: getAudioFilename(mediaType, index),
+		mediaType,
+		...(audio.wavFallback ? { wavFallback: audio.wavFallback } : {}),
+	});
+	const timeToCompletionMs = Date.now() - requestStartedAt;
+	const result: TranscriptionResult = { ...output, backend: "stt", text: output.text.trim() };
+	logMediaPreprocessingUsage({
+		db,
+		inputData: {
+			audioFiles: [
+				{
+					index: index + 1,
+					mediaType: audio.mimeType,
+					payloadBytes: audio.data.length,
+					wavFallbackBytes: audio.wavFallback?.length,
 				},
-				isOpenRouter: resolvedModel.isOpenRouter,
-				metadata: {
-					credentialSource: resolvedModel.credentialSource,
-					endpoint: "stt:direct",
-					promptLabel: "stt:direct",
-					promptName: "stt:direct",
-					providerProtocol: resolvedModel.providerProtocol,
-					strategy: "direct",
-				},
-				modelName: resolvedModel.modelName,
-				name: AI_SCRIBE_STT_EVENT_NAME,
-				providerMetadata: typeof result === "string" ? undefined : result?.providerMetadata,
-				result: transcript,
-				standardUsage:
-					typeof result === "string" ? undefined : (result?.usage as StandardUsage | undefined),
-				timing: { timeToCompletionMs },
-				userId: options?.userId,
-				zdr: options?.zdr,
-			});
-			return transcript;
-		}),
-	);
-
-	return transcripts.filter(Boolean);
+			],
+		},
+		isOpenRouter: resolvedModel.isOpenRouter,
+		metadata: {
+			credentialSource: resolvedModel.credentialSource,
+			endpoint: "stt:direct",
+			promptLabel: "stt:direct",
+			promptName: "stt:direct",
+			providerProtocol: resolvedModel.providerProtocol,
+			// Billing units the provider reports, such as Corti credits or audio seconds.
+			...(usage ? { providerUsage: usage } : {}),
+			strategy: "direct",
+			// Timed words contain transcript content: never persist them for ZDR requests.
+			...(!zdr && (result.segments || result.words)
+				? {
+						transcriptionDetails: {
+							...(result.segments ? { segments: result.segments } : {}),
+							...(result.words ? { words: result.words } : {}),
+						},
+					}
+				: {}),
+		},
+		modelName: resolvedModel.modelName,
+		name: AI_SCRIBE_STT_EVENT_NAME,
+		providerMetadata,
+		result: result.text,
+		standardUsage: usage as StandardUsage | undefined,
+		timing: { timeToCompletionMs },
+		userId,
+		zdr,
+	});
+	return result;
 };
 
 /**
@@ -303,72 +327,4 @@ export const transcribeAudioFilesWithPrompt = async ({
 		zdr,
 	});
 	return transcript ? [transcript] : [];
-};
-
-/**
- * Prepares recorded audio for the selected provider/model pair.
- *
- * The returned content parts are safe for direct `generateText`/`streamText`
- * multimodal prompts. When the configured model is a real transcription model,
- * this returns transcript text instead so the caller can switch to a normal text
- * model for document generation or input filling.
- */
-export const prepareAudioInputForModel = async ({
-	audioFiles,
-	db,
-	mode,
-	resolvedModel,
-	userId,
-	zdr,
-}: {
-	audioFiles: AudioFile[];
-	db?: Database;
-	mode: AudioPreparationMode;
-	resolvedModel: ResolvedModel;
-	userId?: string;
-	zdr?: boolean;
-}): Promise<PreparedAudioInput> => {
-	if (audioFiles.length === 0) {
-		return {
-			contentParts: [],
-			strategy: "native",
-			transcripts: [],
-		};
-	}
-
-	if (mode === "transcription") {
-		return {
-			contentParts: [],
-			strategy: "transcription",
-			transcripts: await transcribeAudioFiles(audioFiles, resolvedModel, {
-				db,
-				userId,
-				zdr,
-			}),
-		};
-	}
-
-	return {
-		contentParts: audioFiles.map((audioFile, index) =>
-			selectNativeAudioPart(audioFile, resolvedModel, index),
-		),
-		strategy: "native",
-		transcripts: [],
-	};
-};
-
-/**
- * Formats transcripts as a prompt block that downstream clinical prompts can
- * consume without needing to know whether the source was native audio or STT.
- */
-export const formatAudioTranscriptsForPrompt = (transcripts: string[]): string => {
-	if (transcripts.length === 0) {
-		return "";
-	}
-
-	const transcriptEntries = transcripts
-		.map((transcript, index) => `<aufnahme index="${index + 1}">\n${transcript}\n</aufnahme>`)
-		.join("\n");
-
-	return `<audio_transkripte>\n${transcriptEntries}\n</audio_transkripte>`;
 };

@@ -195,14 +195,14 @@ describe("OCR HTTP provider", () => {
 				{ enabled: true, id: created.id },
 				{ context },
 			),
-		).rejects.toThrow("BYOK ist für OCR HTTP nicht verfügbar");
+		).rejects.toThrow("BYOK ist für OCR- und Transkriptionsdienste nicht verfügbar");
 		await expect(
 			call(
 				providersHandler.connections.update,
 				{ baseUrl: null, id: created.id, protocol: "openrouter" },
 				{ context },
 			),
-		).rejects.toThrow("Wechsel zwischen OCR und LLM");
+		).rejects.toThrow("Wechsel zwischen OCR, Transkription und LLM");
 		await expect(
 			call(
 				providersHandler.models.create,
@@ -215,7 +215,7 @@ describe("OCR HTTP provider", () => {
 				},
 				{ context },
 			),
-		).rejects.toThrow("genau einen OCR-Endpunkt");
+		).rejects.toThrow("genau ein Modell");
 
 		const llmId = crypto.randomUUID();
 		await app.db.insert(aiProvider).values({ id: llmId, name: "LLM", protocol: "openrouter" });
@@ -225,7 +225,7 @@ describe("OCR HTTP provider", () => {
 				{ baseUrl: endpoint(), id: llmId, protocol: "ocr-http" },
 				{ context },
 			),
-		).rejects.toThrow("Wechsel zwischen OCR und LLM");
+		).rejects.toThrow("Wechsel zwischen OCR, Transkription und LLM");
 	});
 
 	test.each([

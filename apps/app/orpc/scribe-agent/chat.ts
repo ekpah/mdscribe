@@ -40,13 +40,10 @@ const buildAgentUsageInputData = ({
 	media: PreparedAgentMedia;
 }): Record<string, unknown> => {
 	const inputData: Record<string, unknown> = {
-		audioFiles: media.audioSummaries,
+		audioTranscriptCount: input.audioFiles?.length ?? 0,
 		contextFiles: media.fileSummaries,
 		messageCount: input.messages.length,
 	};
-	if (media.audioMode) {
-		inputData.audioMode = media.audioMode;
-	}
 	if (media.fileMode) {
 		inputData.fileMode = media.fileMode;
 	}
@@ -76,7 +73,6 @@ export const scribeAgentChatHandler = authed
 		// The admin can let the standard model run the agent or configure a
 		// dedicated MDScribe Agent model.
 		const agentStrategy = await resolveAgentGenerationStrategy(context.db, {
-			hasAudio: (input.audioFiles?.length ?? 0) > 0,
 			hasFiles: (input.contextFiles?.length ?? 0) > 0,
 			userId: context.session.user.id,
 		});
@@ -210,7 +206,11 @@ export const scribeAgentChatHandler = authed
 			},
 			...callOptions,
 			stopWhen: stepCountIs(AGENT_MAX_STEPS),
-			system: buildAgentSystemPrompt(sections, personalContext, input.background),
+			// Context plugin instructions follow the agent's own system prompt.
+			system: [
+				buildAgentSystemPrompt(sections, personalContext, input.background),
+				...preparedMedia.systemParts,
+			].join("\n\n"),
 			temperature: effectiveTemperature,
 			tools,
 		});

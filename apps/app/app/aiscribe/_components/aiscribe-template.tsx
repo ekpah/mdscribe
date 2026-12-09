@@ -26,7 +26,7 @@ import { trackEvent } from "@/lib/analytics";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
 import { USER_MESSAGES } from "@/lib/user-messages";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 import { ContextTemplateCard } from "./context-template-card";
 
@@ -50,7 +50,7 @@ export const AiscribeTemplate = ({ config }: AiscribeTemplateProps) => {
 	);
 	const inputContextController = useCase();
 	// Use ref for audio files to avoid race condition between setState and sendMessage
-	const preparedAudioFilesRef = useRef<AudioFile[]>([]);
+	const preparedAudioFilesRef = useRef<ScribeAudioInput[]>([]);
 	const preparedContextFilesRef = useRef<FillInputsContextFile[]>([]);
 
 	// Initialize text snippets hook
@@ -322,6 +322,7 @@ export const AiscribeTemplate = ({ config }: AiscribeTemplateProps) => {
 																	key={responseMessage?.id}
 																	message={responseMessage}
 																	ocrResults={citationOcrResults}
+																	recordings={inputContextController.audioRecordings}
 																/>
 															</ScrollArea>
 														</div>

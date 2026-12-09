@@ -36,9 +36,11 @@ const providerVariables = [
 	"TINFOIL_API_KEY",
 ];
 const ocrVariables = ["PRIVATEMODE_API_KEY"];
+const cortiVariables = ["CORTI_CLIENT_ID", "CORTI_CLIENT_SECRET", "CORTI_ENVIRONMENT"];
 const variables = [
 	...providerVariables,
 	...ocrVariables,
+	...cortiVariables,
 	...providerVariables.map((name) => name.toLowerCase()),
 	"NODE_ENV",
 	"BETTER_AUTH_SECRET",
@@ -121,13 +123,11 @@ test("seeds all available providers, Gemini defaults, and preserves admin choice
 		expect(await decrypt(provider.apiKey ?? "")).toBe(`test-${providerVariables[index]}`);
 	}
 	const seededModels = await selectModels(db);
-	const model = seededModels.find(({ kind }) => kind === "chat");
+	const model = seededModels.find(({ modelId }) => modelId === "google/gemini-3.8-flash");
 	const decisionModel = seededModels.find(({ kind }) => kind === "decision");
-	expect([model?.modelId, decisionModel?.modelId]).toEqual([
-		"google/gemini-3.8-flash",
-		"typesafe/jev-1.14",
-	]);
-	if (!model) {
+	const speechModel = seededModels.find(({ modelId }) => modelId === "microsoft/mai-transcribe-2");
+	expect(decisionModel?.modelId).toBe("typesafe/jev-1.14");
+	if (!(model && speechModel)) {
 		throw new Error("Missing seeded model");
 	}
 	// Keys for OCR-capable providers also make their OCR models selectable.
@@ -140,7 +140,7 @@ test("seeds all available providers, Gemini defaults, and preserves admin choice
 		defaultAgentSupportsDocuments: true,
 		defaultDecisionModelId: decisionModel?.id,
 		defaultFileImageModelId: model.id,
-		defaultSpeechToTextModelId: model.id,
+		defaultSpeechToTextModelId: speechModel.id,
 		defaultStandardSupportsAgent: true,
 		defaultStandardSupportsAudio: true,
 		defaultStandardSupportsDocuments: true,
@@ -152,7 +152,7 @@ test("seeds all available providers, Gemini defaults, and preserves admin choice
 		.set({ defaultStandardSupportsAudio: false, defaultTextReasoningEffort: "high" });
 	await seedDatabase(db);
 	expect(await selectProviders(db)).toHaveLength(5);
-	expect(await selectModels(db)).toHaveLength(2);
+	expect(await selectModels(db)).toHaveLength(3);
 	expect(await db.select().from(user)).toHaveLength(1);
 	expect(await db.select().from(template)).toHaveLength(5);
 	const [preserved] = await db.select().from(aiDefaults);
@@ -183,12 +183,36 @@ test("skips absent keys and adds providers after snapshot/user seeding", async (
 	seedState.seeded = false;
 	await seedDatabase(db);
 	expect(await selectProviders(db)).toHaveLength(2);
-	const [model] = await selectModels(db);
+	const seededModels = await selectModels(db);
+	const model = seededModels.find(({ modelId }) => modelId === "google/gemini-3.8-flash");
+	if (!model) {
+		throw new Error("Seeded Gemini model is missing");
+	}
 	expect(model.providerId).toBe("existing-openrouter");
 	const [defaults] = await db.select().from(aiDefaults);
 	expect(defaults.defaultTextModelId).toBe(model.id);
 	expect(defaults.defaultStandardSupportsAgent).toBe(true);
 	expect(await db.select().from(user)).toHaveLength(1);
+});
+
+test("makes Corti selectable from its API client without making it a default", async () => {
+	const { db } = await startTestServer("database-seed-corti");
+	process.env.CORTI_CLIENT_ID = "mdscribe-client";
+	process.env.CORTI_CLIENT_SECRET = " client-secret ";
+	process.env.CORTI_ENVIRONMENT = "us";
+	await seedDatabase(db);
+	const providers = await db.select().from(aiProvider);
+	const provider = providers.find(({ protocol }) => protocol === "corti");
+	expect(provider).toMatchObject({
+		baseUrl: "https://api.us.corti.app/v2",
+		options: { clientId: "mdscribe-client" },
+	});
+	expect(await decrypt(provider?.apiKey ?? "")).toBe("client-secret");
+	const models = await db.select().from(aiModel);
+	expect(models.filter(({ providerId }) => providerId === provider?.id)).toMatchObject([
+		{ kind: "transcription", modelId: "corti-transcripts" },
+	]);
+	expect(await db.select().from(aiDefaults)).toHaveLength(0);
 });
 
 test("no credentials needs no encryption secret, but a provided key does", async () => {

@@ -10,9 +10,9 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { toast } from "sonner";
 
 import { FILL_INPUT_PAYLOAD_LIMITS, formatPayloadBytes } from "@/lib/input-fill-limits";
+import { AudioInput } from "@/plugins/audio/ui";
+import type { AudioInputHandle } from "@/plugins/audio/ui";
 
-import { AudioInput } from "./inputs/audio/audio-input";
-import type { AudioInputHandle } from "./inputs/audio/audio-input";
 import { DocumentInput } from "./inputs/document/document-input";
 import { TextInput } from "./inputs/text/text-input";
 import type {
@@ -490,19 +490,21 @@ const InputContextToolbar = ({
 			}}
 			title="Dateien hinzufügen"
 		/>
-		<ContextToggleButton
-			ariaLabel={
-				isRecordingAudio ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"
-			}
-			hasValue={controller.hasAudioRecordings}
-			icon={<Mic className={cn("h-4 w-4", isRecordingAudio && "text-solarized-red")} />}
-			isActive={openPanel === "audio"}
-			isRecording={isRecordingAudio}
-			onClick={() => {
-				handlePanelToggle("audio");
-			}}
-			title={isRecordingAudio ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"}
-		/>
+		{controller.audioAvailable || isRecordingAudio ? (
+			<ContextToggleButton
+				ariaLabel={
+					isRecordingAudio ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"
+				}
+				hasValue={controller.hasAudioRecordings}
+				icon={<Mic className={cn("h-4 w-4", isRecordingAudio && "text-solarized-red")} />}
+				isActive={openPanel === "audio"}
+				isRecording={isRecordingAudio}
+				onClick={() => {
+					handlePanelToggle("audio");
+				}}
+				title={isRecordingAudio ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"}
+			/>
+		) : null}
 		<ContextToggleButton
 			ariaLabel="Textkontext öffnen"
 			hasValue={hasVisibleText}
@@ -687,13 +689,14 @@ export const InputContextControls = ({
 		}
 	}, [disabled, handleSubmit, isSubmitting, onSubmit, onSubmitShortcut, submitShortcutDisabled]);
 
+	const showAudio = controller.audioAvailable || isRecordingAudio;
 	const requestRecordingToggle = useCallback(() => {
-		if (disabled) {
+		if (disabled || !showAudio) {
 			return;
 		}
 		openContextPanel("audio");
 		setRecordingShortcutRequest((request) => request + 1);
-	}, [disabled, openContextPanel]);
+	}, [disabled, openContextPanel, showAudio]);
 
 	const { handleRootDragEnter, handleRootDragLeave, handleRootDragOver, handleRootDrop } =
 		useInputContextFileDrop({
@@ -757,6 +760,10 @@ export const InputContextControls = ({
 				disabled={isPanelDisabled}
 				maxRecordings={controller.effectiveMaxRecordings}
 				onRecordingChange={setIsRecordingAudio}
+				liveText={controller.liveText}
+				onRecordingChunk={controller.handleRecordingChunk}
+				onRecordingStart={controller.handleRecordingStart}
+				onRetryTranscription={controller.retryAudioTranscription}
 				onValueChange={controller.setAudioRecordings}
 				ref={audioInputRef}
 				value={controller.audioRecordings}

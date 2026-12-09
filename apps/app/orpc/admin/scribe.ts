@@ -19,7 +19,7 @@ import {
 	resolveOcrSelection,
 	resolveProviderModel,
 } from "@/orpc/scribe/providers";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile } from "@/orpc/scribe/types";
 
 interface AdminRunMetrics {
 	cost?: number;
@@ -31,16 +31,15 @@ interface AdminRunMetrics {
 
 const reasoningEffortSchema = z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]);
 
-const audioFileInputSchema = z.object({
-	data: z.string().min(1),
-	mimeType: z.string().min(1),
-	wavFallback: z
-		.object({
-			data: z.string().min(1),
-			mimeType: z.literal("audio/wav"),
-		})
-		.optional(),
-});
+// Like every drafting request, the playground gets the audio plugin's transcripts.
+const audioTranscriptInputSchema = z
+	.object({
+		id: z.string().max(256).optional(),
+		kind: z.literal("transcript"),
+		name: z.string(),
+		text: z.string(),
+	})
+	.strict();
 
 const rawContextFileInputSchema = z.object({
 	data: z.string().min(1),
@@ -71,7 +70,10 @@ const asFiniteNumber = (value: unknown): number | undefined => {
 // The Playground compiles the prompt in the browser with `composeTemplatePrompt`,
 // so admins can edit it before a run; the server only attaches media and streams.
 const runInput = z.object({
-	audioFiles: z.array(audioFileInputSchema).max(FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles).optional(),
+	audioFiles: z
+		.array(audioTranscriptInputSchema)
+		.max(FILL_INPUT_PAYLOAD_LIMITS.maxAudioFiles)
+		.optional(),
 	contextFiles: z
 		.array(contextFileInputSchema)
 		.max(FILL_INPUT_PAYLOAD_LIMITS.maxContextFiles)
@@ -98,7 +100,7 @@ const runHandler = authed
 	.use(requiredAdminMiddleware)
 	.input(runInput)
 	.handler(async ({ input, context }) => {
-		const audioFiles = (input.audioFiles ?? []) as AudioFile[];
+		const audioFiles = input.audioFiles ?? [];
 		const contextFiles = (input.contextFiles ?? []) as FillInputsContextFile[];
 		validateScribeAudioFiles(audioFiles);
 		validateScribeContextFiles(contextFiles);
@@ -116,7 +118,6 @@ const runHandler = authed
 				contextFiles,
 				db: context.db,
 				generationStrategy: {
-					audio: { mode: "native" },
 					files: contextFiles.some((file) => file.kind === "ocr")
 						? {
 								mode: "preprocess",

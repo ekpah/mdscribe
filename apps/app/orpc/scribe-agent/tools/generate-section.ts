@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { splitSectionOutput } from "@/features/template-tags/sections";
 import { scribeAgentGenerateSectionHandler } from "@/orpc/scribe-agent/generate-section";
-import { formatAudioTranscriptsForPrompt } from "@/orpc/scribe/handlers/audio-input";
 
 import { findSection, runTracedTool } from "./shared";
 import type { AgentToolDeps, SectionToolResult } from "./shared";
@@ -22,20 +21,15 @@ const buildSectionFormData = (deps: AgentToolDeps, sectionId: string, notes: str
 });
 
 const getPreparedAttachmentText = (deps: AgentToolDeps): string | undefined => {
-	const sections = [
-		deps.preparedMedia.usedTranscription
-			? formatAudioTranscriptsForPrompt(deps.preparedMedia.audioTranscripts)
-			: "",
-		deps.preparedMedia.usedFilePreprocessing ? deps.preparedMedia.fileTextContext : "",
-	].filter(Boolean);
-	return sections.length > 0 ? sections.join("\n\n") : undefined;
+	const { fileTextContext, usedFilePreprocessing } = deps.preparedMedia;
+	return usedFilePreprocessing && fileTextContext ? fileTextContext : undefined;
 };
 
 /**
  * Generates a full letter section through the normal non-streaming scribe
- * procedure. The agent's own model always receives media first; this call
- * reuses already extracted text and otherwise forwards native media for the
- * generation model to handle through the canonical scribe pipeline.
+ * procedure. Transcripts go along unchanged, so scribe generation adds the
+ * audio plugin's prompt part itself; file text extracted for the agent is
+ * reused, and otherwise files are forwarded for the generation model.
  */
 export const createGenerateSectionTool = (deps: AgentToolDeps) =>
 	tool({
@@ -52,7 +46,7 @@ export const createGenerateSectionTool = (deps: AgentToolDeps) =>
 					const result = await call(
 						scribeAgentGenerateSectionHandler,
 						{
-							audioFiles: deps.preparedMedia.usedTranscription ? [] : deps.audioFiles,
+							audioFiles: deps.audioFiles,
 							contextFiles: deps.preparedMedia.usedFilePreprocessing ? [] : deps.contextFiles,
 							formData: buildSectionFormData(deps, sectionId, notes),
 							preparedAttachmentText: getPreparedAttachmentText(deps),

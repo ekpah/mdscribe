@@ -2,6 +2,7 @@ import type { CitationRequest } from "markdoc-md/citations";
 
 import type { ContextDocument, OcrResult } from "@/lib/ocr-types";
 import type { TextInputId } from "@/orpc/scribe/prompts/template";
+import type { AudioTranscriptDocument } from "@/plugins/audio/server";
 
 /**
  * Model configuration for streaming responses
@@ -16,7 +17,7 @@ export interface ModelConfig {
 }
 
 /**
- * Audio file data for native multimodal and transcription-capable models.
+ * A recording sent to the audio plugin's prompted transcription engine.
  *
  * `data`/`mimeType` always describe the original browser recording. Optional
  * fallbacks are truthful transcodes that providers can choose when their chat
@@ -30,6 +31,12 @@ export interface AudioFile {
 		mimeType: "audio/wav";
 	};
 }
+
+/**
+ * Submitted audio is always the audio plugin's transcript: drafting requests
+ * never carry recordings.
+ */
+export type ScribeAudioInput = AudioTranscriptDocument;
 
 /**
  * Generic file data for input autofill context.
@@ -62,7 +69,7 @@ export interface InputField {
  */
 export interface FillInputsInputPayload {
 	inputFields: InputField[];
-	audioFiles?: AudioFile[];
+	audioFiles?: ScribeAudioInput[];
 	contextFiles?: FillInputsContextFile[];
 	templateExamples?: string[];
 	templateInformation?: string;

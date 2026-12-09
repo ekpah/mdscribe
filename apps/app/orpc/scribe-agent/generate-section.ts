@@ -5,7 +5,7 @@ import { startUsageObservation } from "@/lib/usage-tracing";
 import { authed } from "@/orpc";
 import { scribeEntitlementsMiddleware } from "@/orpc/middlewares/entitlements";
 import { runScribeGeneration } from "@/orpc/scribe/handlers/scribe-stream";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 export interface AgentSectionGenerationInput {
 	/** Template payload: `{ notes, background, sections, targetSectionId }`. */
@@ -13,7 +13,7 @@ export interface AgentSectionGenerationInput {
 	templateId: string;
 	/** Only present for media that the agent already had to preprocess. */
 	preparedAttachmentText?: string;
-	audioFiles?: AudioFile[];
+	audioFiles?: ScribeAudioInput[];
 	contextFiles?: FillInputsContextFile[];
 	traceContext?: {
 		agentRunId: string;

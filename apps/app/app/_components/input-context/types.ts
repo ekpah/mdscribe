@@ -1,4 +1,9 @@
 import type { ContextDocument, OcrResult } from "@/lib/ocr-types";
+import type {
+	AudioTranscriptDocument,
+	RecordingInProgress,
+	TranscriptionResult,
+} from "@/plugins/audio/ui";
 
 export interface AudioRecording {
 	blob: Blob;
@@ -6,19 +11,15 @@ export interface AudioRecording {
 	id: string;
 	mimeType: string;
 	sourceDeviceLabel: string;
-	/** Set once a generation has transcribed the recording, so later generations reuse it. */
-	transcript?: string;
+	transcription?: TranscriptionResult;
+	transcriptionError?: string;
+	/** "skipped" means no transcription engine is configured; submission is refused. */
+	transcriptionStatus?: "pending" | "error" | "complete" | "skipped";
 	url: string;
 }
 
-export interface InputContextAudioFile {
-	data: string;
-	mimeType: string;
-	wavFallback?: {
-		data: string;
-		mimeType: "audio/wav";
-	};
-}
+/** The audio plugin's finished transcript; drafting requests never carry recordings. */
+export type InputContextAudioInput = AudioTranscriptDocument;
 
 export type InputContextFile = ContextDocument;
 
@@ -32,7 +33,7 @@ export interface InputContextTextContext {
 export type InputContextTextContextKey = keyof InputContextTextContext;
 
 export interface InputContextSubmission {
-	audioFiles: InputContextAudioFile[];
+	audioFiles: InputContextAudioInput[];
 	contextFiles: InputContextFile[];
 	/** Local file snapshots matching the submitted IDs and materialized orientation. */
 	preparedContextFiles: UploadedContextFile[];
@@ -58,15 +59,35 @@ export interface InputContextController {
 	/** Empties text, files and recordings: a new case. */
 	clear: () => void;
 	audioRecordings: AudioRecording[];
+	/**
+	 * Whether to show the microphone: dictation needs a transcription engine,
+	 * since drafting requests carry only transcripts. Recordings restored from
+	 * this device stay reachable so they can be removed.
+	 */
+	audioAvailable: boolean;
 	contextFiles: UploadedContextFile[];
 	ocrConfigured: boolean;
+	transcriptionConfigured: boolean;
 	effectiveMaxRecordings: number;
 	hasAnyContext: boolean;
 	hasAudioRecordings: boolean;
 	hasContextFiles: boolean;
 	hasPendingOcr: boolean;
 	hasTextContext: boolean;
+	/**
+	 * Takes each chunk of a running recording: stores it on this device with a
+	 * persistence scope, and streams it to live transcription when available.
+	 */
+	handleRecordingChunk: (recording: RecordingInProgress, sequence: number, chunk: Blob) => void;
+	/** Starts live transcription of a recording with a realtime model. */
+	handleRecordingStart: (recording: RecordingInProgress, stream: MediaStream) => void;
+	/**
+	 * Text of the recording being made, from its live transcription; null when
+	 * it has none and is transcribed after stopping.
+	 */
+	liveText: string | null;
 	prepareSubmission: () => Promise<InputContextSubmission>;
+	retryAudioTranscription: (id: string) => void;
 	retryContextFileOcr: (id: string) => void;
 	/** Replaces an image with a rotated copy and re-runs OCR; returns the new file. */
 	rotateContextFile: (

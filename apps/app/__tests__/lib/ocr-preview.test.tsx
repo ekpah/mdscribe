@@ -221,10 +221,11 @@ test("generation OCR replaces existing preview text and boxes without clearing u
 			}));
 			mock.module("@/app/_components/inputs/audio-submission", () => ({
 				blobToBase64: async () => "",
-				createAudioSubmissionFile: async () => ({}),
 			}));
 			mock.module("@/lib/orpc", () => ({ orpc: {} }));
 			mock.module("sonner", () => ({ toast: {} }));
+			// Signed out: the input context keeps nothing in IndexedDB.
+			mock.module("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 			const { useInputContextState } = await import("./app/_components/input-context/use-input-context-state.ts");
 			const { OcrTextPreview, OcrImagePreview } = await import("./app/_components/input-context/inputs/document/ocr-preview.tsx");
 			const controller = useInputContextState();
@@ -296,9 +297,9 @@ test("submission starts missing OCR, awaits running requests and reuses complete
 			}));
 			mock.module("@/app/_components/inputs/audio-submission", () => ({
 				blobToBase64: async file => { encodes++; return Buffer.from(await file.arrayBuffer()).toString("base64"); },
-				createAudioSubmissionFile: async () => ({}),
 			}));
 			mock.module("sonner", () => ({toast:{error:message=>{throw Error(message)}}}));
+			mock.module("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 			mock.module("@/lib/orpc", () => ({orpc:{scribe:{
 				documentInputPolicy:{call:async()=>{
 					if (!policyAvailable) throw Error("UNAUTHORIZED");

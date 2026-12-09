@@ -34,11 +34,9 @@ import {
 import { useHotkeys } from "react-hotkeys-hook";
 import { toast } from "sonner";
 
-import { AudioInput } from "@/app/_components/input-context/inputs/audio/audio-input";
-import type { AudioInputHandle } from "@/app/_components/input-context/inputs/audio/audio-input";
 import { DocumentInput } from "@/app/_components/input-context/inputs/document/document-input";
 import type {
-	InputContextAudioFile,
+	InputContextAudioInput,
 	InputContextController,
 	InputContextFile,
 } from "@/app/_components/input-context/types";
@@ -48,6 +46,8 @@ import { getAiscribeErrorMessage } from "@/lib/aiscribe-errors";
 import { isSuccessfulChatFinish } from "@/lib/aiscribe-toasts";
 import { orpc } from "@/lib/orpc";
 import type { ScribeAgentSection } from "@/orpc/scribe-agent";
+import { AudioInput } from "@/plugins/audio/ui";
+import type { AudioInputHandle } from "@/plugins/audio/ui";
 
 const INTRO_TEXT =
 	"Hallo! Ich bin der Dokumentations-Agent. Beschreiben Sie eine Änderung – ich kann einzelne Abschnitte des Arztbriefs neu generieren oder gezielt anpassen. Der Inhalt des Briefs links dient mir als Kontext.";
@@ -303,14 +303,15 @@ const AgentComposer = forwardRef<
 			setOpenPanel("files");
 		},
 	});
+	const showAudio = controller.audioAvailable || isRecording;
 	const requestRecordingToggle = useCallback(() => {
-		if (disabled) {
+		if (disabled || !showAudio) {
 			return;
 		}
 		markPanelMounted("audio");
 		setOpenPanel("audio");
 		setRecordingShortcutRequest((request) => request + 1);
-	}, [disabled, markPanelMounted]);
+	}, [disabled, markPanelMounted, showAudio]);
 
 	// The audio panel mounts lazily, so a record shortcut fired while it is
 	// closed must wait until the panel is open before toggling the recorder.
@@ -350,12 +351,16 @@ const AgentComposer = forwardRef<
 
 	return (
 		<div className="flex flex-col overflow-hidden rounded-xl border border-input bg-background transition-colors focus-within:border-solarized-blue focus-within:ring-[3px] focus-within:ring-solarized-blue/20">
-			{mountedPanels.has("audio") ? (
+			{showAudio && mountedPanels.has("audio") ? (
 				<div className={cn("border-b p-3", openPanel === "audio" ? undefined : "hidden")}>
 					<AudioInput
 						disabled={fieldsDisabled}
 						maxRecordings={controller.effectiveMaxRecordings}
 						onRecordingChange={setIsRecording}
+						liveText={controller.liveText}
+						onRecordingChunk={controller.handleRecordingChunk}
+						onRecordingStart={controller.handleRecordingStart}
+						onRetryTranscription={controller.retryAudioTranscription}
 						onValueChange={controller.setAudioRecordings}
 						ref={audioInputRef}
 						value={controller.audioRecordings}
@@ -401,20 +406,22 @@ const AgentComposer = forwardRef<
 						}}
 						title="Dateien hinzufügen"
 					/>
-					<ComposerToggleButton
-						ariaLabel={
-							isRecording ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"
-						}
-						disabled={fieldsDisabled}
-						hasValue={controller.hasAudioRecordings}
-						icon={<Mic className={cn("h-4 w-4", isRecording && "text-solarized-red")} />}
-						isActive={openPanel === "audio"}
-						isRecording={isRecording}
-						onClick={() => {
-							handlePanelToggle("audio");
-						}}
-						title={isRecording ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"}
-					/>
+					{showAudio ? (
+						<ComposerToggleButton
+							ariaLabel={
+								isRecording ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"
+							}
+							disabled={fieldsDisabled}
+							hasValue={controller.hasAudioRecordings}
+							icon={<Mic className={cn("h-4 w-4", isRecording && "text-solarized-red")} />}
+							isActive={openPanel === "audio"}
+							isRecording={isRecording}
+							onClick={() => {
+								handlePanelToggle("audio");
+							}}
+							title={isRecording ? "Aufnahme läuft – Audio-Kontext öffnen" : "Audio-Kontext öffnen"}
+						/>
+					) : null}
 				</div>
 				<Button
 					aria-label={controller.hasPendingOcr ? "Dokumenterkennung…" : "An Agent senden"}
@@ -469,7 +476,10 @@ export const DoctorsNoteAgentPanel = ({
 	const [isPreparing, setIsPreparing] = useState(false);
 	const preparingRef = useRef(false);
 	const [isDraggingFiles, setIsDraggingFiles] = useState(false);
-	const inputContext = useInputContextState({ agent: true });
+	const inputContext = useInputContextState({
+		agent: true,
+		persistenceScope: "doctors-note-agent",
+	});
 	const composerRef = useRef<AgentComposerHandle>(null);
 
 	// Latest sections/handler read synchronously by the transport + apply effect.
@@ -484,7 +494,7 @@ export const DoctorsNoteAgentPanel = ({
 	// Attachments belong to the turn they were sent with; the transport reads and
 	// clears this ref so follow-up turns are not re-sent the same media.
 	const pendingAttachmentsRef = useRef<{
-		audioFiles: InputContextAudioFile[];
+		audioFiles: InputContextAudioInput[];
 		contextFiles: InputContextFile[];
 	}>({ audioFiles: [], contextFiles: [] });
 

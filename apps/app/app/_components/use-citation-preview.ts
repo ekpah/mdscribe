@@ -15,12 +15,16 @@ import {
 } from "@/lib/citations/resolve-ocr-document-citation";
 import type { OcrResult } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
+import { findRecordingPassage } from "@/plugins/audio/ui";
 
 import type { CitationPreview } from "./citation-preview-dialog";
+import type { AudioRecording } from "./input-context/types";
 import { blobToBase64 } from "./inputs/audio-submission";
 
 interface CitationPreviewSources {
 	files: ReadonlyMap<string, File>;
+	/** The case's recordings: a cited transcript then plays its passage. */
+	recordings?: readonly AudioRecording[];
 	texts: ReadonlyMap<string, CitationTextSource>;
 	getOcrResult: (file: File, citation: CitationRequest) => OcrResult | undefined;
 }
@@ -135,7 +139,7 @@ export const useCitationPreview = ({
 			const session = { controller: new AbortController(), urls: new Set<string>() };
 			sessionRef.current = session;
 			const { signal } = session.controller;
-			const { files, texts, getOcrResult } = getSources();
+			const { files, recordings = [], texts, getOcrResult } = getSources();
 			setPreviews(citations.map(({ source }) => ({ kind: "loading", source })));
 			const resolutions = await Promise.all(
 				citations.map((citation) =>
@@ -164,7 +168,19 @@ export const useCitationPreview = ({
 				),
 			);
 			if (!signal.aborted) {
-				setPreviews(resolutions);
+				setPreviews(
+					resolutions.map((resolution, index) => {
+						const reference = parseCitationSource(resolution.source);
+						const audio =
+							resolution.kind === "text" && reference.kind === "input"
+								? findRecordingPassage(
+										recordings.find(({ id }) => id === reference.id),
+										citations[index]?.quote,
+									)
+								: null;
+						return audio ? { ...resolution, audio } : resolution;
+					}),
+				);
 			}
 		},
 		[getSources, locateQuotes, releaseSession],

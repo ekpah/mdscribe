@@ -15,7 +15,8 @@ const CaseContext = createContext<InputContextController | null>(null);
  */
 export const CaseProvider = ({ children }: { children: ReactNode }) => {
 	// A new object only when the case changes: the provider renders only for its own state.
-	const controller = useInputContextState();
+	// Recordings, transcripts and files survive a reload or crash on this device.
+	const controller = useInputContextState({ persistenceScope: "case" });
 	return <CaseContext value={controller}>{children}</CaseContext>;
 };
 

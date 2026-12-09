@@ -28,21 +28,17 @@ import { useCitationModifier } from "markdoc-md/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { InputContextTextContext } from "@/app/_components/input-context/types";
+import type {
+	InputContextAudioInput,
+	InputContextTextContext,
+} from "@/app/_components/input-context/types";
 import type { ContextDocument, OcrResult } from "@/lib/ocr-types";
 
 import { normalizeDateValue } from "./ui/date-utils";
 import { LazyInfoInput } from "./ui/lazy-info-input";
 import { SwitchInput } from "./ui/switch-input";
 
-export interface FillInputsAudioFile {
-	data: string;
-	mimeType: string;
-	wavFallback?: {
-		data: string;
-		mimeType: "audio/wav";
-	};
-}
+export type FillInputsAudioFile = InputContextAudioInput;
 
 export type FillInputsContextFile = ContextDocument;
 

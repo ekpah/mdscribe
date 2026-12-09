@@ -9,8 +9,8 @@ import { Download, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import { isOcrProvider } from "@/lib/ocr-protocol";
 import { orpc } from "@/lib/orpc";
+import { isMediaServiceProvider } from "@/lib/transcription-protocol";
 import { USER_MESSAGES } from "@/lib/user-messages";
 
 interface AiModelData {
@@ -39,6 +39,7 @@ interface ProviderData {
 
 const PROTOCOL_LABELS: Record<string, string> = {
 	anthropic: "Anthropic",
+	corti: "Corti Speech-to-Text",
 	"mistral-ocr": "Mistral OCR",
 	"ocr-http": "OCR HTTP",
 	openai: "OpenAI",
@@ -187,7 +188,7 @@ export const ConnectionCard = ({ connection }: ConnectionCardProps) => {
 			</CardHeader>
 
 			<CardContent className="px-4 pb-4 sm:px-6 sm:pb-6">
-				{!isOcrProvider(connection.protocol) && connection.protocol !== "workers-ai" && (
+				{!isMediaServiceProvider(connection.protocol) && connection.protocol !== "workers-ai" && (
 					<div className="mb-4 flex flex-wrap items-center gap-2">
 						<Switch
 							aria-label={USER_MESSAGES.adminByok.ariaLabel}

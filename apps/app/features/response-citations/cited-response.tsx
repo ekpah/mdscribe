@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
 
 import { CitationPreviewDialog } from "@/app/_components/citation-preview-dialog";
+import type { AudioRecording } from "@/app/_components/input-context/types";
 import { useCitationPreview } from "@/app/_components/use-citation-preview";
 import { MemoizedCopySection } from "@/app/aiscribe/_components/memoized-copy-section";
 import { addScribeCitations } from "@/features/response-citations/markup";
@@ -16,12 +17,15 @@ export const CitedResponse = ({
 	isStreaming,
 	message,
 	ocrResults,
+	recordings,
 }: {
 	content: string;
 	files: ReadonlyMap<string, File>;
 	isStreaming: boolean;
 	message?: OcrUIMessage;
 	ocrResults: ReadonlyMap<string, OcrResult>;
+	/** The case's recordings, so cited transcripts can play their passage. */
+	recordings?: readonly AudioRecording[];
 }) => {
 	const citations = useMemo(
 		() => message?.parts.flatMap((p) => (p.type === "data-citation" ? [p.data] : [])) ?? [],
@@ -44,9 +48,10 @@ export const CitedResponse = ({
 				files,
 				getOcrResult: (_file: File, citation: { source: string }) =>
 					ocrResults.get(citation.source),
+				recordings,
 				texts,
 			}),
-			[files, ocrResults, texts],
+			[files, ocrResults, recordings, texts],
 		),
 	});
 	// Locate document quotes once all citations have arrived, so opening one does not wait.

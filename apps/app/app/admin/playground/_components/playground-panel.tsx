@@ -118,7 +118,8 @@ const RunCard = ({
 			toast.error("Bitte Modell auswählen");
 			return;
 		}
-		const { audioFiles, contextFiles } = request.submission;
+		const { contextFiles } = request.submission;
+		const { audioFiles } = request.submission;
 		payloadRef.current = {
 			audioFiles: audioFiles.length > 0 ? audioFiles : undefined,
 			contextFiles: contextFiles.length > 0 ? contextFiles : undefined,

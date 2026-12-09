@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 export interface TemplateSections {
 	content: string;
@@ -9,7 +9,7 @@ export interface TemplateSections {
 }
 
 export interface TemplateAgentChatInput extends TemplateSections {
-	audioFiles?: AudioFile[];
+	audioFiles?: ScribeAudioInput[];
 	contextFiles?: FillInputsContextFile[];
 	messages: UIMessage[];
 }

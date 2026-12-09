@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 /**
  * A section of the doctor's note the agent can read and edit. The editor sends
@@ -21,11 +21,11 @@ export interface ScribeAgentChatInput {
 	/** The template whose sections the letter consists of; generateSection uses it. */
 	templateId: string;
 	/**
-	 * Audio recordings attached to the latest user turn. Attached natively when
-	 * the standard model supports audio, otherwise transcribed via the
-	 * speech-to-text slot. Not persisted between turns.
+	 * Audio attached to the latest user turn: client transcripts are injected as
+	 * text; raw recordings are attached natively when the model supports audio,
+	 * otherwise transcribed via the speech-to-text slot. Not persisted between turns.
 	 */
-	audioFiles?: AudioFile[];
+	audioFiles?: ScribeAudioInput[];
 	/**
 	 * Files attached to the latest user turn. Attached natively when the standard
 	 * model supports documents, otherwise text is extracted via the file/image

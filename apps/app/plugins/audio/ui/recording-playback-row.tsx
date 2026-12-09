@@ -5,7 +5,15 @@ import { AudioScrubber } from "@repo/design-system/components/ui/waveform";
 import { cn } from "@repo/design-system/lib/utils";
 import { Check, Pause, Play, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
+
+export interface RecordingPlaybackState {
+	currentTime: number;
+	isPlaying: boolean;
+	/** Plays from `start` and pauses at `end` (seconds); ignored while unavailable. */
+	playRange: (start: number, end?: number) => void;
+}
 
 interface RecordingPlaybackRowProps {
 	blob: Blob;
@@ -13,7 +21,10 @@ interface RecordingPlaybackRowProps {
 	duration: number;
 	isRecording?: boolean;
 	onRemove: () => void;
-	sourceDeviceLabel: string;
+	/** Content below the controls that can follow and drive playback, such as a transcript. */
+	renderDetails?: (playback: RecordingPlaybackState) => ReactNode;
+	/** Shown after the duration, such as the speaker count or the microphone. */
+	subtitle: string;
 	title: string;
 	waveformSeed: string;
 }
@@ -74,7 +85,8 @@ export const RecordingPlaybackRow = ({
 	duration: fallbackDuration,
 	isRecording = false,
 	onRemove,
-	sourceDeviceLabel,
+	renderDetails,
+	subtitle,
 	title,
 	waveformSeed,
 }: RecordingPlaybackRowProps) => {
@@ -87,6 +99,8 @@ export const RecordingPlaybackRow = ({
 	const playbackStartedAtRef = useRef(0);
 	const progressFrameRef = useRef<number | null>(null);
 	const isPlayingRef = useRef(false);
+	/** Pause position for range playback (citations, transcript clicks). */
+	const stopAtRef = useRef<number | null>(null);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(fallbackDuration);
 	const [isDecoding, setIsDecoding] = useState(true);
@@ -130,6 +144,7 @@ export const RecordingPlaybackRow = ({
 
 	const setStopped = useCallback(
 		(nextTime: number) => {
+			stopAtRef.current = null;
 			cancelProgressLoop();
 			stopSource();
 			isPlayingRef.current = false;
@@ -154,6 +169,11 @@ export const RecordingPlaybackRow = ({
 			const elapsed = context.currentTime - playbackStartedAtRef.current;
 			const nextTime = clampTime(playbackOffsetRef.current + elapsed, buffer.duration);
 			setCurrentTime(nextTime);
+
+			if (stopAtRef.current !== null && nextTime >= stopAtRef.current) {
+				setStopped(stopAtRef.current);
+				return;
+			}
 
 			if (nextTime >= buffer.duration - 0.02) {
 				setStopped(buffer.duration);
@@ -322,6 +342,7 @@ export const RecordingPlaybackRow = ({
 		}
 
 		try {
+			stopAtRef.current = null;
 			await startPlaybackAt(hasEnded ? 0 : currentTime);
 		} catch (error) {
 			console.error("Error playing recording:", error);
@@ -351,9 +372,29 @@ export const RecordingPlaybackRow = ({
 				return;
 			}
 
+			stopAtRef.current = null;
 			void startPlaybackAt(nextTime);
 		},
 		[hasDecodeError, isDecoding, safeDuration, startPlaybackAt],
+	);
+
+	const playRange = useCallback(
+		(start: number, end?: number) => {
+			if (disabled || isRecording || hasDecodeError || isDecoding || !Number.isFinite(start)) {
+				return;
+			}
+			(async () => {
+				try {
+					await startPlaybackAt(start);
+					// Set afterwards: the previous playback's progress loop must not see the new end.
+					stopAtRef.current = end !== undefined && end > start ? end : null;
+				} catch (error) {
+					console.error("Error playing recording range:", error);
+					toast.error("Aufnahme konnte nicht abgespielt werden");
+				}
+			})();
+		},
+		[disabled, hasDecodeError, isDecoding, isRecording, startPlaybackAt],
 	);
 
 	const handleDeleteClick = useCallback(() => {
@@ -367,69 +408,72 @@ export const RecordingPlaybackRow = ({
 	}, [isConfirmingDelete, onRemove, setStopped]);
 
 	return (
-		<div className="flex w-full items-center gap-3 rounded-md border border-solarized-base2 bg-solarized-base3 p-3">
-			<Button
-				aria-label={isPlaying ? "Aufnahme pausieren" : "Aufnahme abspielen"}
-				disabled={disabled || isRecording || isDecoding || hasDecodeError}
-				onClick={handleTogglePlayback}
-				size="icon"
-				title={getPlaybackButtonTitle(hasDecodeError)}
-				type="button"
-				variant="outline"
-			>
-				<PlaybackIcon className="h-4 w-4" />
-			</Button>
-			<div className="hidden h-8 w-28 items-center sm:flex">
-				<div className="relative h-6 w-full overflow-hidden rounded-md bg-solarized-blue/5 px-1 text-solarized-base01">
-					<AudioScrubber
-						barGap={1}
-						barRadius={4}
-						barWidth={3}
-						className={cn(
-							"h-full transition-opacity duration-300",
-							isDecoding || hasDecodeError ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-						)}
-						currentTime={currentTime}
-						data={waveformData}
-						duration={safeDuration}
-						height={24}
-						onSeek={handleSeek}
-					/>
+		<div className="w-full rounded-md border border-solarized-base2 bg-solarized-base3">
+			<div className="flex w-full items-center gap-3 p-3">
+				<Button
+					aria-label={isPlaying ? "Aufnahme pausieren" : "Aufnahme abspielen"}
+					disabled={disabled || isRecording || isDecoding || hasDecodeError}
+					onClick={handleTogglePlayback}
+					size="icon"
+					title={getPlaybackButtonTitle(hasDecodeError)}
+					type="button"
+					variant="outline"
+				>
+					<PlaybackIcon className="h-4 w-4" />
+				</Button>
+				<div className="hidden h-8 w-28 items-center sm:flex">
+					<div className="relative h-6 w-full overflow-hidden rounded-md bg-solarized-blue/5 px-1 text-solarized-base01">
+						<AudioScrubber
+							barGap={1}
+							barRadius={4}
+							barWidth={3}
+							className={cn(
+								"h-full transition-opacity duration-300",
+								isDecoding || hasDecodeError ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+							)}
+							currentTime={currentTime}
+							data={waveformData}
+							duration={safeDuration}
+							height={24}
+							onSeek={handleSeek}
+						/>
+					</div>
 				</div>
-			</div>
-			<div className="min-w-0 flex-1">
-				<p className="font-medium text-sm text-solarized-base00">{title}</p>
-				<p className="truncate text-solarized-base01 text-xs">
-					{formatDuration(safeDuration)} · {sourceDeviceLabel}
-				</p>
-			</div>
-			<div className="flex w-20 shrink-0 items-center justify-end gap-1">
-				{isConfirmingDelete ? (
+				<div className="min-w-0 flex-1">
+					<p className="font-medium text-sm text-solarized-base00">{title}</p>
+					<p className="truncate text-solarized-base01 text-xs">
+						{formatDuration(safeDuration)} · {subtitle}
+					</p>
+				</div>
+				<div className="flex shrink-0 items-center justify-end gap-1">
+					{isConfirmingDelete ? (
+						<Button
+							disabled={disabled || isRecording}
+							onClick={() => {
+								setIsConfirmingDelete(false);
+							}}
+							size="icon"
+							title="Löschen abbrechen"
+							type="button"
+							variant="ghost"
+						>
+							<X className="h-4 w-4" />
+						</Button>
+					) : null}
 					<Button
+						className={cn(isConfirmingDelete && "text-solarized-red")}
 						disabled={disabled || isRecording}
-						onClick={() => {
-							setIsConfirmingDelete(false);
-						}}
+						onClick={handleDeleteClick}
 						size="icon"
-						title="Löschen abbrechen"
+						title={isConfirmingDelete ? "Löschen bestätigen" : "Aufnahme löschen"}
 						type="button"
 						variant="ghost"
 					>
-						<X className="h-4 w-4" />
+						{isConfirmingDelete ? <Check className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
 					</Button>
-				) : null}
-				<Button
-					className={cn(isConfirmingDelete && "text-solarized-red")}
-					disabled={disabled || isRecording}
-					onClick={handleDeleteClick}
-					size="icon"
-					title={isConfirmingDelete ? "Löschen bestätigen" : "Aufnahme löschen"}
-					type="button"
-					variant="ghost"
-				>
-					{isConfirmingDelete ? <Check className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-				</Button>
+				</div>
 			</div>
+			{renderDetails?.({ currentTime, isPlaying, playRange })}
 		</div>
 	);
 };

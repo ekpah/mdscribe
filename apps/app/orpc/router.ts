@@ -92,6 +92,18 @@ export const router = {
 			const handlerModule = await import("./scribe/handlers/resolve-document-citation");
 			return { default: handlerModule.resolveDocumentCitationsHandler };
 		}),
+		transcribeAudio: lazy(async () => {
+			const handlerModule = await import("@/plugins/audio/server");
+			return { default: handlerModule.transcribeAudioHandler };
+		}),
+		startLiveTranscription: lazy(async () => {
+			const handlerModule = await import("@/plugins/audio/server");
+			return { default: handlerModule.startLiveTranscriptionHandler };
+		}),
+		endLiveTranscription: lazy(async () => {
+			const handlerModule = await import("@/plugins/audio/server");
+			return { default: handlerModule.endLiveTranscriptionHandler };
+		}),
 	},
 	// AI documentation agent, gated by `doctorsNoteAgentFlag`.
 	scribeAgent: {

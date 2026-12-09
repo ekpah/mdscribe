@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { authClient, useSession } from "@/lib/auth-client";
 import type { Session } from "@/lib/auth-types";
+import { clearAllDraftsOnSignOut } from "@/lib/input-context-store";
 import type { ActiveSessionView } from "@/lib/session-device";
 import { sessionQueryKey } from "@/lib/session-query";
 
@@ -41,6 +42,7 @@ export default function UserCard(props: {
 			setIsLoading(activeSession.id);
 
 			if (isCurrentSession) {
+				await clearAllDraftsOnSignOut();
 				await authClient.signOut({
 					fetchOptions: {
 						onSuccess: () => {

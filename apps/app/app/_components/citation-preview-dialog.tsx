@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -8,11 +9,20 @@ import {
 	DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/design-system/components/ui/tabs";
-import { ExternalLink, FileText, Loader2, TriangleAlert } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Play, Square, TriangleAlert } from "lucide-react";
 import type { CitationResolution, CitationTextMatch } from "markdoc-md/citations";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { formatTranscriptTime } from "@/plugins/audio/transcript-format";
+import { playRecordingPassage } from "@/plugins/audio/ui";
+import type { RecordingPassage } from "@/plugins/audio/ui";
 
 export type CitationPreview =
-	| CitationResolution
+	| (CitationResolution & {
+			/** A cited audio transcript: the passage in its recording. */
+			audio?: RecordingPassage;
+	  })
 	| {
 			kind: "loading";
 			source: string;
@@ -40,6 +50,43 @@ const LocatedText = ({ match, text }: { match?: CitationTextMatch; text: string 
 		</pre>
 	</div>
 );
+
+const PassagePlayer = ({ passage }: { passage: RecordingPassage }) => {
+	const [playing, setPlaying] = useState(false);
+	const stopRef = useRef<(() => void) | null>(null);
+	useEffect(() => () => stopRef.current?.(), []);
+	const range = `${formatTranscriptTime(passage.start)}–${formatTranscriptTime(passage.end)}`;
+	const toggle = async () => {
+		if (stopRef.current) {
+			stopRef.current();
+			return;
+		}
+		setPlaying(true);
+		try {
+			stopRef.current = await playRecordingPassage(passage, () => {
+				stopRef.current = null;
+				setPlaying(false);
+			});
+		} catch {
+			setPlaying(false);
+			toast.error("Aufnahme konnte nicht abgespielt werden");
+		}
+	};
+	return (
+		<Button
+			className="mt-2 w-fit"
+			onClick={() => {
+				void toggle();
+			}}
+			size="sm"
+			type="button"
+			variant="outline"
+		>
+			{playing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+			{playing ? "Wiedergabe stoppen" : `Stelle in der Aufnahme abspielen (${range})`}
+		</Button>
+	);
+};
 
 const LocatedDocument = ({
 	preview,
@@ -117,7 +164,9 @@ const getPreviewDescription = (preview: CitationPreview | null): string => {
 			return "Die Fundstelle wird in der Quelle gesucht.";
 		}
 		case "text": {
-			return "Textquelle aus dem Eingabekontext von MDScribe.";
+			return preview.audio
+				? "Transkript einer Aufnahme; die zitierte Stelle lässt sich anhören."
+				: "Textquelle aus dem Eingabekontext von MDScribe.";
 		}
 		case "external": {
 			return "Externe Quelle in einer eingeschränkten Vorschau.";
@@ -191,6 +240,7 @@ const CitationPreviewPanel = ({ preview }: { preview: CitationPreview }) => (
 					<ExternalLink className="h-3 w-3" />
 				</a>
 			) : null}
+			{preview.kind === "text" && preview.audio ? <PassagePlayer passage={preview.audio} /> : null}
 			<code className="mt-1 block max-w-full truncate rounded bg-muted px-2 py-1 text-left font-normal text-[11px] text-muted-foreground">
 				{preview.source}
 			</code>

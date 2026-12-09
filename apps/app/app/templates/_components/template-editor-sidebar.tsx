@@ -16,10 +16,9 @@ import type { KeyboardEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { AudioInput } from "@/app/_components/input-context/inputs/audio/audio-input";
 import { DocumentInput } from "@/app/_components/input-context/inputs/document/document-input";
 import type {
-	InputContextAudioFile,
+	InputContextAudioInput,
 	InputContextController,
 	InputContextFile,
 } from "@/app/_components/input-context/types";
@@ -30,6 +29,7 @@ import { isSuccessfulChatFinish } from "@/lib/aiscribe-toasts";
 import { orpc } from "@/lib/orpc";
 import { templateSectionUpdateSchema } from "@/lib/template-section-update";
 import type { TemplateSections } from "@/orpc/template-agent/types";
+import { AudioInput } from "@/plugins/audio/ui";
 
 import { TagInspector } from "./tag-inspector-dynamic";
 
@@ -107,6 +107,7 @@ const TemplateAgentComposer = ({
 	const [openPanel, setOpenPanel] = useState<"audio" | "files" | null>(null);
 	const [mountedPanels, setMountedPanels] = useState<Set<"audio" | "files">>(() => new Set());
 	const [isRecording, setIsRecording] = useState(false);
+	const showAudio = controller.audioAvailable || isRecording;
 	const handlePanelToggle = useCallback((panel: "audio" | "files") => {
 		setMountedPanels((current) => (current.has(panel) ? current : new Set([...current, panel])));
 		setOpenPanel((current) => (current === panel ? null : panel));
@@ -133,7 +134,7 @@ const TemplateAgentComposer = ({
 
 	return (
 		<div className="flex flex-col overflow-hidden rounded-xl border border-input bg-background transition-colors focus-within:border-solarized-blue focus-within:ring-[3px] focus-within:ring-solarized-blue/20">
-			{mountedPanels.has("audio") ? (
+			{showAudio && mountedPanels.has("audio") ? (
 				<div
 					className={cn(
 						"max-h-40 overflow-y-auto border-b p-3",
@@ -143,7 +144,11 @@ const TemplateAgentComposer = ({
 					<AudioInput
 						disabled={isLoading}
 						maxRecordings={controller.effectiveMaxRecordings}
+						liveText={controller.liveText}
 						onRecordingChange={setIsRecording}
+						onRecordingChunk={controller.handleRecordingChunk}
+						onRecordingStart={controller.handleRecordingStart}
+						onRetryTranscription={controller.retryAudioTranscription}
 						onValueChange={controller.setAudioRecordings}
 						value={controller.audioRecordings}
 					/>
@@ -194,21 +199,23 @@ const TemplateAgentComposer = ({
 							<span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-solarized-blue" />
 						) : null}
 					</Button>
-					<Button
-						aria-label={isRecording ? "Aufnahme läuft – Audio öffnen" : "Audio öffnen"}
-						className="relative h-9 w-9"
-						disabled={isLoading}
-						onClick={() => handlePanelToggle("audio")}
-						size="icon"
-						title={isRecording ? "Aufnahme läuft – Audio öffnen" : "Audio öffnen"}
-						type="button"
-						variant={openPanel === "audio" ? "secondary" : "ghost"}
-					>
-						<Mic className={cn("h-4 w-4", isRecording && "text-solarized-red")} />
-						{controller.hasAudioRecordings ? (
-							<span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-solarized-blue" />
-						) : null}
-					</Button>
+					{showAudio ? (
+						<Button
+							aria-label={isRecording ? "Aufnahme läuft – Audio öffnen" : "Audio öffnen"}
+							className="relative h-9 w-9"
+							disabled={isLoading}
+							onClick={() => handlePanelToggle("audio")}
+							size="icon"
+							title={isRecording ? "Aufnahme läuft – Audio öffnen" : "Audio öffnen"}
+							type="button"
+							variant={openPanel === "audio" ? "secondary" : "ghost"}
+						>
+							<Mic className={cn("h-4 w-4", isRecording && "text-solarized-red")} />
+							{controller.hasAudioRecordings ? (
+								<span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-solarized-blue" />
+							) : null}
+						</Button>
+					) : null}
 				</div>
 				<Button
 					aria-label="Änderung anwenden"
@@ -248,7 +255,7 @@ export const TemplateEditorSidebar = ({
 	const appliedToolCallIds = useRef<Set<string>>(new Set());
 	const submittedContextCleanupRef = useRef<(() => void) | null>(null);
 	const pendingAttachmentsRef = useRef<{
-		audioFiles: InputContextAudioFile[];
+		audioFiles: InputContextAudioInput[];
 		contextFiles: InputContextFile[];
 	}>({ audioFiles: [], contextFiles: [] });
 

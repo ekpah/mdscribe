@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	mock,
+	setSystemTime,
+	spyOn,
+	test,
+} from "bun:test";
 
 import { call } from "@orpc/server";
 import { aiDefaults, aiModel, aiProvider, eq, usageEvent } from "@repo/database";
@@ -32,7 +41,6 @@ import { scribeAgentGenerateSectionHandler } from "@/orpc/scribe-agent/generate-
 import { composeFillInputsContext } from "@/orpc/scribe/context";
 import { composeUserContext } from "@/orpc/scribe/context/user";
 import { scribeStreamHandler } from "@/orpc/scribe/handlers";
-import { prepareAudioInputForModel } from "@/orpc/scribe/handlers/audio-input";
 import { fillInputsHandler, fillInputsStreamHandler } from "@/orpc/scribe/handlers/fill-inputs";
 import type { FillInputsEvent } from "@/orpc/scribe/handlers/fill-inputs";
 import { DEFAULT_SCRIBE_MODEL_CONFIG } from "@/orpc/scribe/handlers/scribe-stream";
@@ -42,9 +50,11 @@ import {
 	resolveAgentGenerationStrategy,
 	resolveDefaultModel,
 	resolveGenerationStrategy,
+	resolveTranscriptionSelection,
 } from "@/orpc/scribe/providers";
 import type { ResolvedModel } from "@/orpc/scribe/providers";
 import { personalContextHandler } from "@/orpc/user/personal-context";
+import { decodeAudioFile, transcribeAudioRecording } from "@/plugins/audio/server/transcribe";
 
 /** Lower-case words of five or more letters, for matching mocked decision evidence. */
 const longWords = (text: string) => new Set(text.toLowerCase().match(/[a-zäöüß]{5,}/gu));
@@ -159,11 +169,7 @@ describe("Model Selection Logic", () => {
 					target: aiDefaults.id,
 				});
 
-			const strategy = await resolveGenerationStrategy(server.db, {
-				hasAudio: true,
-				hasFiles: true,
-			});
-			expect(strategy.audio).toEqual({ mode: "native" });
+			const strategy = await resolveGenerationStrategy(server.db, { hasFiles: true });
 			expect(strategy.files).toEqual({ mode: "native" });
 			expect(strategy.generation.model.modelName).toBe("openrouter/test-standard");
 			expect(strategy.generation.reasoningEffort).toBe("high");
@@ -248,15 +254,11 @@ describe("Model Selection Logic", () => {
 					target: aiDefaults.id,
 				});
 
-			const strategy = await resolveAgentGenerationStrategy(server.db, {
-				hasAudio: true,
-				hasFiles: true,
-			});
+			const strategy = await resolveAgentGenerationStrategy(server.db, { hasFiles: true });
 			expect(strategy.usesStandardModel).toBe(false);
 			expect(strategy.generation.slot).toBe("agent");
 			expect(strategy.generation.model.modelName).toBe("openrouter/test-agent");
 			expect(strategy.generation.reasoningEffort).toBe("high");
-			expect(strategy.audio).toEqual({ mode: "native" });
 			expect(strategy.files).toMatchObject({
 				mode: "preprocess",
 				selection: { slot: "file-image" },
@@ -306,20 +308,16 @@ describe("Model Selection Logic", () => {
 					target: aiDefaults.id,
 				});
 
-			const strategy = await resolveGenerationStrategy(server.db, {
-				hasAudio: false,
-				hasFiles: false,
-			});
+			const strategy = await resolveGenerationStrategy(server.db, { hasFiles: false });
 			expect(strategy.generation.model.modelName).toBe("openrouter/test-text");
 			expect(strategy.generation.reasoningEffort).toBe("low");
-			expect(strategy.audio).toBeUndefined();
 			expect(strategy.files).toBeUndefined();
 		} finally {
 			await server.close();
 		}
 	});
 
-	test("resolveGenerationStrategy preprocesses audio when the audio capability is not declared", async () => {
+	test("the audio plugin transcribes with the speech slot, else an audio-capable standard model", async () => {
 		const server = await startTestServer("resolve-model-audio-default");
 		try {
 			const providerId = crypto.randomUUID();
@@ -370,31 +368,30 @@ describe("Model Selection Logic", () => {
 					target: aiDefaults.id,
 				});
 
-			const strategy = await resolveGenerationStrategy(server.db, {
-				hasAudio: true,
-			});
-			expect(strategy.generation.model.modelName).toBe("openrouter/test-text");
-			expect(strategy.audio?.mode).toBe("preprocess");
-			expect(
-				strategy.audio?.mode === "preprocess"
-					? strategy.audio.selection.model.modelName
-					: undefined,
-			).toBe("openrouter/test-speech");
-			expect(strategy.audio?.mode === "preprocess" ? strategy.audio.strategy : undefined).toBe(
-				"direct",
-			);
+			const direct = await resolveTranscriptionSelection(server.db);
+			expect(direct?.selection.model.modelName).toBe("openrouter/test-speech");
+			expect(direct?.strategy).toBe("direct");
 
 			await server.db
 				.update(aiDefaults)
 				.set({ defaultSpeechToTextMode: "multimodal" })
 				.where(eq(aiDefaults.id, "global"));
+			const prompted = await resolveTranscriptionSelection(server.db);
+			expect(prompted?.strategy).toBe("multimodal");
 
-			const promptedStrategy = await resolveGenerationStrategy(server.db, {
-				hasAudio: true,
-			});
-			expect(
-				promptedStrategy.audio?.mode === "preprocess" ? promptedStrategy.audio.strategy : undefined,
-			).toBe("multimodal");
+			// Without the slot only an audio-capable standard model may transcribe; it returns text.
+			await server.db
+				.update(aiDefaults)
+				.set({ defaultSpeechToTextModelId: null })
+				.where(eq(aiDefaults.id, "global"));
+			expect(await resolveTranscriptionSelection(server.db)).toBeNull();
+			await server.db
+				.update(aiDefaults)
+				.set({ defaultStandardSupportsAudio: true })
+				.where(eq(aiDefaults.id, "global"));
+			const fallback = await resolveTranscriptionSelection(server.db);
+			expect(fallback?.selection.model.modelName).toBe("openrouter/test-text");
+			expect(fallback?.strategy).toBe("multimodal");
 		} finally {
 			await server.close();
 		}
@@ -448,21 +445,16 @@ describe("Model Selection Logic", () => {
 
 			const { user } = await createTestUser(server.db);
 			const selection = await resolveDefaultModel(server.db, "speech-to-text");
-			const result = await prepareAudioInputForModel({
-				audioFiles: [
-					{
-						data: Buffer.from("audio").toString("base64"),
-						mimeType: "audio/webm;codecs=opus",
-					},
-				],
+			const result = await transcribeAudioRecording({
+				audio: { data: Buffer.from("audio"), mimeType: "audio/webm;codecs=opus" },
 				db: server.db,
-				mode: "transcription",
+				index: 0,
 				resolvedModel: selection.model,
 				userId: user.id,
 				zdr: false,
 			});
 
-			expect(result.transcripts).toEqual(["Hallo Welt"]);
+			expect(result.text).toBe("Hallo Welt");
 			expect(requestUrl).toBe("https://openrouter.ai/api/v1/audio/transcriptions");
 			expect(requestContentType).toBe("application/json");
 			expect(requestBody).toEqual({
@@ -472,6 +464,8 @@ describe("Model Selection Logic", () => {
 				},
 				language: "de",
 				model: "openai/whisper-large-v3",
+				response_format: "verbose_json",
+				timestamp_granularities: ["segment", "word"],
 			});
 			const [event] = await server.db
 				.select()
@@ -536,18 +530,13 @@ describe("Model Selection Logic", () => {
 			const selection = await resolveDefaultModel(server.db, "speech-to-text");
 			expect(selection.model.transcribeAudio).toBeDefined();
 
-			const result = await prepareAudioInputForModel({
-				audioFiles: [
-					{
-						data: Buffer.from("audio").toString("base64"),
-						mimeType: "audio/webm;codecs=opus",
-					},
-				],
-				mode: "transcription",
+			const result = await transcribeAudioRecording({
+				audio: { data: Buffer.from("audio"), mimeType: "audio/webm;codecs=opus" },
+				index: 0,
 				resolvedModel: selection.model,
 			});
 
-			expect(result.transcripts).toEqual(["Hallo Welt"]);
+			expect(result.text).toBe("Hallo Welt");
 			expect(requestUrl).toBe("http://localhost:8000/v1/audio/transcriptions");
 			expect(requestAuthorization).toBe("Bearer test-api-key");
 			const body = requestBody as FormData | null;
@@ -604,14 +593,9 @@ describe("Model Selection Logic", () => {
 
 			const selection = await resolveDefaultModel(server.db, "speech-to-text");
 			await expect(
-				prepareAudioInputForModel({
-					audioFiles: [
-						{
-							data: Buffer.from("audio").toString("base64"),
-							mimeType: "audio/webm",
-						},
-					],
-					mode: "transcription",
+				transcribeAudioRecording({
+					audio: { data: Buffer.from("audio"), mimeType: "audio/webm" },
+					index: 0,
 					resolvedModel: selection.model,
 				}),
 			).rejects.toThrow("Transkription lieferte keinen Text.");
@@ -681,44 +665,26 @@ const createResolvedModel = (overrides: Partial<ResolvedModel>): ResolvedModel =
 	...overrides,
 });
 
-describe("audio input preparation", () => {
-	test("strips data URL envelopes before preparing native OpenRouter audio", async () => {
+describe("audio plugin transcription input", () => {
+	test("strips data URL envelopes from recordings", () => {
 		const base64Audio = Buffer.from("audio").toString("base64");
-		const result = await prepareAudioInputForModel({
-			audioFiles: [
-				{
-					data: `data:audio/mp4;base64,${base64Audio}`,
-					mimeType: "audio/mp4",
-				},
-			],
-			mode: "native",
-			resolvedModel: createResolvedModel({
-				isOpenRouter: true,
-				providerProtocol: "openrouter",
-			}),
+		const audio = decodeAudioFile({
+			data: `data:audio/mp4;base64,${base64Audio}`,
+			mimeType: "audio/mp4",
 		});
-
-		expect(result.contentParts).toHaveLength(1);
-		expect(result.contentParts[0]?.data.toString()).toBe("audio");
-		expect(result.contentParts[0]?.mediaType).toBe("audio/mp4");
+		expect(audio.data.toString()).toBe("audio");
 	});
 
-	test("rejects empty native audio before provider serialization", async () => {
+	test("rejects empty recordings before provider serialization", async () => {
+		const transcribeAudio = mock(() => Promise.resolve({ text: "nie erreicht" }));
 		await expect(
-			prepareAudioInputForModel({
-				audioFiles: [
-					{
-						data: "data:audio/mp4;base64,",
-						mimeType: "audio/mp4",
-					},
-				],
-				mode: "native",
-				resolvedModel: createResolvedModel({
-					isOpenRouter: true,
-					providerProtocol: "openrouter",
-				}),
+			transcribeAudioRecording({
+				audio: decodeAudioFile({ data: "data:audio/mp4;base64,", mimeType: "audio/mp4" }),
+				index: 0,
+				resolvedModel: createResolvedModel({ transcribeAudio }),
 			}),
 		).rejects.toThrow("Audioaufnahme 1 enthält keine Audiodaten.");
+		expect(transcribeAudio).not.toHaveBeenCalled();
 	});
 });
 
@@ -2687,7 +2653,7 @@ describe("Scribe Stream Handler", () => {
 				const events = await call(
 					scribeStreamHandler,
 					{
-						audioTranscripts: ["Kalium 3,4 mmol/l"],
+						audioFiles: [{ kind: "transcript", name: "Aufnahme 1", text: "Kalium 3,4 mmol/l" }],
 						messages: [
 							{
 								id: "1",
@@ -2893,7 +2859,7 @@ describe("Scribe Stream Handler", () => {
 				const events = await call(
 					scribeStreamHandler,
 					{
-						audioTranscripts: [fact],
+						audioFiles: [{ kind: "transcript", name: "Aufnahme 1", text: fact }],
 						messages: [
 							{
 								id: "1",
@@ -2921,31 +2887,6 @@ describe("Scribe Stream Handler", () => {
 				expect(seen.at(-1)).toEqual({ finishReason: "stop", type: "finish" });
 			} finally {
 				delete aiMockState.nextCitationElements;
-				delete aiMockState.nextStreamTextText;
-			}
-		});
-
-		test("uses transcripts sent back instead of audio as prompt input", async () => {
-			const { user } = await createTestUser(server.db);
-			const context = createTestContext({ db: server.db, session: createMockSession(user) });
-			const answer = "Fieber seit gestern.";
-			const transcript = `Patient berichtet ${answer}`;
-			aiMockState.nextStreamTextText = answer;
-			try {
-				const events = await call(
-					scribeStreamHandler,
-					{
-						audioTranscripts: [transcript],
-						messages: [{ id: "1", parts: [{ text: "{}", type: "text" }], role: "user" }],
-						templateId,
-					},
-					{ context },
-				);
-				for await (const _event of events) {
-					// Drain the stream.
-				}
-				expect(JSON.stringify(aiMockState.lastStreamTextOptions)).toContain(transcript);
-			} finally {
 				delete aiMockState.nextStreamTextText;
 			}
 		});

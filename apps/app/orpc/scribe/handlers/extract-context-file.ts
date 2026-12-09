@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { aiDefaults, eq } from "@repo/database";
+import { aiDefaults, aiModel, aiProvider, eq } from "@repo/database";
 import { z } from "zod";
 
 import { FILL_INPUT_PAYLOAD_LIMITS, getBase64DecodedByteLength } from "@/lib/input-fill-limits";
@@ -8,6 +8,7 @@ import { scribeEntitlementsMiddleware } from "@/orpc/middlewares/entitlements";
 import { extractContextFiles } from "@/orpc/scribe/handlers/context-file-input";
 import { enforceScribeUsageLimit } from "@/orpc/scribe/handlers/usage-limit";
 import { resolveOcrSelection } from "@/orpc/scribe/providers";
+import { getLiveTranscriptionInput, getTranscriptionAudioFormat } from "@/plugins/audio/server";
 
 const isSupported = (mimeType: string) =>
 	mimeType === "application/pdf" || mimeType.startsWith("image/");
@@ -24,12 +25,30 @@ export const documentInputPolicyHandler = authed.handler(async ({ context }) => 
 		.select({
 			agentSupportsDocuments: aiDefaults.defaultAgentSupportsDocuments,
 			ocrModelId: aiDefaults.defaultFileImageModelId,
+			speechToTextMode: aiDefaults.defaultSpeechToTextMode,
+			speechToTextBaseUrl: aiProvider.baseUrl,
+			speechToTextModelId: aiModel.modelId,
+			speechToTextProtocol: aiProvider.protocol,
 			standardSupportsAgent: aiDefaults.defaultStandardSupportsAgent,
+			standardSupportsAudio: aiDefaults.defaultStandardSupportsAudio,
 			supportsDocuments: aiDefaults.defaultStandardSupportsDocuments,
 		})
 		.from(aiDefaults)
+		.leftJoin(aiModel, eq(aiModel.id, aiDefaults.defaultSpeechToTextModelId))
+		.leftJoin(aiProvider, eq(aiProvider.id, aiModel.providerId))
 		.where(eq(aiDefaults.id, "global"));
 	const supportsDocuments = defaults?.supportsDocuments ?? false;
+	// Without the slot, an audio-capable standard model transcribes as a prompted chat model on WAV.
+	let transcriptionAudioFormat: "original" | "wav" | null = defaults?.standardSupportsAudio
+		? "wav"
+		: null;
+	if (defaults?.speechToTextModelId && defaults.speechToTextProtocol) {
+		transcriptionAudioFormat = getTranscriptionAudioFormat({
+			modelId: defaults.speechToTextModelId,
+			protocol: defaults.speechToTextProtocol,
+			strategy: defaults.speechToTextMode === "multimodal" ? "multimodal" : "direct",
+		});
+	}
 	return {
 		// Mirrors resolveAgentGenerationStrategy: the agent uses the standard model when it covers agents.
 		agentSupportsDocuments: defaults?.standardSupportsAgent
@@ -37,6 +56,20 @@ export const documentInputPolicyHandler = authed.handler(async ({ context }) => 
 			: (defaults?.agentSupportsDocuments ?? false),
 		ocrConfigured: Boolean(defaults?.ocrModelId),
 		supportsDocuments,
+		// Which recording to upload when transcribing right after dictation; null without an engine.
+		transcriptionAudioFormat,
+		transcriptionConfigured: Boolean(
+			defaults?.speechToTextModelId || defaults?.standardSupportsAudio,
+		),
+		// Realtime models stream while dictating, in this format; null transcribes on stop.
+		transcriptionLive:
+			defaults?.speechToTextModelId && defaults.speechToTextProtocol
+				? getLiveTranscriptionInput({
+						baseUrl: defaults.speechToTextBaseUrl,
+						modelId: defaults.speechToTextModelId,
+						protocol: defaults.speechToTextProtocol,
+					})
+				: null,
 	};
 });
 

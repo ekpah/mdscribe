@@ -21,8 +21,8 @@ import { toast } from "sonner";
 import { ReasoningEffortSelect } from "@/app/admin/_components/reasoning-effort-select";
 import { getReasoningSupportStatus, supportsReasoningParameters } from "@/app/admin/_lib/reasoning";
 import type { ReasoningEffort } from "@/app/admin/_lib/reasoning";
-import { isOcrProvider } from "@/lib/ocr-protocol";
 import { orpc } from "@/lib/orpc";
+import { isMediaServiceProvider, isTranscriptionProvider } from "@/lib/transcription-protocol";
 
 interface AiModelData {
 	id: string;
@@ -114,7 +114,8 @@ const DEFAULT_MODEL_ROWS: DefaultModelRowConfig[] = [
 	},
 	{
 		capabilityGate: "audio",
-		description: "Transkribiert Audioaufnahmen zu Text, bevor das Standard-Modell weiterarbeitet.",
+		description:
+			"Transkribiert Aufnahmen direkt nach dem Diktat, mit Sprechern und Zeitstempeln, wenn der Transkriptions-Endpoint sie liefert. Ein gewähltes Audio-Modell hat Vorrang vor nativem Audio.",
 		label: "Audio-Modell",
 		mediaModeDescriptions: {
 			direct:
@@ -273,8 +274,9 @@ const StandardCapabilities = ({
 			</div>
 		</div>
 		<p className="text-solarized-base01 text-xs">
-			Angehakte Eingaben und der Agent werden dem Standard-Modell direkt übergeben. Für nicht
-			angehakte Eingaben wird das jeweilige Modell unten zur Vorverarbeitung genutzt.
+			Angehakte Eingaben und der Agent werden dem Standard-Modell direkt übergeben, sofern unten
+			kein eigenes Dokumenten- bzw. Audio-Modell gewählt ist. Sonst übernimmt dieses die
+			Vorverarbeitung.
 		</p>
 	</div>
 );
@@ -336,8 +338,8 @@ const AgentCapabilities = ({
 			</div>
 		</div>
 		<p className="text-solarized-base01 text-xs">
-			Angehakte Anhänge gehen nativ an den Agent. Sonst nutzt er die Dokumenten- bzw.
-			Audio-Vorverarbeitung unten.
+			Angehakte Anhänge gehen nativ an den Agent, sofern unten kein Dokumenten- bzw. Audio-Modell
+			gewählt ist.
 		</p>
 	</div>
 );
@@ -481,7 +483,7 @@ const DefaultModelRow = ({
 	renderCapabilities,
 	row,
 	selectedModel,
-	isOcrHttp,
+	isMediaService,
 	selectorOptions,
 	enabledModelOptions,
 	reasoningEffort,
@@ -505,7 +507,7 @@ const DefaultModelRow = ({
 	renderCapabilities?: () => React.ReactNode;
 	row: DefaultModelRowConfig;
 	selectedModel: AiModelData | null;
-	isOcrHttp: boolean;
+	isMediaService: boolean;
 	selectorOptions: ModelOption[];
 	temperature: number | null;
 }) => {
@@ -557,7 +559,7 @@ const DefaultModelRow = ({
 						value={mediaMode}
 					/>
 				) : null}
-				{isOcrHttp || row.type === "decision" ? null : (
+				{isMediaService || row.type === "decision" ? null : (
 					<GenerationControls
 						disabled={rowDisabled}
 						onReasoningChange={onReasoningChange}
@@ -666,6 +668,10 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 	);
 	const nonOcrModelOptions = generativeModelOptions.filter(
 		(option) => getKind(option.value) === "chat",
+	);
+	// Speech-to-text services such as Corti fit only the audio slot.
+	const speechToTextModelOptions = enabledModelOptions.filter((option) =>
+		["chat", "transcription"].includes(getKind(option.value) ?? ""),
 	);
 
 	const isUpdatingDefaults =
@@ -809,7 +815,8 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 			return false;
 		}
 		if (row.capabilityGate === "audio") {
-			return defaults?.defaultStandardSupportsAudio ?? false;
+			// Dictation previews remain independently configurable for native audio models.
+			return false;
 		}
 		return false;
 	};
@@ -831,15 +838,18 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 					{DEFAULT_MODEL_ROWS.map((row) => {
 						const modelId = getDefaultModelId(row.type);
 						const selectedModel = modelId ? (modelById.get(modelId) ?? null) : null;
-						const isOcrHttp = selectedModel
-							? isOcrProvider(providerById.get(selectedModel.providerId)?.protocol ?? "")
-							: false;
+						const selectedProtocol = selectedModel
+							? (providerById.get(selectedModel.providerId)?.protocol ?? "")
+							: "";
+						const isMediaService = isMediaServiceProvider(selectedProtocol);
 						const rowModelOptions =
 							{
 								decision: decisionModelOptions,
 								"file-image": generativeModelOptions,
+								"speech-to-text": speechToTextModelOptions,
 							}[row.type as string] ?? nonOcrModelOptions;
-						const mediaMode = getMediaMode(row);
+						// Speech-to-text services have only their direct endpoint.
+						const mediaMode = isTranscriptionProvider(selectedProtocol) ? null : getMediaMode(row);
 						let renderCapabilities: (() => React.ReactNode) | undefined;
 						if (row.type === "text") {
 							renderCapabilities = () => (
@@ -866,7 +876,7 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 							<DefaultModelRow
 								coveredByStandard={isCoveredByStandard(row)}
 								enabledModelOptions={rowModelOptions}
-								isOcrHttp={isOcrHttp}
+								isMediaService={isMediaService}
 								isUpdating={isUpdatingDefaults}
 								isOpenRouter={
 									selectedModel

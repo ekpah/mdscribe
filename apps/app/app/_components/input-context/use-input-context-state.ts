@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { blobToBase64, createAudioSubmissionFile } from "@/app/_components/inputs/audio-submission";
-import {
-	FILL_INPUT_PAYLOAD_LIMITS,
-	formatPayloadBytes,
-	getBase64DecodedByteLength,
-} from "@/lib/input-fill-limits";
+import { blobToBase64 } from "@/app/_components/inputs/audio-submission";
+import { FILL_INPUT_PAYLOAD_LIMITS } from "@/lib/input-fill-limits";
 import type { OcrResult, RawContextDocument } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
+import {
+	createTranscriptionWav,
+	formatTranscriptText,
+	startLiveTranscription,
+} from "@/plugins/audio/ui";
+import type { LiveTranscription, RecordingInProgress } from "@/plugins/audio/ui";
 
 import {
 	addAudioFilesToValue,
@@ -26,18 +28,24 @@ import {
 } from "./inputs/text/text-input";
 import type {
 	AudioRecording,
-	InputContextAudioFile,
+	InputContextAudioInput,
 	InputContextController,
 	InputContextFile,
 	InputContextSubmission,
 	InputContextTextContext,
 	UploadedContextFile,
 } from "./types";
+import { useInputContextPersistence } from "./use-input-context-persistence";
 
 interface UseInputContextStateOptions {
 	/** Agent panels use the agent model's document capability. */
 	agent?: boolean;
 	maxRecordings?: number;
+	/**
+	 * Keeps recordings, transcripts, files and OCR results on this device and
+	 * restores them after a reload or crash. Use a stable ID per screen.
+	 */
+	persistenceScope?: string;
 }
 
 type DocumentInputPolicy = Awaited<ReturnType<typeof orpc.scribe.documentInputPolicy.call>>;
@@ -53,17 +61,25 @@ const fileToContextFile = async (uploaded: UploadedContextFile): Promise<RawCont
 	size: uploaded.file.size,
 });
 
-const getAudioSubmissionPayloadBytes = (audioFile: InputContextAudioFile): number =>
-	getBase64DecodedByteLength(audioFile.data) +
-	getBase64DecodedByteLength(audioFile.wavFallback?.data);
+const getTranscriptName = (index: number) => `Aufnahme ${index + 1}`;
 
 export const useInputContextState = ({
 	agent = false,
-	maxRecordings = 3,
+	maxRecordings = 10,
+	persistenceScope,
 }: UseInputContextStateOptions = {}): InputContextController => {
-	const [audioRecordings, setAudioRecordings] = useState<AudioRecording[]>([]);
+	const [audioRecordings, setAudioRecordingsState] = useState<AudioRecording[]>([]);
 	const [contextFiles, setContextFiles] = useState<UploadedContextFile[]>([]);
 	const [ocrConfigured, setOcrConfigured] = useState(false);
+	const [transcriptionConfigured, setTranscriptionConfigured] = useState(false);
+	// Text of the recording being made, while its live session returns it.
+	const [liveText, setLiveText] = useState<string | null>(null);
+	const liveSessionsRef = useRef(new Map<string, LiveTranscription>());
+	// What the configured realtime model takes; null transcribes each recording on stop.
+	const transcriptionLiveRef = useRef<DocumentInputPolicy["transcriptionLive"]>(null);
+	// Async transcription callbacks read and write the latest recordings.
+	const audioRecordingsRef = useRef(audioRecordings);
+	const transcriptionPromisesRef = useRef(new Map<string, Promise<void>>());
 	// Async OCR callbacks read and write the latest files without stale closures.
 	const contextFilesRef = useRef(contextFiles);
 	const ocrPromisesRef = useRef(new Map<string, Promise<void>>());
@@ -75,6 +91,8 @@ export const useInputContextState = ({
 				try {
 					const policy = await orpc.scribe.documentInputPolicy.call();
 					setOcrConfigured(policy.ocrConfigured);
+					setTranscriptionConfigured(policy.transcriptionConfigured);
+					transcriptionLiveRef.current = policy.transcriptionLive;
 					return policy;
 				} catch (error: unknown) {
 					policyRef.current = null;
@@ -84,8 +102,13 @@ export const useInputContextState = ({
 		}
 		return policyRef.current;
 	}, []);
+	// The microphone shows only once the policy reports a transcription engine.
+	// Public template previews have no session: their policy request fails and
+	// they stay without a microphone.
 	useEffect(() => {
-		// Public template previews also mount this hook; only uploads need the authenticated policy.
+		loadPolicy().catch(() => null);
+	}, [loadPolicy]);
+	useEffect(() => {
 		if (contextFiles.length === 0) {
 			return;
 		}
@@ -118,10 +141,52 @@ export const useInputContextState = ({
 	const hasPendingOcr = contextFiles.some((file) => file.ocrStatus === "pending");
 	const hasAnyContext = hasAudioRecordings || hasTextContext || hasContextFiles;
 
+	const commitAudioRecordings = useCallback((next: AudioRecording[]) => {
+		audioRecordingsRef.current = next;
+		setAudioRecordingsState(next);
+	}, []);
+	const updateAudioRecording = useCallback(
+		(id: string, patch: Partial<AudioRecording>) =>
+			commitAudioRecordings(
+				audioRecordingsRef.current.map((recording) =>
+					recording.id === id ? { ...recording, ...patch } : recording,
+				),
+			),
+		[commitAudioRecordings],
+	);
+	/**
+	 * Recorders pass back copies of the list; transcription state is owned here,
+	 * so a stale copy must not overwrite a result that arrived meanwhile.
+	 */
+	const setAudioRecordings = useCallback(
+		(next: AudioRecording[]) => {
+			const current = new Map(
+				audioRecordingsRef.current.map((recording) => [recording.id, recording]),
+			);
+			commitAudioRecordings(
+				next.map((recording) => {
+					const known = current.get(recording.id);
+					return known
+						? {
+								...recording,
+								transcription: known.transcription,
+								transcriptionError: known.transcriptionError,
+								transcriptionStatus: known.transcriptionStatus,
+							}
+						: { ...recording, transcriptionStatus: recording.transcriptionStatus ?? "pending" };
+				}),
+			);
+		},
+		[commitAudioRecordings],
+	);
+
 	const addAudioFiles = useCallback(
 		(files: File[]) => {
+			if (!transcriptionConfigured) {
+				return false;
+			}
 			const result = addAudioFilesToValue({
-				currentRecordings: audioRecordings,
+				currentRecordings: audioRecordingsRef.current,
 				files,
 				maxRecordings: effectiveMaxRecordings,
 			});
@@ -135,7 +200,117 @@ export const useInputContextState = ({
 			setAudioRecordings(result.recordings);
 			return true;
 		},
-		[audioRecordings, effectiveMaxRecordings],
+		[effectiveMaxRecordings, setAudioRecordings, transcriptionConfigured],
+	);
+
+	const runTranscription = useCallback(
+		(recording: AudioRecording) => {
+			if (transcriptionPromisesRef.current.has(recording.id)) {
+				return;
+			}
+			const live = liveSessionsRef.current.get(recording.id);
+			liveSessionsRef.current.delete(recording.id);
+			const promise = (async () => {
+				try {
+					if (live) {
+						try {
+							updateAudioRecording(recording.id, {
+								transcription: await live.finish(),
+								transcriptionError: undefined,
+								transcriptionStatus: "complete",
+							});
+							return;
+						} catch {
+							// The live session failed; transcribe the whole recording instead.
+						} finally {
+							setLiveText(null);
+						}
+					}
+					const policy = await loadPolicy();
+					if (!policy.transcriptionConfigured) {
+						updateAudioRecording(recording.id, { transcriptionStatus: "skipped" });
+						return;
+					}
+					const index = audioRecordingsRef.current.findIndex(({ id }) => id === recording.id);
+					// Upload the compact browser recording unless the endpoint needs WAV.
+					const { result } = await orpc.scribe.transcribeAudio.call({
+						audio:
+							policy.transcriptionAudioFormat === "wav"
+								? await createTranscriptionWav(recording.blob)
+								: recording.blob,
+						index: Math.max(0, index) + 1,
+					});
+					updateAudioRecording(recording.id, {
+						transcription: result,
+						transcriptionError: undefined,
+						transcriptionStatus: "complete",
+					});
+				} catch (error: unknown) {
+					updateAudioRecording(recording.id, {
+						transcriptionError:
+							error instanceof Error ? error.message : "Transkription ist fehlgeschlagen.",
+						transcriptionStatus: "error",
+					});
+				} finally {
+					transcriptionPromisesRef.current.delete(recording.id);
+				}
+			})();
+			transcriptionPromisesRef.current.set(recording.id, promise);
+		},
+		[loadPolicy, updateAudioRecording],
+	);
+
+	useEffect(() => {
+		for (const recording of audioRecordings) {
+			if (recording.transcriptionStatus === "pending") {
+				runTranscription(recording);
+			}
+		}
+	}, [audioRecordings, runTranscription]);
+
+	const { persistRecordingChunk } = useInputContextPersistence({
+		audioRecordings,
+		contextFiles,
+		onRestore: ({ files, recordings }) => {
+			// Anything added before the restore finished stays after the restored items.
+			if (recordings.length > 0) {
+				setAudioRecordings([...recordings, ...audioRecordingsRef.current]);
+			}
+			if (files.length > 0) {
+				commitContextFiles([...files, ...contextFilesRef.current]);
+			}
+		},
+		scope: persistenceScope,
+	});
+
+	/** With a realtime model, a recording streams to it from its first moment. */
+	const handleRecordingStart = useCallback(
+		(recording: RecordingInProgress, stream: MediaStream) => {
+			const input = transcriptionLiveRef.current;
+			setLiveText(input ? "" : null);
+			if (input) {
+				liveSessionsRef.current.set(
+					recording.id,
+					startLiveTranscription({ input, onText: setLiveText, stream }),
+				);
+			}
+		},
+		[],
+	);
+
+	/** Stores each chunk on this device and hands it to the live session. */
+	const handleRecordingChunk = useCallback(
+		(recording: RecordingInProgress, sequence: number, chunk: Blob) => {
+			persistRecordingChunk(recording, sequence, chunk);
+			liveSessionsRef.current.get(recording.id)?.send(chunk);
+		},
+		[persistRecordingChunk],
+	);
+
+	const retryAudioTranscription = useCallback(
+		(id: string) =>
+			updateAudioRecording(id, { transcriptionError: undefined, transcriptionStatus: "pending" }),
+		[updateAudioRecording],
 	);
 
 	// Safari can invalidate a picked file later, e.g. a temporary Photos copy, so a
@@ -292,14 +467,13 @@ export const useInputContextState = ({
 
 	// The state owns the recordings' object URLs: they outlive the audio panel, which
 	// unmounts on every page change, and end with the state or a new case.
-	const audioRecordingsRef = useRef(audioRecordings);
-	useEffect(() => {
-		audioRecordingsRef.current = audioRecordings;
-	}, [audioRecordings]);
 	useEffect(
 		() => () => {
 			for (const recording of audioRecordingsRef.current) {
 				URL.revokeObjectURL(recording.url);
+			}
+			for (const live of liveSessionsRef.current.values()) {
+				live.close();
 			}
 		},
 		[],
@@ -309,18 +483,56 @@ export const useInputContextState = ({
 		for (const recording of audioRecordingsRef.current) {
 			URL.revokeObjectURL(recording.url);
 		}
-		setAudioRecordings([]);
+		for (const live of liveSessionsRef.current.values()) {
+			live.close();
+		}
+		liveSessionsRef.current.clear();
+		setLiveText(null);
+		commitAudioRecordings([]);
 		commitContextFiles([]);
 		setTextContextState({});
-	}, [commitContextFiles]);
+	}, [commitAudioRecordings, commitContextFiles]);
+
+	/** Waits for dictation transcripts; generation then receives text instead of audio. */
+	const prepareTranscriptSubmission = useCallback(async (): Promise<InputContextAudioInput[]> => {
+		await Promise.all(transcriptionPromisesRef.current.values());
+		// A submit can happen before the recording effect has started its requests.
+		for (const recording of audioRecordingsRef.current) {
+			if (
+				recording.transcriptionStatus !== "error" &&
+				(recording.transcriptionStatus !== "complete" || !recording.transcription)
+			) {
+				updateAudioRecording(recording.id, { transcriptionStatus: "pending" });
+				runTranscription(recording);
+			}
+		}
+		await Promise.all(transcriptionPromisesRef.current.values());
+		return audioRecordingsRef.current
+			.map((recording, index) => {
+				if (recording.transcriptionStatus !== "complete" || !recording.transcription) {
+					throw new Error(
+						`Die Transkription von Aufnahme ${index + 1} ist nicht abgeschlossen. Bitte erneut versuchen.`,
+					);
+				}
+				return {
+					id: recording.id,
+					kind: "transcript" as const,
+					name: getTranscriptName(index),
+					text: formatTranscriptText(recording.transcription),
+				};
+			})
+			.filter(({ text }) => text);
+	}, [runTranscription, updateAudioRecording]);
 
 	const prepareSubmission = useCallback(async (): Promise<InputContextSubmission> => {
 		// Freeze membership before any await. Files added during preparation belong
 		// to the next submission, not to this submission's OCR or citation snapshot.
 		let submissionFiles = [...contextFilesRef.current];
-		let policy: DocumentInputPolicy | undefined;
-		if (submissionFiles.length > 0) {
-			policy = await loadPolicy(true);
+		const policy: DocumentInputPolicy | undefined =
+			submissionFiles.length > 0 || audioRecordingsRef.current.length > 0
+				? await loadPolicy(true)
+				: undefined;
+		if (policy && submissionFiles.length > 0) {
 			submissionFiles = await Promise.all(
 				submissionFiles.map(async (file) => {
 					if (!file.viewRotation) {
@@ -355,24 +567,14 @@ export const useInputContextState = ({
 		const latestContextFiles = submissionFiles.map(
 			(file) => contextFilesRef.current.find((current) => current.id === file.id) ?? file,
 		);
-		const audioFiles = await Promise.all(
-			audioRecordings.map((recording) => createAudioSubmissionFile(recording.blob)),
-		);
-		let audioPayloadBytes = 0;
-		for (const [index, audioFile] of audioFiles.entries()) {
-			const recordingPayloadBytes = getAudioSubmissionPayloadBytes(audioFile);
-			audioPayloadBytes += recordingPayloadBytes;
-			if (recordingPayloadBytes > FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesPerRecording) {
-				throw new Error(
-					`Aufnahme ${index + 1} ist zu groß. Maximal ${formatPayloadBytes(FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesPerRecording)} pro Aufnahme.`,
-				);
-			}
-		}
-		if (audioPayloadBytes > FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesTotal) {
+		// Drafting requests carry only the audio plugin's transcripts, never recordings.
+		// Without an engine the microphone is hidden; this covers restored recordings.
+		if (audioRecordingsRef.current.length > 0 && !policy?.transcriptionConfigured) {
 			throw new Error(
-				`Audioaufnahmen sind zusammen zu groß. Maximal ${formatPayloadBytes(FILL_INPUT_PAYLOAD_LIMITS.maxAudioPayloadBytesTotal)} möglich.`,
+				"Aufnahmen können nicht transkribiert werden. Bitte ein Spracherkennungsmodell oder ein audiofähiges Standardmodell konfigurieren.",
 			);
 		}
+		const audioFiles = await prepareTranscriptSubmission();
 
 		const submittedContextFiles: InputContextFile[] = policy?.ocrConfigured
 			? latestContextFiles.map((file) => {
@@ -398,8 +600,8 @@ export const useInputContextState = ({
 		};
 	}, [
 		agent,
-		audioRecordings,
 		loadPolicy,
+		prepareTranscriptSubmission,
 		rotateContextFile,
 		runOcr,
 		textContext,
@@ -409,6 +611,7 @@ export const useInputContextState = ({
 	return {
 		addAudioFiles,
 		addContextFiles,
+		audioAvailable: transcriptionConfigured || hasAudioRecordings,
 		audioRecordings,
 		clear,
 		contextFiles,
@@ -418,8 +621,12 @@ export const useInputContextState = ({
 		hasContextFiles,
 		hasPendingOcr,
 		hasTextContext,
+		handleRecordingChunk,
+		handleRecordingStart,
+		liveText,
 		ocrConfigured,
 		prepareSubmission,
+		retryAudioTranscription,
 		retryContextFileOcr,
 		rotateContextFile,
 		setAudioRecordings,
@@ -427,5 +634,6 @@ export const useInputContextState = ({
 		setContextFiles: replaceContextFiles,
 		setTextContext,
 		textContext,
+		transcriptionConfigured,
 	};
 };

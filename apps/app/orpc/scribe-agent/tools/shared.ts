@@ -4,7 +4,7 @@ import type { JSONValue } from "ai";
 import type { Session } from "@/lib/auth-types";
 import { finishUsageObservation, startUsageObservation } from "@/lib/usage-tracing";
 import type { ResolvedDefaultModelSelection } from "@/orpc/scribe/providers";
-import type { AudioFile, FillInputsContextFile } from "@/orpc/scribe/types";
+import type { FillInputsContextFile, ScribeAudioInput } from "@/orpc/scribe/types";
 
 import type { PreparedAgentMedia } from "../lib/prepare-media";
 import type { ScribeAgentSection } from "../types";
@@ -21,7 +21,7 @@ export interface AgentToolDeps {
 	userId: string;
 	session: Session;
 	activeSubscription: boolean;
-	audioFiles: AudioFile[];
+	audioFiles: ScribeAudioInput[];
 	background: string;
 	contextFiles: FillInputsContextFile[];
 	sections: ScribeAgentSection[];
