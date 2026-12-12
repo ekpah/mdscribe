@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { joinUnitTexts } from "../transcript-format";
-import type { TranscriptTiming, TranscriptionResult } from "../transcription-types";
-import { openLiveSocket } from "./socket";
-import type { LiveStream, LiveStreamOptions } from "./socket";
+import { openLiveSocket } from "@/plugins/audio/live/socket";
+import type { LiveStream, LiveStreamOptions } from "@/plugins/audio/live/socket";
+import { joinUnitTexts } from "@/plugins/audio/transcript-format";
+import type { TranscriptTiming, TranscriptionResult } from "@/plugins/audio/transcription-types";
 
 /**
  * First message of every Corti `/streams` session, from the browser while

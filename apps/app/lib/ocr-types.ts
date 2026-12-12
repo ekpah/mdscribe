@@ -1,9 +1,6 @@
 import type { UIMessage } from "ai";
-import { z } from "zod";
 
 import type { ScribeCitation, ScribeCitationSource } from "@/features/response-citations/markup";
-import { OCR_MODEL_IDS } from "@/lib/ocr-protocol";
-import type { OcrProviderProtocol } from "@/lib/ocr-protocol";
 
 /** Manually aligned page frame supplied to adapters, independent of the renderer. */
 export interface OcrPageSource {
@@ -35,41 +32,13 @@ export interface OcrPage {
  * Adapters own provider response validation and coordinate normalization.
  */
 export interface OcrResult {
-	/** "llm" for vision models, otherwise the dedicated OCR provider protocol. */
-	backend: "llm" | OcrProviderProtocol;
+	/** "llm" for vision models, otherwise the dedicated OCR service's protocol. */
+	backend: string;
 	/** Optional: a provider may produce useful text without reliable geometry. */
 	pages?: OcrPage[];
 	text: string;
 	usage?: { pages: number };
 }
-
-/** Validate submitted OCR context structurally, not as proof of provider provenance. */
-export const ocrResultSchema: z.ZodType<OcrResult> = z.object({
-	backend: z.enum(["llm", ...Object.keys(OCR_MODEL_IDS)] as ["llm", ...OcrProviderProtocol[]]),
-	pages: z
-		.array(
-			z.object({
-				blocks: z.array(
-					z.object({
-						bbox: z.object({
-							height: z.number().positive(),
-							width: z.number().positive(),
-							x: z.number().nonnegative(),
-							y: z.number().nonnegative(),
-						}),
-						text: z.string(),
-						type: z.string().optional(),
-					}),
-				),
-				height: z.number().positive(),
-				pageNumber: z.number().int().positive(),
-				width: z.number().positive(),
-			}),
-		)
-		.optional(),
-	text: z.string(),
-	usage: z.object({ pages: z.number().int().nonnegative() }).optional(),
-});
 
 /** Original bytes are used only for OCR upload or direct vision without a document model. */
 export interface RawContextDocument {

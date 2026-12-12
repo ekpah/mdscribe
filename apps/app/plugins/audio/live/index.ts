@@ -1,4 +1,5 @@
-import { openCortiStream } from "./corti";
+import { SERVICE_LIVE_STREAMS } from "@/providers/live";
+
 import { openMistralStream } from "./mistral";
 import type { LiveSession, LiveStream, LiveStreamOptions } from "./socket";
 
@@ -11,7 +12,11 @@ export type { LiveSession, LiveStream, LiveStreamInput, LiveStreamOptions } from
  */
 export const openLiveStream = (session: LiveSession, options?: LiveStreamOptions): LiveStream => {
 	if (session.protocol === "mistral") {
-		return openMistralStream(session.websocketUrl, session.token, options);
+		return openMistralStream(session.websocketUrl, session.token ?? "", options);
 	}
-	return openCortiStream(session.websocketUrl, options);
+	const open = SERVICE_LIVE_STREAMS[session.protocol];
+	if (!open) {
+		throw new Error("Live-Transkription wird für diesen Dienst nicht unterstützt.");
+	}
+	return open(session, options);
 };

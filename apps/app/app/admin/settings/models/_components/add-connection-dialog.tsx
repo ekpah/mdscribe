@@ -19,7 +19,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@repo/design-system/components/ui/select";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, Plus, ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -33,10 +33,6 @@ const PROTOCOLS = [
 		label: "OpenAI-kompatibel (llama.cpp / vLLM / LM Studio)",
 		value: "openai-compatible",
 	},
-	{ label: "OCR HTTP (selbst gehostet)", value: "ocr-http" },
-	{ label: "Mistral OCR (native Dokumenten-API)", value: "mistral-ocr" },
-	{ label: "Privatemode OCR (verschlüsselt, DeepSeek OCR 2)", value: "privatemode-ocr" },
-	{ label: "Corti Speech-to-Text (medizinisches Diktat)", value: "corti" },
 	{ label: "OpenRouter", value: "openrouter" },
 	{ label: "Vercel AI Gateway", value: "vercel-ai-gateway" },
 	{ label: "OpenAI", value: "openai" },
@@ -46,11 +42,7 @@ const PROTOCOLS = [
 ] as const;
 
 const BASE_URL_PLACEHOLDERS: Record<string, string> = {
-	corti: "https://api.eu.corti.app/v2",
-	"mistral-ocr": "https://api.mistral.ai/v1",
-	"ocr-http": "http://localhost:8000/ocr",
 	"openai-compatible": "http://localhost:11434/v1",
-	"privatemode-ocr": "https://api.privatemode.ai",
 	tinfoil: "https://inference.tinfoil.sh/v1",
 	"vercel-ai-gateway": "https://ai-gateway.vercel.sh/v4/ai",
 	"workers-ai": "Cloudflare Account-ID (32 Zeichen)",
@@ -71,17 +63,57 @@ const normalizeMaybeBaseUrl = (value: string): string | undefined => {
 	}
 };
 
+type ServiceEntry = Awaited<
+	ReturnType<typeof orpc.admin.providers.connections.services.call>
+>[number];
+
+/** Labels and requirements of the URL and key fields: a service's own, else the LLM protocol's. */
+const getConnectionFields = (protocol: string, service: ServiceEntry | undefined) =>
+	service ?? {
+		apiKey: {
+			label: "API Key",
+			placeholder: "sk-...",
+			required: ["vercel-ai-gateway", "workers-ai"].includes(protocol),
+		},
+		baseUrl: {
+			label: protocol === "workers-ai" ? "Account-ID" : "Base URL",
+			placeholder: BASE_URL_PLACEHOLDERS[protocol] ?? "https://api.openai.com/v1",
+			required: protocol === "openai-compatible" || protocol === "workers-ai",
+		},
+	};
+
+/** The first required service field left empty, checked before asking the server. */
+const getMissingServiceField = (
+	service: ServiceEntry,
+	payload: { apiKey?: string; baseUrl?: string; options?: Record<string, string> },
+): string | undefined => {
+	if (service.baseUrl.required && !payload.baseUrl) {
+		return service.baseUrl.label;
+	}
+	const option = service.options.find(({ key }) => !payload.options?.[key]);
+	if (option) {
+		return option.label;
+	}
+	return service.apiKey.required && !payload.apiKey ? service.apiKey.label : undefined;
+};
+
 export const AddProviderDialog = () => {
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [protocol, setProtocol] = useState<string>("openai-compatible");
 	const [baseUrl, setBaseUrl] = useState("");
 	const [apiKey, setApiKey] = useState("");
-	const [clientId, setClientId] = useState("");
+	const [serviceOptions, setServiceOptions] = useState<Record<string, string>>({});
 	const [validated, setValidated] = useState(false);
 
 	const queryClient = useQueryClient();
 	const listKey = orpc.admin.providers.connections.list.queryOptions().queryKey;
+	// OCR and speech-to-text services describe their own connection fields.
+	const { data: services = [] } = useQuery(
+		orpc.admin.providers.connections.services.queryOptions(),
+	);
+	const service = services.find((entry) => entry.protocol === protocol);
+	const fields = getConnectionFields(protocol, service);
 
 	const providerPayload = useMemo(() => {
 		// Workers AI asks for the account ID in the URL field; the server keeps a URL template.
@@ -91,32 +123,35 @@ export const AddProviderDialog = () => {
 				baseUrl: undefined,
 				name: name.trim(),
 				options: { accountId: baseUrl.trim() },
-				protocol: protocol as (typeof PROTOCOLS)[number]["value"],
+				protocol,
 			};
 		}
 		let normalizedBaseUrl: string | undefined;
 		if (baseUrl.trim()) {
-			normalizedBaseUrl = protocol === "ocr-http" ? baseUrl.trim() : normalizeMaybeBaseUrl(baseUrl);
+			// Services normalize their own URL on the server, such as a full OCR endpoint.
+			normalizedBaseUrl = service ? baseUrl.trim() : normalizeMaybeBaseUrl(baseUrl);
 		}
-
-		// Corti's OAuth client ID is not secret; the client secret is the key.
-		const options: Record<string, string> | undefined =
-			protocol === "corti" ? { clientId: clientId.trim() } : undefined;
+		// A service's non-secret fields, such as an OAuth client ID, go into options.
+		const options = service
+			? Object.fromEntries(
+					service.options.map(({ key }) => [key, serviceOptions[key]?.trim() ?? ""]),
+				)
+			: undefined;
 		return {
 			apiKey: apiKey.trim() || undefined,
 			baseUrl: normalizedBaseUrl,
 			name: name.trim(),
 			options,
-			protocol: protocol as (typeof PROTOCOLS)[number]["value"],
+			protocol,
 		};
-	}, [name, protocol, baseUrl, apiKey, clientId]);
+	}, [name, protocol, baseUrl, apiKey, service, serviceOptions]);
 
 	const handleReset = useCallback(() => {
 		setName("");
 		setProtocol("openai-compatible");
 		setBaseUrl("");
 		setApiKey("");
-		setClientId("");
+		setServiceOptions({});
 		setValidated(false);
 		setOpen(false);
 	}, []);
@@ -195,12 +230,11 @@ export const AddProviderDialog = () => {
 		[handleFieldChange],
 	);
 
-	const handleClientIdChange = useCallback(
-		(event: ChangeEvent<HTMLInputElement>) => {
-			handleFieldChange(setClientId, event.target.value);
-		},
-		[handleFieldChange],
-	);
+	const handleServiceOptionChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+		const { name: key, value } = event.target;
+		setServiceOptions((current) => ({ ...current, [key]: value }));
+		setValidated(false);
+	}, []);
 
 	const handleCheck = useCallback(() => {
 		if (!providerPayload.name) {
@@ -211,8 +245,9 @@ export const AddProviderDialog = () => {
 			toast.error("OpenAI-kompatible Provider benoetigen eine Base URL (inkl. /v1)");
 			return;
 		}
-		if (providerPayload.protocol === "ocr-http" && !providerPayload.baseUrl) {
-			toast.error("OCR HTTP Provider benötigen einen vollständigen OCR-Endpunkt (inkl. /ocr)");
+		const missingField = service && getMissingServiceField(service, providerPayload);
+		if (service && missingField) {
+			toast.error(`${service.description}: ${missingField} erforderlich`);
 			return;
 		}
 
@@ -221,11 +256,6 @@ export const AddProviderDialog = () => {
 			!(providerPayload.options?.accountId && providerPayload.apiKey)
 		) {
 			toast.error("Workers AI benötigt Account-ID und API-Token");
-			return;
-		}
-
-		if (providerPayload.protocol === "corti" && !(clientId.trim() && apiKey.trim())) {
-			toast.error("Corti benötigt Client-ID und Client-Secret");
 			return;
 		}
 
@@ -239,7 +269,7 @@ export const AddProviderDialog = () => {
 		}
 
 		checkMutation.mutate();
-	}, [apiKey, baseUrl, checkMutation, clientId, providerPayload]);
+	}, [baseUrl, checkMutation, providerPayload, service]);
 
 	const handleCreate = useCallback(() => {
 		if (!validated) {
@@ -290,6 +320,11 @@ export const AddProviderDialog = () => {
 										{entry.label}
 									</SelectItem>
 								))}
+								{services.map((entry) => (
+									<SelectItem key={entry.protocol} value={entry.protocol}>
+										{entry.description}
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 					</div>
@@ -307,59 +342,45 @@ export const AddProviderDialog = () => {
 
 					<div className="space-y-2">
 						<Label htmlFor="provider-url">
-							{{ "ocr-http": "OCR-Endpunkt", "workers-ai": "Account-ID" }[protocol] ?? "Base URL"}
-							{protocol === "openai-compatible" ||
-							protocol === "ocr-http" ||
-							protocol === "workers-ai"
-								? " (erforderlich)"
-								: " (optional)"}
+							{fields.baseUrl.label}
+							{fields.baseUrl.required ? " (erforderlich)" : " (optional)"}
 						</Label>
 						<Input
 							id="provider-url"
-							placeholder={BASE_URL_PLACEHOLDERS[protocol] ?? "https://api.openai.com/v1"}
+							placeholder={fields.baseUrl.placeholder}
 							value={baseUrl}
 							onChange={handleBaseUrlChange}
 						/>
 					</div>
 
-					{protocol === "corti" && (
-						<div className="space-y-2">
-							<Label htmlFor="provider-client-id">Client-ID (erforderlich)</Label>
+					{service?.options.map((field) => (
+						<div key={field.key} className="space-y-2">
+							<Label htmlFor={`provider-option-${field.key}`}>{field.label} (erforderlich)</Label>
 							<Input
-								id="provider-client-id"
+								id={`provider-option-${field.key}`}
+								name={field.key}
 								autoComplete="off"
-								value={clientId}
-								onChange={handleClientIdChange}
+								value={serviceOptions[field.key] ?? ""}
+								onChange={handleServiceOptionChange}
 							/>
-							<p className="text-solarized-base01 text-xs">
-								API-Client aus der Corti Console. Die Region ergibt sich aus der Base URL (eu oder
-								us). Jede Aufnahme wird nach der Transkription bei Corti gelöscht.
-							</p>
+							{field.hint && <p className="text-solarized-base01 text-xs">{field.hint}</p>}
 						</div>
-					)}
+					))}
 
 					<div className="space-y-2">
 						<Label htmlFor="provider-key">
-							{protocol === "corti" ? "Client-Secret" : "API Key"} (
-							{[
-								"corti",
-								"mistral-ocr",
-								"privatemode-ocr",
-								"vercel-ai-gateway",
-								"workers-ai",
-							].includes(protocol)
-								? "erforderlich"
-								: "optional"}
-							)
+							{fields.apiKey.label} ({fields.apiKey.required ? "erforderlich" : "optional"})
 						</Label>
 						<Input
 							id="provider-key"
 							type="password"
-							placeholder={protocol === "corti" ? "" : "sk-..."}
+							placeholder={fields.apiKey.placeholder}
 							value={apiKey}
 							onChange={handleApiKeyChange}
 						/>
 					</div>
+
+					{service?.hint && <p className="text-solarized-base01 text-xs">{service.hint}</p>}
 
 					{validated && (
 						<div className="flex items-center gap-2 rounded-md border border-solarized-green/30 bg-solarized-green/10 px-3 py-2 text-sm text-solarized-green">

@@ -230,7 +230,7 @@ export const transcribeAudioRecording = async ({
 			promptLabel: "stt:direct",
 			promptName: "stt:direct",
 			providerProtocol: resolvedModel.providerProtocol,
-			// Billing units the provider reports, such as Corti credits or audio seconds.
+			// Billing units the provider reports, such as service credits or audio seconds.
 			...(usage ? { providerUsage: usage } : {}),
 			strategy: "direct",
 			// Timed words contain transcript content: never persist them for ZDR requests.

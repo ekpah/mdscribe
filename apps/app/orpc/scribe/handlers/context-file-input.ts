@@ -4,11 +4,10 @@ import { createMdscribeSource } from "markdoc-md/citations";
 
 import { getBase64Payload } from "@/lib/input-fill-limits";
 import { formatOcrTextForPrompt } from "@/lib/ocr-prompt-text";
-import { ocrResultSchema } from "@/lib/ocr-types";
 import type { OcrResult } from "@/lib/ocr-types";
 import { AI_SCRIBE_OCR_EVENT_NAME } from "@/lib/usage-event-names";
 import { USER_MESSAGES } from "@/lib/user-messages";
-import { extractOcrDocument } from "@/orpc/scribe/ocr";
+import { extractOcrDocument, ocrResultSchema } from "@/orpc/scribe/ocr";
 import { isOcrServiceSelection } from "@/orpc/scribe/providers";
 import type { ResolvedOcrSelection } from "@/orpc/scribe/providers";
 import type { FillInputsContextFile } from "@/orpc/scribe/types";

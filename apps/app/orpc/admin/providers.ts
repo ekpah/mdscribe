@@ -5,26 +5,13 @@ import { z } from "zod";
 
 import { decrypt, encrypt } from "@/lib/encryption";
 import {
-	isOcrProvider,
-	OCR_MODEL_IDS,
-	ocrHttpResponseSchema,
-	validateOcrResponseBounds,
-} from "@/lib/ocr-protocol";
-import {
 	normalizeOpenAICompatibleBaseUrl,
 	normalizeProviderBaseUrl,
 	PROVIDER_BASE_URL_ERROR_MESSAGE,
 } from "@/lib/openai-compatible";
-import {
-	CORTI_DEFAULT_BASE_URL,
-	isMediaServiceProvider,
-	isTranscriptionProvider,
-	TRANSCRIPTION_MODEL_IDS,
-} from "@/lib/transcription-protocol";
 import { authed } from "@/orpc";
 import { requiredAdminMiddleware } from "@/orpc/middlewares/admin";
 import { isDecisionProtocol } from "@/orpc/scribe/decisions/client";
-import { createPrivatemodeOcrClient } from "@/orpc/scribe/ocr/adapters/privatemode";
 import {
 	invalidateAiProviderResolutionCaches,
 	normalizeOpenRouterRoutingMode,
@@ -36,7 +23,7 @@ import type {
 	MediaPreprocessStrategy,
 	ReasoningEffort,
 } from "@/orpc/scribe/providers";
-import { callCortiApi, parseCortiConnection } from "@/plugins/audio/server";
+import { getServiceProvider, listServiceProviders } from "@/providers";
 
 const admin = authed.use(requiredAdminMiddleware);
 
@@ -48,11 +35,31 @@ const PROVIDER_PROTOCOLS = [
 	"anthropic",
 	"tinfoil",
 	"workers-ai",
-	"ocr-http",
-	"mistral-ocr",
-	"privatemode-ocr",
-	"corti",
 ] as const;
+
+/** An LLM protocol, or the protocol of a registered service provider (`providers/`). */
+const protocolSchema = z
+	.string()
+	.refine(
+		(protocol) =>
+			(PROVIDER_PROTOCOLS as readonly string[]).includes(protocol) ||
+			getServiceProvider(protocol) !== undefined,
+		"Unbekanntes Protokoll",
+	);
+
+/** Service providers report user-facing messages; admin calls surface them as bad requests. */
+const asBadRequest = async <T>(run: () => T | Promise<T>): Promise<T> => {
+	try {
+		return await run();
+	} catch (error: unknown) {
+		if (error instanceof ORPCError) {
+			throw error;
+		}
+		throw new ORPCError("BAD_REQUEST", {
+			message: error instanceof Error ? error.message : "Prüfung fehlgeschlagen",
+		});
+	}
+};
 
 const TINFOIL_DEFAULT_BASE_URL = "https://inference.tinfoil.sh/v1";
 
@@ -89,18 +96,24 @@ const modelKey = (model: { kind?: ModelKind; modelId: string }) =>
 
 /**
  * Workers AI keeps the account ID in options so the base URL stays a template;
- * Corti keeps its OAuth client ID there, next to the secret as encrypted key.
+ * services keep their declared non-secret fields there, such as an OAuth client ID.
  */
 const normalizeProviderOptions = (
-	protocol: ProviderProtocol,
+	protocol: string,
 	options: ProviderOptions | undefined,
 ): ProviderOptions => {
-	if (protocol === "corti") {
-		const clientId = options?.clientId?.trim() ?? "";
-		if (!clientId) {
-			throw new ORPCError("BAD_REQUEST", { message: "Corti benötigt eine Client-ID" });
-		}
-		return { clientId };
+	const service = getServiceProvider(protocol);
+	if (service) {
+		const fields = service.options ?? [];
+		return Object.fromEntries(
+			fields.map(({ key, label }) => {
+				const value = options?.[key]?.trim() ?? "";
+				if (!value) {
+					throw new ORPCError("BAD_REQUEST", { message: `${service.label} benötigt ${label}` });
+				}
+				return [key, value];
+			}),
+		);
 	}
 	if (protocol !== "workers-ai") {
 		return options ?? {};
@@ -140,7 +153,7 @@ interface FetchedProviderModel {
 }
 
 interface ProviderFetchConfig {
-	protocol: ProviderProtocol;
+	protocol: string;
 	baseUrl: string | null;
 	apiKey?: string;
 	options?: ProviderOptions;
@@ -235,38 +248,41 @@ const parseOpenRouterReasoningSupport = (supportedParameters: string[]): boolean
 	return parameters.has("reasoning") || parameters.has("include_reasoning");
 };
 
+/** A service's base URL is required unless it has a default; it normalizes its own. */
+const normalizeServiceBaseUrl = (protocol: string, baseUrl: string | undefined | null) => {
+	const service = getServiceProvider(protocol);
+	if (!service) {
+		return null;
+	}
+	const url = baseUrl || service.baseUrl.default;
+	if (!url) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: `${service.label} benötigt ${service.baseUrl.label ?? "eine Base URL"}`,
+		});
+	}
+	const { normalize = normalizeProviderBaseUrl } = service.baseUrl;
+	try {
+		return normalize(url);
+	} catch (error: unknown) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: error instanceof Error ? error.message : PROVIDER_BASE_URL_ERROR_MESSAGE,
+		});
+	}
+};
+
 const normalizeConfiguredBaseUrl = (
-	protocol: ProviderProtocol,
+	protocol: string,
 	baseUrl: string | undefined | null,
 ): string | null => {
-	if (protocol === "privatemode-ocr") {
-		return normalizeProviderBaseUrl(baseUrl || "https://api.privatemode.ai");
-	}
-	if (protocol === "mistral-ocr") {
-		return ensureV1BaseUrl(baseUrl || "https://api.mistral.ai/v1");
+	const serviceBaseUrl = normalizeServiceBaseUrl(protocol, baseUrl);
+	if (serviceBaseUrl) {
+		return serviceBaseUrl;
 	}
 	if (protocol === "workers-ai") {
 		return baseUrl ? normalizeProviderBaseUrl(baseUrl) : WORKERS_AI_BASE_URL;
 	}
-	if (protocol === "corti") {
-		return normalizeProviderBaseUrl(baseUrl || CORTI_DEFAULT_BASE_URL).replace(/\/+$/u, "");
-	}
 	if (!baseUrl) {
 		return null;
-	}
-
-	if (protocol === "ocr-http") {
-		const url = new URL(baseUrl);
-		if (
-			!["http:", "https:"].includes(url.protocol) ||
-			url.username ||
-			url.password ||
-			url.search ||
-			url.hash
-		) {
-			throw new ORPCError("BAD_REQUEST", { message: "Ungültiger OCR-Endpunkt" });
-		}
-		return url.href;
 	}
 
 	if (protocol === "openai-compatible") {
@@ -280,7 +296,7 @@ const normalizeConfiguredBaseUrl = (
 	return normalizeProviderBaseUrl(baseUrl);
 };
 
-const requireConfiguredBaseUrl = (protocol: ProviderProtocol, baseUrl: string | null): string => {
+const requireConfiguredBaseUrl = (protocol: string, baseUrl: string | null): string => {
 	if (!baseUrl) {
 		throw new ORPCError("BAD_REQUEST", {
 			message:
@@ -326,111 +342,6 @@ const fetchTinfoilModels = async (
 			supportedParameters: [],
 			supportsReasoning: model.reasoning === true,
 		}));
-};
-
-const fetchOcrModel = async (config: ProviderFetchConfig): Promise<FetchedProviderModel[]> => {
-	const signal = AbortSignal.timeout(15_000);
-	const endpoint = requireConfiguredBaseUrl(config.protocol, config.baseUrl);
-	// Probe the actual OCR contract with a synthetic blank 64x64 PNG, not /models.
-	const image = Buffer.from(
-		"iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAAEklEQVQoz2P4DwUMo4xRBukMAOPT/hB1CzVqAAAAAElFTkSuQmCC",
-		"base64",
-	);
-	const body = new FormData();
-	body.append("file", new Blob([image], { type: "image/png" }), "check.png");
-	body.append("language", "de");
-	const response = await fetch(endpoint, {
-		body,
-		headers: config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {},
-		method: "POST",
-		redirect: "error",
-		signal,
-	});
-	if (!response.ok) {
-		throw new ORPCError("BAD_REQUEST", { message: `OCR check failed: HTTP ${response.status}` });
-	}
-	const result = ocrHttpResponseSchema.safeParse(await response.json());
-	if (!result.success) {
-		throw new ORPCError("BAD_REQUEST", {
-			message: "Endpoint does not implement the LiteParse OCR protocol",
-		});
-	}
-	validateOcrResponseBounds(result.data, 64, 64);
-	return [
-		{
-			displayName: "OCR HTTP",
-			modelId: "ocr",
-			supportedParameters: [],
-			supportsReasoning: false,
-		},
-	];
-};
-
-const fetchMistralOcrModel = async (
-	config: ProviderFetchConfig,
-): Promise<FetchedProviderModel[]> => {
-	const signal = AbortSignal.timeout(15_000);
-	if (!config.apiKey?.trim()) {
-		throw new ORPCError("BAD_REQUEST", { message: "Mistral OCR benötigt einen API-Key" });
-	}
-	const response = await fetch(
-		`${requireConfiguredBaseUrl(config.protocol, config.baseUrl)}/models`,
-		{
-			headers: { Authorization: `Bearer ${config.apiKey}` },
-			signal,
-		},
-	);
-	if (!response.ok) {
-		throw new ORPCError("BAD_REQUEST", {
-			message: `Mistral provider check failed: HTTP ${response.status}`,
-		});
-	}
-	const body = z
-		.object({ data: z.array(z.object({ id: z.string() })) })
-		.parse(await response.json());
-	if (!body.data.some((model) => model.id === OCR_MODEL_IDS["mistral-ocr"])) {
-		throw new ORPCError("BAD_REQUEST", {
-			message: "Mistral OCR 4.1 ist für diese Verbindung nicht verfügbar",
-		});
-	}
-	return [
-		{
-			displayName: "Mistral OCR 4.1",
-			modelId: OCR_MODEL_IDS["mistral-ocr"],
-			supportedParameters: [],
-			supportsReasoning: false,
-		},
-	];
-};
-
-const fetchPrivatemodeOcrModel = async (
-	config: ProviderFetchConfig,
-): Promise<FetchedProviderModel[]> => {
-	const signal = AbortSignal.timeout(15_000);
-	const client = await createPrivatemodeOcrClient(
-		config.apiKey,
-		config.baseUrl ?? "https://api.privatemode.ai",
-	);
-	try {
-		const models = await client.models.list({ signal });
-		if (!models.data.some(({ id }) => id === "deepseek-ocr-2")) {
-			throw new Error("OCR model unavailable");
-		}
-		return [
-			{
-				displayName: "DeepSeek OCR 2 (Privatemode)",
-				modelId: "deepseek-ocr-2",
-				supportedParameters: [],
-				supportsReasoning: false,
-			},
-		];
-	} catch {
-		throw new ORPCError("BAD_REQUEST", {
-			message: "Privatemode-Prüfung fehlgeschlagen oder DeepSeek OCR 2 nicht verfügbar",
-		});
-	} finally {
-		client.close();
-	}
 };
 
 const fetchGatewayModels = async (
@@ -520,43 +431,29 @@ const fetchWorkersAiModels = async (
 	}
 };
 
-/** Checks the client credentials and API access with a token and one listing call. */
-const fetchCortiModel = async (config: ProviderFetchConfig): Promise<FetchedProviderModel[]> => {
-	try {
-		const connection = parseCortiConnection(config);
-		await callCortiApi(connection, "/interactions?pageSize=1");
-	} catch (error: unknown) {
-		throw new ORPCError("BAD_REQUEST", {
-			message: `Corti-Prüfung fehlgeschlagen: ${error instanceof Error ? error.message : "unbekannter Fehler"}`,
-		});
-	}
-	return [
-		{
-			displayName: "Corti Speech-to-Text (Deutsch, Sprecher)",
-			input: ["audio"],
-			kind: "transcription",
-			modelId: TRANSCRIPTION_MODEL_IDS.corti,
-			supportedParameters: [],
-			supportsReasoning: false,
-		},
-	];
-};
-
 export const fetchProviderModels = async (
 	config: ProviderFetchConfig,
 ): Promise<FetchedProviderModel[]> => {
 	const signal = AbortSignal.timeout(15_000);
-	if (isOcrProvider(config.protocol)) {
-		const models = await {
-			"mistral-ocr": fetchMistralOcrModel,
-			"ocr-http": fetchOcrModel,
-			"privatemode-ocr": fetchPrivatemodeOcrModel,
-		}[config.protocol](config);
-		return models.map((model) => ({
-			...model,
-			input: ["image", "document"],
-			kind: "ocr",
-		}));
+	const service = getServiceProvider(config.protocol);
+	if (service) {
+		await asBadRequest(() =>
+			service.check({
+				apiKey: config.apiKey,
+				baseUrl: requireConfiguredBaseUrl(config.protocol, config.baseUrl),
+				options: config.options ?? {},
+			}),
+		);
+		return [
+			{
+				displayName: service.model.displayName,
+				input: service.kind === "ocr" ? ["image", "document"] : ["audio"],
+				kind: service.kind,
+				modelId: service.model.id,
+				supportedParameters: [],
+				supportsReasoning: false,
+			},
+		];
 	}
 
 	const fetchCatalog = {
@@ -566,10 +463,6 @@ export const fetchProviderModels = async (
 	}[config.protocol as string];
 	if (fetchCatalog) {
 		return fetchCatalog(config, signal);
-	}
-
-	if (config.protocol === "corti") {
-		return fetchCortiModel(config);
 	}
 
 	if (config.protocol === "openrouter") {
@@ -789,17 +682,6 @@ const syncFetchedModelsForProvider = async (
 	};
 };
 
-/** OCR and speech-to-text services expose one model whose ID cannot change. */
-const getFixedServiceModelId = (protocol: string): string | undefined => {
-	if (isOcrProvider(protocol)) {
-		return OCR_MODEL_IDS[protocol];
-	}
-	if (isTranscriptionProvider(protocol)) {
-		return TRANSCRIPTION_MODEL_IDS[protocol];
-	}
-	return undefined;
-};
-
 const getProviderById = async (db: Database, id: string) => {
 	const provider = await db.query.aiProvider.findFirst({
 		where: eq(aiProvider.id, id),
@@ -845,9 +727,12 @@ const listProvidersHandler = admin.handler(async ({ context }) => {
 			active: 0,
 			stored: 0,
 		};
+		const service = getServiceProvider(provider.protocol);
 		return {
 			...provider,
 			apiKey: undefined,
+			/** Set for dedicated OCR and speech-to-text services. */
+			service: service ? { kind: service.kind, label: service.label } : null,
 			byokCredentialCounts: {
 				active: provider.byokEnabled ? counts.active : 0,
 				stored: counts.stored,
@@ -871,8 +756,29 @@ const previewProviderInput = z.object({
 	apiKey: z.string().optional(),
 	baseUrl: createBaseUrlSchema,
 	options: providerOptionsSchema,
-	protocol: z.enum(PROVIDER_PROTOCOLS),
+	protocol: protocolSchema,
 });
+
+/** What the "Neuer Provider" dialog needs to offer each service provider. */
+const listServicesHandler = admin.handler(() =>
+	listServiceProviders().map((service) => ({
+		apiKey: {
+			label: service.apiKey.label ?? "API Key",
+			placeholder: service.apiKey.placeholder ?? "sk-...",
+			required: service.apiKey.required,
+		},
+		baseUrl: {
+			label: service.baseUrl.label ?? "Base URL",
+			placeholder: service.baseUrl.placeholder,
+			required: !service.baseUrl.default,
+		},
+		description: service.description,
+		hint: service.hint,
+		kind: service.kind,
+		options: service.options ?? [],
+		protocol: service.protocol,
+	})),
+);
 
 const previewProviderHandler = admin.input(previewProviderInput).handler(async ({ input }) => {
 	const baseUrl = normalizeConfiguredBaseUrl(input.protocol, input.baseUrl);
@@ -896,7 +802,7 @@ const createProviderInput = z.object({
 	baseUrl: createBaseUrlSchema,
 	name: z.string().min(1),
 	options: providerOptionsSchema,
-	protocol: z.enum(PROVIDER_PROTOCOLS),
+	protocol: protocolSchema,
 });
 
 const createProviderHandler = admin
@@ -953,7 +859,7 @@ const updateProviderInput = z.object({
 	id: z.string(),
 	name: z.string().min(1).optional(),
 	options: providerOptionsSchema,
-	protocol: z.enum(PROVIDER_PROTOCOLS).optional(),
+	protocol: protocolSchema.optional(),
 });
 
 const updateProviderHandler = admin
@@ -961,10 +867,10 @@ const updateProviderHandler = admin
 	.handler(async ({ input, context }) => {
 		const existing = await getProviderById(context.db, input.id);
 
-		const nextProtocol = input.protocol ?? (existing.protocol as ProviderProtocol);
+		const nextProtocol = input.protocol ?? existing.protocol;
 		if (
 			nextProtocol !== existing.protocol &&
-			(isMediaServiceProvider(nextProtocol) || isMediaServiceProvider(existing.protocol))
+			(getServiceProvider(nextProtocol) || getServiceProvider(existing.protocol))
 		) {
 			throw new ORPCError("BAD_REQUEST", {
 				message:
@@ -1053,7 +959,7 @@ const setProviderByokEnabledHandler = admin
 	.input(setProviderByokEnabledInput)
 	.handler(async ({ input, context }) => {
 		const existing = await getProviderById(context.db, input.id);
-		if (input.enabled && isMediaServiceProvider(existing.protocol)) {
+		if (input.enabled && getServiceProvider(existing.protocol)) {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "BYOK ist für OCR- und Transkriptionsdienste nicht verfügbar",
 			});
@@ -1104,7 +1010,7 @@ const refreshProviderModelsHandler = admin
 			apiKey,
 			baseUrl: provider.baseUrl,
 			options: provider.options,
-			protocol: provider.protocol as ProviderProtocol,
+			protocol: provider.protocol,
 		});
 		const syncResult = await syncFetchedModelsForProvider(context.db, provider.id, models);
 		invalidateAiProviderResolutionCaches();
@@ -1127,7 +1033,7 @@ const createModelInput = z.object({
 
 const createModelHandler = admin.input(createModelInput).handler(async ({ input, context }) => {
 	const provider = await getProviderById(context.db, input.providerId);
-	if (isMediaServiceProvider(provider.protocol)) {
+	if (getServiceProvider(provider.protocol)) {
 		throw new ORPCError("BAD_REQUEST", {
 			message: "Dieser Dienst stellt genau ein Modell bereit",
 		});
@@ -1166,7 +1072,8 @@ const updateModelHandler = admin.input(updateModelInput).handler(async ({ input,
 	if (!existing) {
 		throw new ORPCError("NOT_FOUND", { message: "Model not found" });
 	}
-	const fixedModelId = getFixedServiceModelId(existing.provider.protocol);
+	// OCR and speech-to-text services expose one model whose ID cannot change.
+	const fixedModelId = getServiceProvider(existing.provider.protocol)?.model.id;
 	if (fixedModelId && input.modelId !== undefined && input.modelId !== fixedModelId) {
 		throw new ORPCError("BAD_REQUEST", {
 			message: "Die Modell-ID dieses Dienstes kann nicht geändert werden",
@@ -1422,15 +1329,13 @@ const setDefaultHandler = admin.input(setDefaultInput).handler(async ({ input, c
 		if (!existing) {
 			throw new ORPCError("NOT_FOUND", { message: "Model not found" });
 		}
-		if (isOcrProvider(existing.provider.protocol) && input.defaultType !== "file-image") {
+		const serviceKind = getServiceProvider(existing.provider.protocol)?.kind;
+		if (serviceKind === "ocr" && input.defaultType !== "file-image") {
 			throw new ORPCError("BAD_REQUEST", {
-				message: "OCR HTTP kann nur als Dokumenten-Modell verwendet werden",
+				message: "OCR-Dienste können nur als Dokumenten-Modell verwendet werden",
 			});
 		}
-		if (
-			isTranscriptionProvider(existing.provider.protocol) &&
-			input.defaultType !== "speech-to-text"
-		) {
+		if (serviceKind === "transcription" && input.defaultType !== "speech-to-text") {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "Transkriptionsdienste können nur als Audio-Modell verwendet werden",
 			});
@@ -1514,6 +1419,7 @@ export const providersHandler = {
 		list: listProvidersHandler,
 		previewModels: previewProviderHandler,
 		refreshModels: refreshProviderModelsHandler,
+		services: listServicesHandler,
 		setByokEnabled: setProviderByokEnabledHandler,
 		update: updateProviderHandler,
 	},

@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-import { CORTI_DEFAULT_BASE_URL } from "@/lib/transcription-protocol";
-import { openCortiStream } from "@/plugins/audio/live/corti";
+import { requireTranscriptText } from "@/plugins/audio/server/transcription/adapter";
+import type { TranscriptionAdapter } from "@/plugins/audio/server/transcription/adapter";
 
-import { requireTranscriptText } from "../adapter";
-import type { TranscriptionAdapter } from "../adapter";
+import { openCortiStream } from "./live";
+
+export const CORTI_DEFAULT_BASE_URL = "https://api.eu.corti.app/v2";
 
 /** All Corti API customers share this identity realm. */
 const CORTI_TENANT = "base";

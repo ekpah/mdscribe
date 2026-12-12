@@ -1,13 +1,8 @@
-import { isTranscriptionProvider } from "@/lib/transcription-protocol";
 import type { LiveStreamInput } from "@/plugins/audio/live";
+import { getServiceProvider } from "@/providers";
+import type { ServiceConnection, TranscriptionServiceProvider } from "@/providers/types";
 
 import type { LiveTranscriptionAdapter, TranscriptionAdapter } from "./adapter";
-import {
-	createCortiTranscriptionAdapter,
-	endCortiStream,
-	parseCortiConnection,
-	startCortiStream,
-} from "./adapters/corti";
 import { isMistralRealtimeModel, startMistralRealtimeSession } from "./adapters/mistral-realtime";
 import { createOpenAITranscriptionAdapter, isOpenAITranscriptionModel } from "./adapters/openai";
 import { createOpenAICompatibleTranscriptionAdapter } from "./adapters/openai-compatible";
@@ -18,6 +13,11 @@ import {
 import { createTinfoilTranscriptionAdapter } from "./adapters/tinfoil";
 
 export type { LiveTranscriptionAdapter, TranscriptionAdapter } from "./adapter";
+
+const getTranscriptionService = (protocol: string): TranscriptionServiceProvider | undefined => {
+	const service = getServiceProvider(protocol);
+	return service?.kind === "transcription" ? service : undefined;
+};
 
 interface ModelEndpoint {
 	baseUrl: string | null;
@@ -31,8 +31,9 @@ interface ModelEndpoint {
  * without a realtime session the browser can open itself.
  */
 export const getLiveTranscriptionInput = (model: ModelEndpoint): LiveStreamInput | null => {
-	if (model.protocol === "corti") {
-		return "recording";
+	const service = getTranscriptionService(model.protocol);
+	if (service) {
+		return service.live?.input ?? null;
 	}
 	return isMistralRealtimeModel(model) ? "pcm16" : null;
 };
@@ -54,7 +55,7 @@ export const getTranscriptionAudioFormat = ({
 	strategy: "direct" | "multimodal";
 }): "original" | "wav" => {
 	// Speech-to-text services always use their own endpoint, whatever the mode.
-	if (isTranscriptionProvider(protocol)) {
+	if (getTranscriptionService(protocol)) {
 		return "original";
 	}
 	if (strategy === "multimodal") {
@@ -83,14 +84,19 @@ export const createTranscriptionAdapter = ({
 	baseUrl: string | null;
 	isUserCredential?: boolean;
 	modelId: string;
-	/** Non-secret provider settings, such as Corti's client ID. */
+	/** Non-secret provider settings, such as a service's client ID. */
 	options?: Record<string, string>;
 	protocol: string;
 }): TranscriptionAdapter | undefined => {
+	const service = getTranscriptionService(protocol);
+	if (service) {
+		return service.createTranscriptionAdapter({
+			apiKey,
+			baseUrl: baseUrl ?? "",
+			options: options ?? {},
+		});
+	}
 	switch (protocol) {
-		case "corti": {
-			return createCortiTranscriptionAdapter({ apiKey, baseUrl, options });
-		}
 		case "tinfoil": {
 			return createTinfoilTranscriptionAdapter({ apiKey, baseUrl, isUserCredential, modelId });
 		}
@@ -124,17 +130,18 @@ export const createLiveTranscriptionAdapter = ({
 	if (!input) {
 		return undefined;
 	}
-	if (model.protocol === "corti") {
-		const credentials = { apiKey, baseUrl: model.baseUrl, options };
+	const live = getTranscriptionService(model.protocol)?.live;
+	if (live) {
+		const connection: ServiceConnection = {
+			apiKey,
+			baseUrl: model.baseUrl ?? "",
+			options: options ?? {},
+		};
+		const { end } = live;
 		return {
-			end: (sessionId) => endCortiStream(parseCortiConnection(credentials), sessionId),
+			...(end ? { end: (sessionId: string) => end(connection, sessionId) } : {}),
 			input,
-			start: async () => {
-				const { interactionId, websocketUrl } = await startCortiStream(
-					parseCortiConnection(credentials),
-				);
-				return { protocol: "corti", sessionId: interactionId, websocketUrl };
-			},
+			start: () => live.start(connection),
 		};
 	}
 	const { baseUrl, modelId } = model;

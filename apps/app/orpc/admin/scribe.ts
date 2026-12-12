@@ -4,7 +4,6 @@ import type { ModelMessage } from "ai";
 import { z } from "zod";
 
 import { FILL_INPUT_PAYLOAD_LIMITS } from "@/lib/input-fill-limits";
-import { ocrResultSchema } from "@/lib/ocr-types";
 import { extractOpenRouterUsage } from "@/lib/usage-logging";
 import { authed } from "@/orpc";
 import { requiredAdminMiddleware } from "@/orpc/middlewares/admin";
@@ -13,6 +12,7 @@ import {
 	validateScribeContextFiles,
 } from "@/orpc/scribe/handlers/media-limits";
 import { appendScribeInputAttachmentsToMessages } from "@/orpc/scribe/handlers/scribe-stream";
+import { ocrResultSchema } from "@/orpc/scribe/ocr";
 import {
 	buildCallOptions,
 	resolveModelByRecordId,

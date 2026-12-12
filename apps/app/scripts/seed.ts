@@ -4,8 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { encryptApiKey } from "../lib/encryption-core";
-import { isOcrProvider, OCR_MODEL_IDS } from "../lib/ocr-protocol";
-import { TRANSCRIPTION_MODEL_IDS } from "../lib/transcription-protocol";
+import { listServiceProviders } from "../providers";
 
 type SeedTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -297,40 +296,64 @@ const seedAiModels = async (db: SeedTransaction, providerId: string): Promise<vo
 };
 
 /**
- * Makes Corti selectable as audio model when its API client is configured.
- * MAI-Transcribe 2 stays the default; switch the audio model in the admin UI.
+ * A trimmed variable in upper or lower case. Older orb setup scripts supplied
+ * a placeholder even without a real key.
  */
-const seedCortiProvider = async (db: SeedTransaction): Promise<void> => {
-	const clientId = process.env.CORTI_CLIENT_ID?.trim();
-	const clientSecret = process.env.CORTI_CLIENT_SECRET?.trim();
-	if (!(clientId && clientSecret)) {
-		return;
+const read = (variable: string) =>
+	[process.env[variable], process.env[variable.toLowerCase()]]
+		.map((value) => value?.trim())
+		.find((value) => value && value !== "orb-placeholder");
+
+/**
+ * Makes each configured service provider selectable: a speech-to-text service
+ * as audio model, an OCR service as document model. The seeded defaults stay;
+ * switch models in the admin UI.
+ */
+const seedServiceProviders = async (db: SeedTransaction): Promise<void> => {
+	for (const service of listServiceProviders()) {
+		const seed = service.seed?.(read);
+		if (!seed) {
+			continue;
+		}
+		const [existing] = await db
+			.select({ id: schema.aiProvider.id })
+			.from(schema.aiProvider)
+			.where(
+				and(
+					eq(schema.aiProvider.protocol, service.protocol),
+					eq(schema.aiProvider.name, seed.name),
+				),
+			)
+			.limit(1);
+		const values = {
+			apiKey: await encryptApiKey(seed.apiKey, process.env.BETTER_AUTH_SECRET ?? ""),
+			baseUrl: seed.baseUrl ?? service.baseUrl.default ?? null,
+			options: seed.options ?? {},
+		};
+		const [provider] = await db
+			.insert(schema.aiProvider)
+			.values({
+				...values,
+				id: existing?.id ?? `seed-${service.protocol}`,
+				name: seed.name,
+				protocol: service.protocol,
+			})
+			.onConflictDoUpdate({ set: values, target: schema.aiProvider.id })
+			.returning({ id: schema.aiProvider.id });
+		await db
+			.insert(schema.aiModel)
+			.values({
+				displayName: service.model.displayName,
+				input: service.kind === "ocr" ? ["image", "document"] : ["audio"],
+				kind: service.kind,
+				modelId: service.model.id,
+				providerId: provider.id,
+			})
+			.onConflictDoNothing({
+				target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
+			});
+		console.log(`Seeded AI provider: ${seed.name}`);
 	}
-	const environment = process.env.CORTI_ENVIRONMENT?.trim() || "eu";
-	const provider = {
-		apiKey: await encryptApiKey(clientSecret, process.env.BETTER_AUTH_SECRET ?? ""),
-		baseUrl: `https://api.${environment}.corti.app/v2`,
-		name: "Corti",
-		options: { clientId },
-		protocol: "corti",
-	};
-	await db
-		.insert(schema.aiProvider)
-		.values({ ...provider, id: "seed-corti" })
-		.onConflictDoUpdate({ set: provider, target: schema.aiProvider.id });
-	await db
-		.insert(schema.aiModel)
-		.values({
-			displayName: "Corti Speech-to-Text (Deutsch, Sprecher)",
-			input: ["audio"],
-			kind: "transcription",
-			modelId: TRANSCRIPTION_MODEL_IDS.corti,
-			providerId: "seed-corti",
-		})
-		.onConflictDoNothing({
-			target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
-		});
-	console.log("Seeded AI provider: Corti");
 };
 
 const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
@@ -344,15 +367,10 @@ const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
 		["OPENAI_API_KEY", "OpenAI", "openai", "https://api.openai.com/v1"],
 		["MISTRAL_API_KEY", "Mistral", "openai-compatible", "https://api.mistral.ai/v1"],
 		["TINFOIL_API_KEY", "Tinfoil", "tinfoil", "https://inference.tinfoil.sh/v1"],
-		["MISTRAL_API_KEY", "Mistral OCR", "mistral-ocr", "https://api.mistral.ai/v1"],
-		["PRIVATEMODE_API_KEY", "Privatemode OCR", "privatemode-ocr", "https://api.privatemode.ai"],
 	] as const;
 
 	for (const [variable, name, protocol, baseUrl] of providers) {
-		const apiKey = [process.env[variable], process.env[variable.toLowerCase()]]
-			.map((value) => value?.trim())
-			.find((value) => value && value !== "orb-placeholder");
-		// Older orb setup scripts supplied this placeholder even without a real key.
+		const apiKey = read(variable);
 		if (!apiKey) {
 			continue;
 		}
@@ -367,9 +385,7 @@ const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
 			.values({
 				apiKey: encryptedKey,
 				baseUrl,
-				id:
-					existing?.id ??
-					`seed-${variable.toLowerCase()}${isOcrProvider(protocol) ? `-${protocol}` : ""}`,
+				id: existing?.id ?? `seed-${variable.toLowerCase()}`,
 				name,
 				protocol,
 			})
@@ -377,24 +393,10 @@ const seedAiProviders = async (db: SeedTransaction): Promise<void> => {
 			.returning({ id: schema.aiProvider.id });
 		if (protocol === "openrouter") {
 			await seedAiModels(db, provider.id);
-		} else if (isOcrProvider(protocol)) {
-			// OCR providers expose exactly one model, selectable as document model.
-			await db
-				.insert(schema.aiModel)
-				.values({
-					displayName: name,
-					input: ["image", "document"],
-					kind: "ocr",
-					modelId: OCR_MODEL_IDS[protocol],
-					providerId: provider.id,
-				})
-				.onConflictDoNothing({
-					target: [schema.aiModel.providerId, schema.aiModel.modelId, schema.aiModel.kind],
-				});
 		}
 		console.log(`Seeded AI provider: ${name}`);
 	}
-	await seedCortiProvider(db);
+	await seedServiceProviders(db);
 };
 
 const seedTestSubscription = async (db: SeedTransaction) => {

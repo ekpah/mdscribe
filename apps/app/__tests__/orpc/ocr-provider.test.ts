@@ -165,6 +165,7 @@ describe("OCR HTTP provider", () => {
 					credentialSource: "operator",
 					endpoint: endpoint(),
 					modelName: "OCR Service/ocr",
+					options: {},
 					providerId: created.id,
 					providerProtocol: "ocr-http",
 				},

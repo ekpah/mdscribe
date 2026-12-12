@@ -25,7 +25,7 @@ const resolveLiveTranscription = async (db: Database, userId: string) => {
  * configured realtime model. The browser streams the microphone to the
  * returned URL in the provider's protocol; no audio or transcript passes
  * through MDScribe. Its token only opens that stream, never the provider's
- * account (Corti refuses it on its REST API, Mistral scopes it to one model).
+ * account (a service's REST API refuses it, Mistral scopes it to one model).
  *
  * The session's usage event is its server-side record: `id` names it, it
  * holds the provider session to delete, and ending the session adds the
@@ -58,7 +58,7 @@ export const startLiveTranscriptionHandler = authed
 					promptLabel: "stt:live",
 					promptName: "stt:live",
 					providerProtocol: model.providerProtocol,
-					...(session.protocol === "corti" ? { sessionId: session.sessionId } : {}),
+					...(session.sessionId ? { sessionId: session.sessionId } : {}),
 					strategy: "direct",
 					// No transcript reaches the server, so there is nothing to redact.
 					zdrEnabled: entitlements.hasActiveSubscription,

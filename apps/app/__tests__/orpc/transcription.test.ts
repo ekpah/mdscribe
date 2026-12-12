@@ -680,7 +680,7 @@ describe("dictation transcription endpoint", () => {
 				{ apiKey: "secret", name: "Corti", protocol: "corti" },
 				{ context },
 			),
-		).rejects.toThrow("Corti benötigt eine Client-ID");
+		).rejects.toThrow("Corti Speech-to-Text benötigt Client-ID");
 		const created = await call(
 			providersHandler.connections.create,
 			{ apiKey: "secret", name: "Corti", options: { clientId: "admin" }, protocol: "corti" },

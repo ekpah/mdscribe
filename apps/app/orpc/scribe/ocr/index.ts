@@ -1,24 +1,44 @@
-import type { OcrProviderProtocol } from "@/lib/ocr-protocol";
+import { z } from "zod";
+
 import type { OcrPage, OcrResult } from "@/lib/ocr-types";
 import type { OcrAdapter } from "@/orpc/scribe/ocr/adapter";
 import { createLlmOcrAdapter } from "@/orpc/scribe/ocr/adapters/llm";
 import type { LlmOcrUsageCallback } from "@/orpc/scribe/ocr/adapters/llm";
-import { createMistralOcrAdapter } from "@/orpc/scribe/ocr/adapters/mistral";
-import { createHttpOcrAdapter } from "@/orpc/scribe/ocr/adapters/ocr-http";
-import { createPrivatemodeOcrAdapter } from "@/orpc/scribe/ocr/adapters/privatemode";
 import { renderPageImages } from "@/orpc/scribe/ocr/render";
 import { isOcrServiceSelection } from "@/orpc/scribe/providers";
-import type { ResolvedOcrSelection, ResolvedOcrServiceSelection } from "@/orpc/scribe/providers";
+import type { ResolvedOcrSelection } from "@/orpc/scribe/providers";
+import { getServiceProvider } from "@/providers";
 
-/** Dedicated OCR providers by protocol. Vision LLMs share the LLM adapter. */
-const OCR_SERVICE_ADAPTERS: Record<
-	OcrProviderProtocol,
-	(model: ResolvedOcrServiceSelection["model"]) => OcrAdapter
-> = {
-	"mistral-ocr": createMistralOcrAdapter,
-	"ocr-http": createHttpOcrAdapter,
-	"privatemode-ocr": createPrivatemodeOcrAdapter,
-};
+/** Validate submitted OCR context structurally, not as proof of provider provenance. */
+export const ocrResultSchema: z.ZodType<OcrResult> = z.object({
+	// Results come from the client: only engines this app offers are accepted.
+	backend: z
+		.string()
+		.refine((backend) => backend === "llm" || getServiceProvider(backend)?.kind === "ocr"),
+	pages: z
+		.array(
+			z.object({
+				blocks: z.array(
+					z.object({
+						bbox: z.object({
+							height: z.number().positive(),
+							width: z.number().positive(),
+							x: z.number().nonnegative(),
+							y: z.number().nonnegative(),
+						}),
+						text: z.string(),
+						type: z.string().optional(),
+					}),
+				),
+				height: z.number().positive(),
+				pageNumber: z.number().int().positive(),
+				width: z.number().positive(),
+			}),
+		)
+		.optional(),
+	text: z.string(),
+	usage: z.object({ pages: z.number().int().nonnegative() }).optional(),
+});
 
 /** Selects the OCR engine for the configured document model. */
 const createOcrAdapter = ({
@@ -33,7 +53,13 @@ const createOcrAdapter = ({
 	zdr?: boolean;
 }): OcrAdapter => {
 	if (isOcrServiceSelection(modelSelection)) {
-		return OCR_SERVICE_ADAPTERS[modelSelection.model.providerProtocol](modelSelection.model);
+		// Dedicated OCR services bring their own adapter; vision LLMs share the LLM adapter.
+		const { apiKey, endpoint, options, providerProtocol } = modelSelection.model;
+		const service = getServiceProvider(providerProtocol);
+		if (service?.kind !== "ocr") {
+			throw new Error("Der OCR-Dienst ist nicht verfügbar.");
+		}
+		return service.createOcrAdapter({ apiKey, baseUrl: endpoint, options });
 	}
 	return createLlmOcrAdapter({ modelSelection, onModelUsage, userId, zdr });
 };

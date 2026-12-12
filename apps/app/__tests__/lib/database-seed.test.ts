@@ -35,7 +35,7 @@ const providerVariables = [
 	"MISTRAL_API_KEY",
 	"TINFOIL_API_KEY",
 ];
-const ocrVariables = ["PRIVATEMODE_API_KEY"];
+const ocrVariables = ["PRIVATEMODE_API_KEY", "DATALAB_API_KEY"];
 const cortiVariables = ["CORTI_CLIENT_ID", "CORTI_CLIENT_SECRET", "CORTI_ENVIRONMENT"];
 const variables = [
 	...providerVariables,

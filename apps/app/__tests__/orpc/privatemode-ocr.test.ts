@@ -14,7 +14,7 @@ test("loading OCR handlers does not eagerly load the real Privatemode SDK", asyn
 			`
 		import assert from "node:assert/strict";
 		assert.equal(globalThis.Go, undefined);
-		const { createPrivatemodeOcrClient, parseDeepseekOcr } = await import("./orpc/scribe/ocr/adapters/privatemode");
+		const { createPrivatemodeOcrClient, parseDeepseekOcr } = await import("./providers/privatemode-ocr");
 		assert.equal(typeof parseDeepseekOcr, "function");
 		assert.equal(globalThis.Go, undefined);
 		await assert.rejects(createPrivatemodeOcrClient(undefined, "https://api.privatemode.ai"), /API key is required/);
@@ -66,7 +66,7 @@ mock.module("privatemode-ai", () => ({
 		});
 	},
 }));
-const { parseDeepseekOcr } = await import("@/orpc/scribe/ocr/adapters/privatemode");
+const { parseDeepseekOcr } = await import("@/providers/privatemode-ocr");
 const { providersHandler } = await import("@/orpc/admin/providers");
 const { resolveOcrSelection } = await import("@/orpc/scribe/providers");
 const { extractOcrDocument } = await import("@/orpc/scribe/ocr");

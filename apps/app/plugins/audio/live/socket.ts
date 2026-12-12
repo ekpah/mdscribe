@@ -8,9 +8,14 @@ import type { TranscriptionResult } from "../transcription-types";
  * The browser connects to `websocketUrl` itself, so audio never passes
  * through MDScribe. `sessionId` names provider state to delete afterwards.
  */
-export type LiveSession =
-	| { protocol: "corti"; sessionId: string; websocketUrl: string }
-	| { protocol: "mistral"; token: string; websocketUrl: string };
+export interface LiveSession {
+	/** Selects the browser stream: `mistral`, or a service provider in `providers/live.ts`. */
+	protocol: string;
+	sessionId?: string;
+	/** For providers that take the token outside the URL. */
+	token?: string;
+	websocketUrl: string;
+}
 
 /** Sample rate of `pcm16` live input: mono, 16-bit little-endian. */
 export const PCM16_SAMPLE_RATE = 16_000;

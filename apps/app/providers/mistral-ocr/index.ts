@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import type { OcrResult } from "@/lib/ocr-types";
-import type { OcrAdapter } from "@/orpc/scribe/ocr/adapter";
-import type { ResolvedOcrServiceSelection } from "@/orpc/scribe/providers";
+import { normalizeProviderBaseUrl } from "@/lib/openai-compatible";
+import type { OcrServiceProvider, ServiceConnection } from "@/providers/types";
+
+const MODEL_ID = "mistral-ocr-4-1";
 
 const blockSchema = z.object({
 	bottom_right_x: z.number(),
@@ -72,17 +74,17 @@ const pageText = (page: z.infer<typeof responseSchema>["pages"][number]): string
 const recognizeDocument = async (
 	data: Buffer,
 	mimeType: string,
-	model: ResolvedOcrServiceSelection["model"],
+	{ apiKey, baseUrl }: ServiceConnection,
 	signal?: AbortSignal,
 ): Promise<OcrResult> => {
-	if (!model.apiKey) {
+	if (!apiKey) {
 		throw new Error("Mistral OCR API key is missing");
 	}
 	if (mimeType !== "application/pdf" && !mimeType.startsWith("image/")) {
 		throw new Error("Mistral OCR requires a PDF or image");
 	}
 	const url = `data:${mimeType};base64,${data.toString("base64")}`;
-	const response = await fetch(`${model.endpoint.replace(/\/$/, "")}/ocr`, {
+	const response = await fetch(`${baseUrl.replace(/\/$/, "")}/ocr`, {
 		body: JSON.stringify({
 			document:
 				mimeType === "application/pdf"
@@ -90,10 +92,10 @@ const recognizeDocument = async (
 					: { image_url: url, type: "image_url" },
 			include_blocks: true,
 			include_image_base64: false,
-			model: model.modelName,
+			model: MODEL_ID,
 			table_format: "html",
 		}),
-		headers: { Authorization: `Bearer ${model.apiKey}`, "Content-Type": "application/json" },
+		headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
 		method: "POST",
 		signal: signal
 			? AbortSignal.any([signal, AbortSignal.timeout(120_000)])
@@ -171,9 +173,46 @@ const recognizeDocument = async (
 };
 
 /** Mistral OCR parses whole PDFs and images natively, so pages are not pre-rendered. */
-export const createMistralOcrAdapter = (
-	model: ResolvedOcrServiceSelection["model"],
-): OcrAdapter => ({
-	kind: "document",
-	recognizeDocument: (data, mimeType, signal) => recognizeDocument(data, mimeType, model, signal),
-});
+export const mistralOcrProvider: OcrServiceProvider = {
+	apiKey: { required: true },
+	baseUrl: {
+		default: "https://api.mistral.ai/v1",
+		normalize: (url) => {
+			const trimmed = normalizeProviderBaseUrl(url).replace(/\/+$/, "");
+			return trimmed.toLowerCase().endsWith("/v1") ? trimmed : `${trimmed}/v1`;
+		},
+		placeholder: "https://api.mistral.ai/v1",
+	},
+	check: async ({ apiKey, baseUrl }) => {
+		if (!apiKey?.trim()) {
+			throw new Error("Mistral OCR benötigt einen API-Key");
+		}
+		const response = await fetch(`${baseUrl}/models`, {
+			headers: { Authorization: `Bearer ${apiKey}` },
+			signal: AbortSignal.timeout(15_000),
+		});
+		if (!response.ok) {
+			throw new Error(`Mistral provider check failed: HTTP ${response.status}`);
+		}
+		const body = z
+			.object({ data: z.array(z.object({ id: z.string() })) })
+			.parse(await response.json());
+		if (!body.data.some((model) => model.id === MODEL_ID)) {
+			throw new Error("Mistral OCR 4.1 ist für diese Verbindung nicht verfügbar");
+		}
+	},
+	createOcrAdapter: (connection) => ({
+		kind: "document",
+		recognizeDocument: (data, mimeType, signal) =>
+			recognizeDocument(data, mimeType, connection, signal),
+	}),
+	description: "Mistral OCR (native Dokumenten-API)",
+	kind: "ocr",
+	label: "Mistral OCR",
+	model: { displayName: "Mistral OCR 4.1", id: MODEL_ID },
+	protocol: "mistral-ocr",
+	seed: (read) => {
+		const apiKey = read("MISTRAL_API_KEY");
+		return apiKey ? { apiKey, name: "Mistral OCR" } : null;
+	},
+};

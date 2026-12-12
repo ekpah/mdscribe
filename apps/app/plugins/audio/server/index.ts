@@ -20,6 +20,5 @@ export const audioPlugin = defineContextPlugin<readonly AudioTranscriptDocument[
 export { transcribeAudioHandler } from "./handler";
 export { endLiveTranscriptionHandler, startLiveTranscriptionHandler } from "./live";
 export { getLiveTranscriptionInput, getTranscriptionAudioFormat } from "./transcription";
-export { callCortiApi, parseCortiConnection } from "./transcription/adapters/corti";
 export { isAudioTranscriptDocument } from "../transcription-types";
 export type { AudioTranscriptDocument } from "../transcription-types";

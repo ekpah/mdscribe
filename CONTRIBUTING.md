@@ -76,15 +76,17 @@ supplied, manually aligned page frame (PDF points or image pixels). Text is
 preserved independently of boxes; consumers must never reconstruct tables from
 citation geometry.
 
-The engine is the admin's **Dokumenten-Modell** setting. Each engine is an adapter
-in `ocr/adapters/` implementing `OcrAdapter` (`ocr/adapter.ts`):
+The engine is the admin's **Dokumenten-Modell** setting. Each engine implements
+`OcrAdapter` (`ocr/adapter.ts`). Vision LLMs share `ocr/adapters/llm.ts`; dedicated
+OCR services are service providers in `apps/app/providers/` (see below):
 
-| Adapter          | Engine                                          | Input          |
-| ---------------- | ----------------------------------------------- | -------------- |
-| `llm.ts`         | Vision LLM with structured output (incl. OpenRouter and Tinfoil) | rendered pages |
-| `ocr-http.ts`    | Self-hosted OCR HTTP, e.g. `services/dotsocr` | rendered pages |
-| `privatemode.ts` | DeepSeek OCR 2 via the attested Privatemode SDK | rendered pages |
-| `mistral.ts`     | Mistral OCR 4 native document API               | original file  |
+| Engine                                                            | Location                   | Input          |
+| ----------------------------------------------------------------- | -------------------------- | -------------- |
+| Vision LLM with structured output (incl. OpenRouter and Tinfoil)  | `ocr/adapters/llm.ts`      | rendered pages |
+| Self-hosted OCR HTTP, e.g. `services/dotsocr`                     | `providers/ocr-http`       | rendered pages |
+| DeepSeek OCR 2 via the attested Privatemode SDK                   | `providers/privatemode-ocr`| rendered pages |
+| Mistral OCR 4 native document API                                 | `providers/mistral-ocr`    | original file  |
+| Datalab (hosted Marker) convert API                               | `providers/datalab-ocr`    | original file  |
 
 **Manual alignment is a product requirement.** Users must align images before
 OCR and explicitly confirm their orientation in the preview, including images
@@ -104,15 +106,36 @@ source URLs, CSS, events and executable elements never become active. Template
 renderers are not used because OCR text must not execute template syntax.
 
 Page adapters receive EXIF-corrected JPEGs of at most 3000 px per side.
-PDFs are rendered with LiteParse; images bypass it. To add an engine, add an
-adapter, a branch in `createOcrAdapter`, and the provider protocol and connection
-check in `lib/ocr-protocol.ts` and `orpc/admin/providers.ts`. Adapters own the
-provider request, response validation, and box normalization; they must not put
-document content into error messages. Authentication, quotas, and usage logging
-stay in the oRPC handlers.
+PDFs are rendered with LiteParse; images bypass it. Adapters own the provider
+request, response validation, and box normalization; they must not put document
+content into error messages. Authentication, quotas, and usage logging stay in
+the oRPC handlers.
 
-Development seeding adds Mistral OCR and Privatemode OCR when `MISTRAL_API_KEY`
-or `PRIVATEMODE_API_KEY` is set. Self-hosted OCR HTTP services are configured
+### Service providers
+
+Dedicated OCR and speech-to-text services live in `apps/app/providers/<name>/`.
+Each exports one `ServiceProvider` (`providers/types.ts`) that owns everything
+about the service: its protocol, labels and connection fields for the admin
+dialog, base URL default and normalization, the connection check, its fixed
+model, the development seed from environment variables, and its adapters
+(`createOcrAdapter`, or `createTranscriptionAdapter` and optional `live`).
+The app reads services only through the registry in `providers/index.ts`; the
+admin dialog gets their fields from `admin.providers.connections.services`.
+A service that streams dictation from the browser also registers its stream in
+`providers/live.ts`, which client code imports.
+
+To add a service, add its folder and a line in `providers/index.ts`. To remove
+one, delete the folder, its registry lines and its tests. Existing connections
+with that protocol then stay in the database without a usable model; delete them
+in the admin settings first.
+
+Datalab requests `json,markdown` with `exact_transcription` in one conversion:
+paginated Markdown gives the page text, and the JSON block tree gives the
+citation boxes. Images are sent auto-oriented as JPEG, and Datalab's result is
+deleted once it is read.
+
+Development seeding adds each service whose `seed` finds its variables, such as
+`MISTRAL_API_KEY`, `PRIVATEMODE_API_KEY`, `DATALAB_API_KEY` or the `CORTI_*` client. Self-hosted OCR HTTP services are configured
 explicitly in the admin settings; orb setup does not install an OCR service.
 
 With a document model selected, PDF uploads run OCR immediately

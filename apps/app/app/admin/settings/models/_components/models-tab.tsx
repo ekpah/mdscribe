@@ -22,7 +22,6 @@ import { ReasoningEffortSelect } from "@/app/admin/_components/reasoning-effort-
 import { getReasoningSupportStatus, supportsReasoningParameters } from "@/app/admin/_lib/reasoning";
 import type { ReasoningEffort } from "@/app/admin/_lib/reasoning";
 import { orpc } from "@/lib/orpc";
-import { isMediaServiceProvider, isTranscriptionProvider } from "@/lib/transcription-protocol";
 
 interface AiModelData {
 	id: string;
@@ -40,6 +39,7 @@ interface ProviderData {
 	name: string;
 	protocol: string;
 	models: AiModelData[];
+	service: { kind: string; label: string } | null;
 }
 
 interface ModelsTabProps {
@@ -669,7 +669,7 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 	const nonOcrModelOptions = generativeModelOptions.filter(
 		(option) => getKind(option.value) === "chat",
 	);
-	// Speech-to-text services such as Corti fit only the audio slot.
+	// Speech-to-text services fit only the audio slot.
 	const speechToTextModelOptions = enabledModelOptions.filter((option) =>
 		["chat", "transcription"].includes(getKind(option.value) ?? ""),
 	);
@@ -838,10 +838,10 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 					{DEFAULT_MODEL_ROWS.map((row) => {
 						const modelId = getDefaultModelId(row.type);
 						const selectedModel = modelId ? (modelById.get(modelId) ?? null) : null;
-						const selectedProtocol = selectedModel
-							? (providerById.get(selectedModel.providerId)?.protocol ?? "")
-							: "";
-						const isMediaService = isMediaServiceProvider(selectedProtocol);
+						const selectedService = selectedModel
+							? (providerById.get(selectedModel.providerId)?.service ?? null)
+							: null;
+						const isMediaService = selectedService !== null;
 						const rowModelOptions =
 							{
 								decision: decisionModelOptions,
@@ -849,7 +849,7 @@ export const ModelsTab = ({ connections }: ModelsTabProps) => {
 								"speech-to-text": speechToTextModelOptions,
 							}[row.type as string] ?? nonOcrModelOptions;
 						// Speech-to-text services have only their direct endpoint.
-						const mediaMode = isTranscriptionProvider(selectedProtocol) ? null : getMediaMode(row);
+						const mediaMode = selectedService?.kind === "transcription" ? null : getMediaMode(row);
 						let renderCapabilities: (() => React.ReactNode) | undefined;
 						if (row.type === "text") {
 							renderCapabilities = () => (

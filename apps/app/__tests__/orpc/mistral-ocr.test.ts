@@ -7,8 +7,8 @@ import { ADMIN_EMAIL, createTestContext, createTestUser, startTestServer } from 
 import { providersHandler } from "@/orpc/admin/providers";
 import { extractContextFiles } from "@/orpc/scribe/handlers/context-file-input";
 import { extractOcrDocument } from "@/orpc/scribe/ocr";
-import { createMistralOcrAdapter } from "@/orpc/scribe/ocr/adapters/mistral";
 import { resolveOcrSelection } from "@/orpc/scribe/providers";
+import { mistralOcrProvider } from "@/providers/mistral-ocr";
 
 test("native Mistral provider validates credentials, stays document-only, and preserves document content and geometry", async () => {
 	const dbServer = await startTestServer("mistral-ocr");
@@ -144,7 +144,7 @@ test("native Mistral provider validates credentials, stays document-only, and pr
 		expect(events).toHaveLength(2);
 		const visible = events.find((event) => event.result === result.text);
 		const redacted = events.find((event) => event.result === "[zdr - content redacted]");
-		expect(visible?.model).toBe("mistral-ocr-4-1");
+		expect(visible?.model).toBe("Mistral/mistral-ocr-4-1");
 		expect(visible?.metadata).toMatchObject({
 			billingUnit: "page",
 			ocrBackend: "mistral-ocr",
@@ -223,13 +223,10 @@ test("native Mistral HTML tables are resolved per page verbatim, never from boxe
 		port: 0,
 	});
 	try {
-		const adapter = createMistralOcrAdapter({
+		const adapter = mistralOcrProvider.createOcrAdapter({
 			apiKey: "synthetic-key",
-			credentialSource: "operator",
-			endpoint: server.url.toString(),
-			modelName: "mistral-ocr-4-1",
-			providerId: "test",
-			providerProtocol: "mistral-ocr",
+			baseUrl: server.url.toString(),
+			options: {},
 		});
 		if (adapter.kind !== "document") {
 			throw new Error("Expected document adapter");

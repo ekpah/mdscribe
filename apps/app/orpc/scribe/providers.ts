@@ -12,10 +12,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { SecureClient } from "tinfoil";
 
 import { decrypt } from "@/lib/encryption";
-import { isOcrProvider } from "@/lib/ocr-protocol";
-import type { OcrProviderProtocol } from "@/lib/ocr-protocol";
 import { normalizeOpenAICompatibleBaseUrl } from "@/lib/openai-compatible";
-import { isTranscriptionProvider } from "@/lib/transcription-protocol";
 import { USER_MESSAGES } from "@/lib/user-messages";
 import { isDecisionProtocol } from "@/orpc/scribe/decisions/client";
 import type { DecisionTarget } from "@/orpc/scribe/decisions/client";
@@ -29,6 +26,7 @@ import type {
 	LiveTranscriptionAdapter,
 	TranscriptionAdapter,
 } from "@/plugins/audio/server/transcription";
+import { getServiceProvider } from "@/providers";
 
 export type { ReasoningEffort } from "@/orpc/scribe/types";
 
@@ -86,8 +84,10 @@ export interface ResolvedOcrServiceSelection {
 		credentialSource: "operator";
 		endpoint: string;
 		modelName: string;
+		/** Non-secret service settings from the connection. */
+		options: Record<string, string>;
 		providerId: string;
-		providerProtocol: OcrProviderProtocol;
+		providerProtocol: string;
 	};
 	slot: "file-image";
 }
@@ -273,6 +273,9 @@ const getTinfoilProvider = (
 	return created;
 };
 
+const isTranscriptionService = (protocol: string) =>
+	getServiceProvider(protocol)?.kind === "transcription";
+
 /**
  * Speech-to-text services have no chat model. Their resolved model only
  * carries `transcribeAudio`; any prompted use fails with a clear error.
@@ -297,7 +300,7 @@ const createProviderModelUncached = async (
 	baseUrl: string | null,
 	isUserCredential = false,
 ): Promise<LanguageModel> => {
-	if (isTranscriptionProvider(protocol)) {
+	if (isTranscriptionService(protocol)) {
 		return createTranscriptionOnlyModel(protocol, modelId);
 	}
 	switch (protocol) {
@@ -733,11 +736,11 @@ const buildOcrSelection = async (
 		defaults.defaultFileImageModelId,
 		db,
 	);
-	if (!isOcrProvider(provider.protocol)) {
+	if (getServiceProvider(provider.protocol)?.kind !== "ocr") {
 		return buildDefaultSelection(db, defaults, "file-image", userId);
 	}
 	if (!provider.baseUrl) {
-		throw new Error("OCR HTTP endpoint is missing");
+		throw new Error("OCR service endpoint is missing");
 	}
 	return {
 		kind: "ocr-service",
@@ -745,8 +748,8 @@ const buildOcrSelection = async (
 			apiKey: provider.apiKey ? await decrypt(provider.apiKey) : undefined,
 			credentialSource: "operator",
 			endpoint: provider.baseUrl,
-			modelName:
-				provider.protocol === "mistral-ocr" ? model.modelId : `${provider.name}/${model.modelId}`,
+			modelName: `${provider.name}/${model.modelId}`,
+			options: provider.options,
 			providerId: provider.id,
 			providerProtocol: provider.protocol,
 		},
@@ -773,7 +776,7 @@ const buildSpeechToTextPlan = async (
 	const selection = await buildDefaultSelection(db, defaults, "speech-to-text", userId);
 	return {
 		selection,
-		strategy: isTranscriptionProvider(selection.model.providerProtocol)
+		strategy: isTranscriptionService(selection.model.providerProtocol)
 			? "direct"
 			: normalizeMediaPreprocessStrategy(defaults.defaultSpeechToTextMode, "direct"),
 	};

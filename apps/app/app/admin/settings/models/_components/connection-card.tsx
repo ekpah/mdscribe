@@ -10,7 +10,6 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { orpc } from "@/lib/orpc";
-import { isMediaServiceProvider } from "@/lib/transcription-protocol";
 import { USER_MESSAGES } from "@/lib/user-messages";
 
 interface AiModelData {
@@ -35,17 +34,15 @@ interface ProviderData {
 	hasApiKey: boolean;
 	options: Record<string, string>;
 	models: AiModelData[];
+	/** Set for dedicated OCR and speech-to-text services, which label themselves. */
+	service: { kind: string; label: string } | null;
 }
 
 const PROTOCOL_LABELS: Record<string, string> = {
 	anthropic: "Anthropic",
-	corti: "Corti Speech-to-Text",
-	"mistral-ocr": "Mistral OCR",
-	"ocr-http": "OCR HTTP",
 	openai: "OpenAI",
 	"openai-compatible": "OpenAI-kompatibel",
 	openrouter: "OpenRouter",
-	"privatemode-ocr": "Privatemode OCR",
 	tinfoil: "Tinfoil",
 	"vercel-ai-gateway": "Vercel AI Gateway",
 	"workers-ai": "Cloudflare Workers AI",
@@ -134,7 +131,9 @@ export const ConnectionCard = ({ connection }: ConnectionCardProps) => {
 					<div className="flex flex-wrap items-center gap-2 sm:gap-3">
 						<CardTitle className="text-sm sm:text-base">{connection.name}</CardTitle>
 						<Badge variant="outline" className="text-[10px] sm:text-xs">
-							{PROTOCOL_LABELS[connection.protocol] ?? connection.protocol}
+							{connection.service?.label ??
+								PROTOCOL_LABELS[connection.protocol] ??
+								connection.protocol}
 						</Badge>
 						{connection.protocol === "tinfoil" && (
 							<Badge
@@ -188,7 +187,7 @@ export const ConnectionCard = ({ connection }: ConnectionCardProps) => {
 			</CardHeader>
 
 			<CardContent className="px-4 pb-4 sm:px-6 sm:pb-6">
-				{!isMediaServiceProvider(connection.protocol) && connection.protocol !== "workers-ai" && (
+				{!connection.service && connection.protocol !== "workers-ai" && (
 					<div className="mb-4 flex flex-wrap items-center gap-2">
 						<Switch
 							aria-label={USER_MESSAGES.adminByok.ariaLabel}

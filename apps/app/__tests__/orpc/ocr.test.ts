@@ -11,11 +11,11 @@ import {
 	extractContextFileText,
 } from "@/orpc/scribe/handlers/context-file-input";
 import { extractOcrDocument } from "@/orpc/scribe/ocr";
-import { createHttpOcrAdapter } from "@/orpc/scribe/ocr/adapters/ocr-http";
 import type {
 	ResolvedDefaultModelSelection,
 	ResolvedOcrServiceSelection,
 } from "@/orpc/scribe/providers";
+import { ocrHttpProvider } from "@/providers/ocr-http";
 
 const modelSelection: ResolvedDefaultModelSelection = {
 	defaultTemperature: null,
@@ -48,6 +48,7 @@ const httpSelection: ResolvedOcrServiceSelection = {
 		credentialSource: "operator",
 		endpoint: "http://test-ocr:8829/ocr",
 		modelName: "Test OCR/ocr",
+		options: {},
 		providerId: "test-ocr",
 		providerProtocol: "ocr-http",
 	},
@@ -165,9 +166,10 @@ describe("OCR module", () => {
 				port: 0,
 			});
 			try {
-				const adapter = createHttpOcrAdapter({
-					...httpSelection.model,
-					endpoint: `${service.url}ocr`,
+				const adapter = ocrHttpProvider.createOcrAdapter({
+					apiKey: httpSelection.model.apiKey,
+					baseUrl: `${service.url}ocr`,
+					options: {},
 				});
 				if (adapter.kind !== "page") {
 					throw new Error("expected a page adapter");
