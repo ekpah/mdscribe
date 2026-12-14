@@ -26,6 +26,12 @@
 - Dev mode is optional for rapid agent iteration. Start an internal server with `amp orb service start app-dev --port 3000 --command 'bun --bun next dev apps/app --webpack -p "$PORT"'`; do not add a second default portal.
 - Stop it with `amp orb service stop app-dev` before handoff. Keep the production snapshot under `.next/preview` separate from dev output, and do not present a dev server as the final review preview.
 
+## End-to-end verification
+
+- Prove user-facing changes in a real browser with `.agents/e2e --rebuild [spec or playwright args]`, such as `.agents/e2e --rebuild landing`. It starts Postgres and the seeded account, rebuilds and waits for the `app` preview, and runs the Playwright specs in `apps/app/__tests__/e2e/` against the portal URL. Drop `--rebuild` when the app code has not changed since the last build.
+- Every test leaves a screenshot and a video in `apps/app/test-results/`; inspect the ones for the changed flow and attach them as evidence. Add or extend a spec when a change alters a user flow.
+- `landing.e2e.ts` has two failing demo tests ("renders template variables", "calculates a score"); they predate this tooling. Compare against a run on unchanged code before blaming your change.
+
 ## Temporary previews
 
 - Put temporary review code in a `__preview__` directory anywhere under `apps/` or `packages/`; these directories are intentionally gitignored.

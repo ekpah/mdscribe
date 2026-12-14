@@ -34,9 +34,9 @@
 		"db:migrate:deploy": "bun run db:migrate",
 		"migrate": "bun run db:migrate",
 		"db:push": "bun run --cwd packages/database push",
-		"knip": "knip --config knip.jsonc --cache",
-		"knip:strict": "knip --config knip.jsonc --cache --strict",
-		"knip:production": "knip --config knip.jsonc --cache --production --strict",
+		"knip": "SKIP_ENV_VALIDATION=1 knip --config knip.jsonc --cache",
+		"knip:strict": "SKIP_ENV_VALIDATION=1 knip --config knip.jsonc --cache --strict",
+		"knip:production": "SKIP_ENV_VALIDATION=1 knip --config knip.jsonc --cache --production --strict",
 		"knip:ci": "bun run knip"
 	},
 	"devDependencies": {

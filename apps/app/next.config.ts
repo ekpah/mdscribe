@@ -2,7 +2,6 @@ import { resolve } from "node:path";
 
 import { createJiti } from "jiti";
 import type { NextConfig } from "next";
-import { createSecureHeaders } from "next-secure-headers";
 
 const jiti = createJiti(import.meta.url);
 
@@ -55,24 +54,26 @@ export const config: NextConfig = {
 	},
 
 	headers() {
-		const isPortalPreview = !!orbPortalHostname;
+		// Orb previews must be embeddable in Amp; everything else refuses framing.
+		const frameHeader = orbPortalHostname
+			? {
+					key: "Content-Security-Policy",
+					value: "frame-ancestors 'self' https://ampcode.com https://*.ampcode.com",
+				}
+			: { key: "X-Frame-Options", value: "deny" };
 		return [
 			{
-				headers: createSecureHeaders({
-					contentSecurityPolicy: isPortalPreview
-						? {
-								directives: {
-									frameAncestors: ["'self'", "https://ampcode.com", "https://*.ampcode.com"],
-								},
-							}
-						: false,
+				headers: [
+					frameHeader,
 					// HSTS Preload: https://hstspreload.org/
-					forceHTTPSRedirect: [
-						true,
-						{ includeSubDomains: true, maxAge: 63_072_000, preload: true },
-					],
-					frameGuard: isPortalPreview ? false : "deny",
-				}),
+					{
+						key: "Strict-Transport-Security",
+						value: "max-age=63072000; includeSubDomains; preload",
+					},
+					{ key: "X-Download-Options", value: "noopen" },
+					{ key: "X-Content-Type-Options", value: "nosniff" },
+					{ key: "X-XSS-Protection", value: "1" },
+				],
 				source: "/(.*)",
 			},
 		];

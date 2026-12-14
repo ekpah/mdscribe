@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# End-to-end check against the orb's production preview, through its portal URL.
+#
+#   .agents/e2e [--rebuild] [playwright test args...]
+#
+# --rebuild rebuilds the `app` service first; use it after changing app code,
+# since the preview has no hot reload. Any other arguments go to
+# `playwright test`, such as a spec name (`landing`) or `--grep 'BYOK'`.
+# Screenshots and videos of every test land in apps/app/test-results/, and the
+# HTML report in apps/app/playwright-report/.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${repo_root}"
+
+rebuild=0
+if [[ "${1:-}" == "--rebuild" ]]; then
+	rebuild=1
+	shift
+fi
+
+# Postgres is up and the seeded test account (test@test.com) exists.
+.agents/resume
+
+if (( rebuild )); then
+	amp orb service stop app >/dev/null 2>&1 || true
+fi
+# Starts the preview when it is not running and waits until it answers.
+amp orb services ensure
+
+base_url="$(jq -r '.links[0].url' .amp/portals/app.json)"
+echo "Testing ${base_url}"
+
+cd apps/app
+bunx playwright install chromium >/dev/null
+# The portal's TLS certificate is trusted by the system store, which Node ignores by default.
+NODE_USE_SYSTEM_CA=1 PLAYWRIGHT_BASE_URL="${base_url}" bunx playwright test "$@"

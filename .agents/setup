@@ -77,6 +77,9 @@ fi
 step "Installing workspace dependencies..."
 bun install --frozen-lockfile
 
+step "Installing Playwright Chromium for .agents/e2e..."
+(cd apps/app && bunx playwright install --with-deps chromium)
+
 step "Removing retired OCR test caches from older snapshots..."
 rm -rf -- "${HOME}/.cache/mdscribe/paddleocr-venv" \
 	"${HOME}/.cache/mdscribe/paddleocr-models" \

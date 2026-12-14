@@ -45,7 +45,6 @@
 		"markdoc-md-editor": "workspace:*",
 		"marked": "^18.4.0",
 		"next": "catalog:",
-		"next-secure-headers": "^2.2.0",
 		"nuqs": "^2.10.3",
 		"pdf-lib": "^1.17.1",
 		"pdfjs-dist": "6.5.438",
