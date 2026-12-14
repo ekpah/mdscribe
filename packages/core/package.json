@@ -1,0 +1,29 @@
+{
+	"name": "@mdscribe/core",
+	"version": "0.0.0",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"main": "./index.ts",
+	"types": "./index.ts",
+	"exports": {
+		".": "./index.ts",
+		"./sections": "./sections.ts"
+	},
+	"scripts": {
+		"lint": "oxlint .",
+		"test": "bun test",
+		"typecheck": "bun check --no-script"
+	},
+	"dependencies": {
+		"@ai-sdk/openai-compatible": "catalog:",
+		"ai": "catalog:",
+		"kysely": "^0.29.9",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	}
+}
