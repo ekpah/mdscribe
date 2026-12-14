@@ -1,0 +1,34 @@
+{
+	"name": "@mdscribe/plugin-documents",
+	"version": "0.0.0",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": "./index.ts",
+		"./server": "./server.ts",
+		"./ui": "./ui.tsx"
+	},
+	"scripts": {
+		"lint": "oxlint .",
+		"test": "bun test",
+		"typecheck": "bun check --no-script"
+	},
+	"dependencies": {
+		"@llamaindex/liteparse": "2.20.0",
+		"@mdscribe/core": "workspace:*",
+		"@repo/design-system": "workspace:*",
+		"ai": "catalog:",
+		"lucide-react": "catalog:",
+		"react": "catalog:",
+		"sharp": "^0.35.5",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"pdf-lib": "^1.17.1",
+		"typescript": "catalog:"
+	}
+}
