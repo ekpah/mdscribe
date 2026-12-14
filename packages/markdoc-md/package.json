@@ -73,7 +73,7 @@
 		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
-		"@markdoc/markdoc": "^0.5.14",
+		"@markdoc/markdoc": "^0.7.0",
 		"fhirpath": "^5.2.3",
 		"fparser": "^4.2.0"
 	},

@@ -9,14 +9,14 @@
 	},
 	"dependencies": {
 		"@react-email/components": "1.0.12",
-		"nodemailer": "^10.6.1",
+		"nodemailer": "^10.6.3",
 		"react": "catalog:"
 	},
 	"devDependencies": {
 		"@types/bun": "catalog:",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
-		"smtp-server": "^3.21.7",
+		"smtp-server": "^3.21.9",
 		"typescript": "catalog:"
 	}
 }

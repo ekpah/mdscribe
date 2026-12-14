@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Update Markdoc to 0.7.0 without changing the public template or variable contracts. markdoc-md does not override the built-in `fence` or `code` render values that Markdoc 0.6 changed.
 - Update Markdoc to 0.5.14 without changing the public template or variable contracts.
 - The `typecheck` script uses `bun check`, which reports the same errors as `tsc` in a fraction of the time.
 - Update Markdoc to 0.5.13 without changing the public template or variable contracts.

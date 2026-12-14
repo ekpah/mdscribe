@@ -52,7 +52,7 @@ RUN cd packages/markdoc-md && bun run build
 # ---- Builder ----
 # Use Node for Next.js build compatibility (Next 16 build workers rely on
 # worker_threads options that Bun doesn't fully implement yet).
-FROM node:24.22.3-slim AS builder
+FROM node:24.23.0-slim AS builder
 WORKDIR /app
 
 # Copy the whole deps workspace (see packages stage above).
