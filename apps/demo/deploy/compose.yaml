@@ -1,0 +1,35 @@
+# MDScribe on one machine without internet. Load the image with `docker load`,
+# copy .env.example to .env and mdscribe.example.json to mdscribe.json, fill both in,
+# and create data/ owned by uid 1000. Accounts and templates live in data/; back it up.
+#
+#   docker compose up -d                   MDScribe on port 3000 of this machine
+#   docker compose --profile proxy up -d   plus HTTPS with your certificate on port 443
+name: mdscribe
+
+services:
+  mdscribe:
+    image: mdscribe-demo:${MDSCRIBE_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./mdscribe.json:/config/mdscribe.json:ro
+      # Accounts and templates live in data/mdscribe.db. The container runs as uid 1000.
+      - ./data:/data
+    ports:
+      # Without the proxy, set MDSCRIBE_PUBLISH=3000 so other machines reach it.
+      - ${MDSCRIBE_PUBLISH:-127.0.0.1:3000}:3000
+
+  proxy:
+    image: caddy:${CADDY_VERSION:-2.10.2-alpine}
+    profiles: [proxy]
+    restart: unless-stopped
+    depends_on: [mdscribe]
+    environment:
+      MDSCRIBE_HOST: ${MDSCRIBE_HOST:?Set MDSCRIBE_HOST in .env to the address users open}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # cert.pem (with intermediate certificates) and key.pem from your IT.
+      - ./certs:/certs:ro
+    ports:
+      - "80:80"
+      - "443:443"

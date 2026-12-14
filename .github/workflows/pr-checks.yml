@@ -211,6 +211,56 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  pilot-image:
+    name: Pilot Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CADDY_IMAGE: caddy:2.10.2-alpine
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Name the version
+        id: version
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # The self-hosted image for machines without internet: it leaves the build
+      # as a `docker save` file that `docker load` reads on the target machine.
+      - name: Build pilot image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/demo/Dockerfile
+          tags: |
+            mdscribe-demo:${{ steps.version.outputs.tag }}
+            mdscribe-demo:latest
+          outputs: type=docker,dest=${{ runner.temp }}/mdscribe-demo.tar
+          cache-from: type=gha,scope=pilot
+          cache-to: type=gha,mode=max,scope=pilot
+
+      - name: Package images and deploy files
+        if: github.event_name == 'push'
+        run: |
+          out="${RUNNER_TEMP}/mdscribe-pilot"
+          mkdir -p "${out}"
+          gzip -c "${RUNNER_TEMP}/mdscribe-demo.tar" > "${out}/mdscribe-demo-${{ steps.version.outputs.tag }}.tar.gz"
+          docker pull "${CADDY_IMAGE}"
+          docker save "${CADDY_IMAGE}" | gzip > "${out}/caddy-${CADDY_IMAGE#caddy:}.tar.gz"
+          cp -r apps/demo/deploy "${out}/deploy"
+
+      - name: Upload pilot package
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mdscribe-pilot-${{ steps.version.outputs.tag }}
+          path: ${{ runner.temp }}/mdscribe-pilot
+          include-hidden-files: true
+          retention-days: 30
+
   deploy:
     name: Deploy to Coolify
     runs-on: ubuntu-latest

@@ -1,0 +1,17 @@
+{
+	"model": "klinik/medgemma-2",
+	"providers": {
+		"klinik": {
+			"type": "openai-compatible",
+			"baseURL": "https://llm.klinik.intern/v1",
+			"apiKeyEnv": "KLINIK_LLM_API_KEY"
+		}
+	},
+	"plugins": {
+		"documents": {
+			"maxFileMegabytes": 20,
+			"maxPages": 40,
+			"ocr": { "type": "model", "model": "klinik/medgemma-2" }
+		}
+	}
+}

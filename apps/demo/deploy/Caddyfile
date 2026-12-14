@@ -1,0 +1,11 @@
+{
+	# Certificates come from your IT; Caddy asks no certificate authority and no OCSP responder.
+	auto_https disable_certs
+	ocsp_stapling off
+	admin off
+}
+
+{$MDSCRIBE_HOST} {
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy mdscribe:3000
+}
