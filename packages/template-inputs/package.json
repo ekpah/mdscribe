@@ -1,0 +1,31 @@
+{
+	"name": "@mdscribe/template-inputs",
+	"version": "0.0.0",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"scripts": {
+		"lint": "oxlint .",
+		"typecheck": "bun check --no-script"
+	},
+	"dependencies": {
+		"@internationalized/date": "^3.12.4",
+		"@repo/design-system": "workspace:*",
+		"lucide-react": "catalog:",
+		"markdoc-md": "workspace:*",
+		"react": "catalog:",
+		"react-aria-components": "^1.22.1",
+		"react-dom": "catalog:",
+		"sonner": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"typescript": "catalog:"
+	}
+}

@@ -85,6 +85,34 @@
         "typescript": "catalog:",
       },
     },
+    "apps/demo": {
+      "name": "demo",
+      "dependencies": {
+        "@mdscribe/core": "workspace:*",
+        "@mdscribe/plugin-documents": "workspace:*",
+        "@mdscribe/template-inputs": "workspace:*",
+        "@repo/design-system": "workspace:*",
+        "@tailwindcss/postcss": "catalog:",
+        "better-auth": "^1.7.27",
+        "kysely": "^0.29.9",
+        "lucide-react": "catalog:",
+        "markdoc-md": "workspace:*",
+        "markdoc-md-editor": "workspace:*",
+        "next": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "sonner": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "postcss": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "apps/docs": {
       "name": "docs",
       "version": "0.0.1",
@@ -254,6 +282,27 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "pdf-lib": "^1.17.1",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/template-inputs": {
+      "name": "@mdscribe/template-inputs",
+      "version": "0.0.0",
+      "dependencies": {
+        "@internationalized/date": "^3.12.4",
+        "@repo/design-system": "workspace:*",
+        "lucide-react": "catalog:",
+        "markdoc-md": "workspace:*",
+        "react": "catalog:",
+        "react-aria-components": "^1.22.1",
+        "react-dom": "catalog:",
+        "sonner": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -611,6 +660,8 @@
     "@mdscribe/core": ["@mdscribe/core@workspace:packages/core"],
 
     "@mdscribe/plugin-documents": ["@mdscribe/plugin-documents@workspace:packages/plugin-documents"],
+
+    "@mdscribe/template-inputs": ["@mdscribe/template-inputs@workspace:packages/template-inputs"],
 
     "@napi-rs/canvas": ["@napi-rs/canvas@1.2.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.2.1", "@napi-rs/canvas-darwin-arm64": "1.2.1", "@napi-rs/canvas-darwin-x64": "1.2.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.2.1", "@napi-rs/canvas-linux-arm64-gnu": "1.2.1", "@napi-rs/canvas-linux-arm64-musl": "1.2.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-musl": "1.2.1", "@napi-rs/canvas-win32-arm64-msvc": "1.2.1", "@napi-rs/canvas-win32-x64-msvc": "1.2.1" } }, "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="],
 
@@ -1443,6 +1494,8 @@
     "deepmerge": ["deepmerge@4.3.1", "", {}, "sha512-3sUqbMEc77XqpdNO7FRyRog+eW3ph+GYCbj+rK+uYyRMuwsVy0rMiVtPn+QJlKFvWP/1PYpapqYn0Me2knFn+A=="],
 
     "defu": ["defu@6.1.7", "", {}, "sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ=="],
+
+    "demo": ["demo@workspace:apps/demo"],
 
     "dequal": ["dequal@2.0.3", "", {}, "sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA=="],
 

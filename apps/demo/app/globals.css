@@ -1,0 +1,5 @@
+@import "../../../packages/design-system/styles/globals.css";
+
+@source "../**/*.{ts,tsx}";
+@source "../../../packages/plugin-documents/**/*.{ts,tsx}";
+@source "../../../packages/template-inputs/**/*.{ts,tsx}";

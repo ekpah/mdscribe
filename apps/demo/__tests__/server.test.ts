@@ -1,0 +1,120 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { createServer } from "../lib/server";
+import { accountFields, setPassword } from "../lib/users";
+
+const dir = mkdtempSync(join(tmpdir(), "mdscribe-demo-"));
+afterAll(() => rmSync(dir, { force: true, recursive: true }));
+
+writeFileSync(
+	join(dir, "mdscribe.json"),
+	JSON.stringify({
+		model: "klinik/medgemma",
+		providers: { klinik: { baseURL: "http://127.0.0.1:1/v1", type: "openai-compatible" } },
+	}),
+);
+
+const env = {
+	BETTER_AUTH_SECRET: "x".repeat(40),
+	MDSCRIBE_ADMIN_PASSWORD: "admin-passwort-1",
+	MDSCRIBE_ADMIN_USERNAME: "Admin",
+	MDSCRIBE_CONFIG: join(dir, "mdscribe.json"),
+	MDSCRIBE_DATA_DIR: join(dir, "data"),
+	MDSCRIBE_URL: "http://localhost:3100",
+};
+
+type Server = Awaited<ReturnType<typeof createServer>>;
+
+const signIn = async (server: Server, username: string, password: string) => {
+	const response = await server.auth.api.signInUsername({
+		asResponse: true,
+		body: { password, username },
+	});
+	const cookie = response.headers.get("set-cookie")?.split(";")[0];
+	return { cookie, ok: response.ok };
+};
+
+const headersFor = (cookie: string | undefined) => new Headers({ cookie: cookie ?? "" });
+
+describe("demo server", () => {
+	test("refuses to start without a long secret", async () => {
+		await expect(createServer({ ...env, BETTER_AUTH_SECRET: "short" })).rejects.toThrow(
+			"BETTER_AUTH_SECRET",
+		);
+	});
+
+	test("creates the admin from the environment only into an empty database", async () => {
+		const server = await createServer(env);
+		const again = await createServer({ ...env, MDSCRIBE_ADMIN_USERNAME: "other" });
+		const admin = await signIn(again, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		expect(admin.ok).toBe(true);
+		const other = await signIn(server, "other", env.MDSCRIBE_ADMIN_PASSWORD);
+		expect(other.ok).toBe(false);
+		const session = await server.auth.api.getSession({ headers: headersFor(admin.cookie) });
+		expect(session?.user.role).toBe("admin");
+	});
+
+	test("has no public sign-up", async () => {
+		const server = await createServer(env);
+		const response = await server.auth.api.signUpEmail({
+			asResponse: true,
+			body: { email: "self@klinik.test", name: "Self", password: "selbst-passwort-1" },
+		});
+		expect(response.ok).toBe(false);
+		const self = await signIn(server, "self", "selbst-passwort-1");
+		expect(self.ok).toBe(false);
+	});
+
+	test("lets only admins create users, who sign in with their username only", async () => {
+		const server = await createServer(env);
+		const admin = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		await server.auth.api.createUser({
+			body: { ...accountFields("EMuster"), password: "aerztin-passwort-1", role: "user" },
+			headers: headersFor(admin.cookie),
+		});
+		const doctor = await signIn(server, "emuster", "aerztin-passwort-1");
+		expect(doctor.ok).toBe(true);
+		// The internal address is not a second way in.
+		const byEmail = await server.auth.handler(
+			new Request(`${env.MDSCRIBE_URL}/api/auth/sign-in/email`, {
+				body: JSON.stringify({
+					email: accountFields("emuster").email,
+					password: "aerztin-passwort-1",
+				}),
+				headers: { "content-type": "application/json" },
+				method: "POST",
+			}),
+		);
+		expect(byEmail.ok).toBe(false);
+		await expect(
+			server.auth.api.createUser({
+				body: { ...accountFields("emuster"), password: "zweite-passwort-1", role: "user" },
+				headers: headersFor(admin.cookie),
+			}),
+		).rejects.toThrow();
+		await expect(
+			server.auth.api.createUser({
+				body: { ...accountFields("x.admin"), password: "x-passwort-12345", role: "admin" },
+				headers: headersFor(doctor.cookie),
+			}),
+		).rejects.toThrow();
+	});
+
+	test("resets a forgotten admin password from the command line and ends its sessions", async () => {
+		const server = await createServer(env);
+		const before = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		await expect(setPassword(server.auth, "admin", "kurz")).rejects.toThrow("mindestens");
+		await expect(setPassword(server.auth, "niemand", "neues-passwort-42")).rejects.toThrow(
+			"keinen Nutzer",
+		);
+		await setPassword(server.auth, "ADMIN", "neues-passwort-42");
+		expect(await server.auth.api.getSession({ headers: headersFor(before.cookie) })).toBeNull();
+		const old = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		expect(old.ok).toBe(false);
+		const fresh = await signIn(server, "admin", "neues-passwort-42");
+		expect(fresh.ok).toBe(true);
+	});
+});

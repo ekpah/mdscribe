@@ -1,0 +1,219 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/ui/button";
+import { Input } from "@repo/design-system/components/ui/input";
+import { Label } from "@repo/design-system/components/ui/label";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { authClient } from "@/lib/auth-client";
+import { accountFields, USERNAME_PATTERN } from "@/lib/users";
+
+interface UserRow {
+	banned?: boolean | null;
+	id: string;
+	role?: string | null;
+	username?: string | null;
+}
+
+// better-auth's messages are English; the two a typo in the form causes get German ones.
+const MESSAGES: Record<string, string> = {
+	USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Diesen Benutzernamen gibt es schon.",
+	USERNAME_IS_ALREADY_TAKEN: "Diesen Benutzernamen gibt es schon.",
+};
+
+/** Admins create accounts, set start passwords, lock accounts and pick roles. */
+export const UsersAdmin = ({
+	currentUserId,
+	minPasswordLength,
+}: {
+	currentUserId: string;
+	minPasswordLength: number;
+}) => {
+	const [users, setUsers] = useState<UserRow[]>([]);
+	const [passwordFor, setPasswordFor] = useState<string | null>(null);
+
+	const load = useCallback(async () => {
+		const { data, error } = await authClient.admin.listUsers({
+			query: { limit: 500, sortBy: "username", sortDirection: "asc" },
+		});
+		if (error) {
+			toast.error("Die Nutzer konnten nicht geladen werden.");
+			return;
+		}
+		setUsers(data.users as UserRow[]);
+	}, []);
+
+	useEffect(() => {
+		void load();
+	}, [load]);
+
+	const run = async (
+		action: Promise<{ error: { code?: string; message?: string } | null }>,
+		success: string,
+	) => {
+		const { error } = await action;
+		if (error) {
+			toast.error(MESSAGES[error.code ?? ""] ?? (error.message || "Das hat nicht geklappt."));
+			return false;
+		}
+		toast.success(success);
+		await load();
+		return true;
+	};
+
+	return (
+		<div className="flex flex-col gap-8">
+			<section className="flex flex-col gap-3">
+				<h1 className="font-semibold text-lg">Nutzer</h1>
+				<ul className="divide-y rounded-md border">
+					{users.map((user) => (
+						<li className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" key={user.id}>
+							<div className="min-w-48 flex-1">
+								<p className="font-medium">{user.username}</p>
+							</div>
+							<span className="rounded-full border px-2 py-0.5 text-xs">
+								{user.role === "admin" ? "Admin" : "Nutzer"}
+							</span>
+							{user.banned ? (
+								<span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive text-xs">
+									Gesperrt
+								</span>
+							) : null}
+							{user.id === currentUserId ? (
+								<span className="text-muted-foreground text-xs">Sie</span>
+							) : (
+								<div className="flex gap-1.5">
+									<Button
+										onClick={() => setPasswordFor(passwordFor === user.id ? null : user.id)}
+										size="sm"
+										variant="outline"
+									>
+										Passwort setzen
+									</Button>
+									<Button
+										onClick={() =>
+											run(
+												authClient.admin.setRole({
+													role: user.role === "admin" ? "user" : "admin",
+													userId: user.id,
+												}),
+												"Rolle geändert.",
+											)
+										}
+										size="sm"
+										variant="outline"
+									>
+										{user.role === "admin" ? "Zum Nutzer machen" : "Zum Admin machen"}
+									</Button>
+									<Button
+										onClick={() =>
+											run(
+												user.banned
+													? authClient.admin.unbanUser({ userId: user.id })
+													: authClient.admin.banUser({ userId: user.id }),
+												user.banned ? "Entsperrt." : "Gesperrt und abgemeldet.",
+											)
+										}
+										size="sm"
+										variant="outline"
+									>
+										{user.banned ? "Entsperren" : "Sperren"}
+									</Button>
+								</div>
+							)}
+							{passwordFor === user.id ? (
+								<form
+									className="flex w-full items-center gap-2"
+									onSubmit={async (event) => {
+										event.preventDefault();
+										const password = String(new FormData(event.currentTarget).get("password"));
+										const done = await run(
+											authClient.admin.setUserPassword({ newPassword: password, userId: user.id }),
+											"Passwort gesetzt. Geben Sie es persönlich weiter.",
+										);
+										if (done) {
+											setPasswordFor(null);
+										}
+									}}
+								>
+									<Input
+										aria-label={`Neues Passwort für ${user.username}`}
+										autoComplete="new-password"
+										autoFocus
+										className="max-w-xs"
+										minLength={minPasswordLength}
+										name="password"
+										placeholder={`Mindestens ${minPasswordLength} Zeichen`}
+										required
+										type="password"
+									/>
+									<Button size="sm" type="submit">
+										Speichern
+									</Button>
+								</form>
+							) : null}
+						</li>
+					))}
+				</ul>
+			</section>
+			<section className="flex max-w-md flex-col gap-3">
+				<h2 className="font-medium">Nutzer anlegen</h2>
+				<form
+					className="flex flex-col gap-3"
+					onSubmit={async (event) => {
+						event.preventDefault();
+						const formElement = event.currentTarget;
+						const form = new FormData(formElement);
+						const created = await run(
+							authClient.admin.createUser({
+								...accountFields(String(form.get("username"))),
+								password: String(form.get("password")),
+								role: form.get("admin") ? "admin" : "user",
+							}),
+							"Nutzer angelegt. Geben Sie das Startpasswort persönlich weiter.",
+						);
+						if (created) {
+							formElement.reset();
+						}
+					}}
+				>
+					<div className="flex flex-col gap-1.5">
+						<Label htmlFor="new-username">Benutzername</Label>
+						<Input
+							aria-describedby="new-username-hint"
+							autoCapitalize="none"
+							autoComplete="off"
+							id="new-username"
+							name="username"
+							pattern={USERNAME_PATTERN}
+							required
+							spellCheck={false}
+						/>
+						<p className="text-muted-foreground text-xs" id="new-username-hint">
+							3 bis 30 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Unterstrich. Zum Beispiel
+							emuster.
+						</p>
+					</div>
+					<div className="flex flex-col gap-1.5">
+						<Label htmlFor="new-password">Startpasswort</Label>
+						<Input
+							autoComplete="new-password"
+							id="new-password"
+							minLength={minPasswordLength}
+							name="password"
+							required
+							type="password"
+						/>
+					</div>
+					<label className="flex items-center gap-2 text-sm">
+						<input name="admin" type="checkbox" /> Admin (verwaltet Nutzer und Vorlagen)
+					</label>
+					<Button className="self-start" type="submit">
+						Anlegen
+					</Button>
+				</form>
+			</section>
+		</div>
+	);
+};

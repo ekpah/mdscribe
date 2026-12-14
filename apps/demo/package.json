@@ -1,0 +1,40 @@
+{
+	"name": "demo",
+	"private": true,
+	"license": "Apache-2.0",
+	"scripts": {
+		"dev": "bun --bun next dev --webpack -p 3100",
+		"build": "next build --turbopack",
+		"start": "bun --bun next start",
+		"lint": "oxlint .",
+		"test": "bun test",
+		"typecheck": "bun --bun next typegen && bun check --no-script",
+		"user:create": "bun run scripts/user.ts create",
+		"user:password": "bun run scripts/user.ts password"
+	},
+	"dependencies": {
+		"@mdscribe/core": "workspace:*",
+		"@mdscribe/plugin-documents": "workspace:*",
+		"@mdscribe/template-inputs": "workspace:*",
+		"@repo/design-system": "workspace:*",
+		"@tailwindcss/postcss": "catalog:",
+		"better-auth": "^1.7.27",
+		"kysely": "^0.29.9",
+		"lucide-react": "catalog:",
+		"markdoc-md": "workspace:*",
+		"markdoc-md-editor": "workspace:*",
+		"next": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"sonner": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"postcss": "catalog:",
+		"typescript": "catalog:"
+	}
+}
