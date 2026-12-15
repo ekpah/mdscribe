@@ -1,14 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { parseDocument } from "htmlparser2";
+import { parse } from "@markdoc/markdoc";
 import sharp from "sharp";
 import { z } from "zod";
 
+import { visibleText } from "@/features/citation-engine/passages";
+import { formatOcrTextForPrompt } from "@/lib/ocr-prompt-text";
 import type { OcrBlock, OcrPage, OcrResult } from "@/lib/ocr-types";
 import { normalizeProviderBaseUrl } from "@/lib/openai-compatible";
 import type { OcrServiceProvider, ServiceConnection } from "@/providers/types";
-
-type Node = ReturnType<typeof parseDocument>["children"][number];
 
 /** Long PDFs take minutes in Datalab's queue; one deadline covers submit, polling and download. */
 const DEADLINE_MS = 300_000;
@@ -16,27 +16,22 @@ const FIRST_POLL_MS = 500;
 const MAX_POLL_MS = 5000;
 const MAX_INPUT_PIXELS = 50_000_000;
 
-const pointSchema = z.tuple([z.number(), z.number()]);
-interface JsonBlock {
-	block_type: string;
-	children?: JsonBlock[] | null;
-	html?: string | null;
-	id: string;
-	polygon: [number, number][];
-}
-const blockSchema: z.ZodType<JsonBlock> = z.lazy(() =>
-	z.object({
-		block_type: z.string(),
-		children: z.array(blockSchema).nullish(),
-		html: z.string().nullish(),
-		id: z.string(),
-		polygon: z.array(pointSchema).min(1),
-	}),
-);
+const rectSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]);
+/** Flat top-level blocks in reading order, the same ones Datalab builds its page Markdown from. */
+const chunksSchema = z.object({
+	blocks: z.array(
+		z.object({
+			bbox: rectSchema,
+			block_type: z.string(),
+			markdown: z.string().nullish(),
+			page: z.number().int().nonnegative(),
+		}),
+	),
+	page_info: z.record(z.string(), z.object({ bbox: rectSchema })),
+});
 const resultSchema = z.object({
+	chunks: z.unknown().optional(),
 	error: z.string().nullish(),
-	json: z.unknown().optional(),
-	markdown: z.string().nullish(),
 	metadata: z
 		.object({ failed_pages: z.array(z.number()).nullish() })
 		.passthrough()
@@ -47,101 +42,14 @@ const resultSchema = z.object({
 	success: z.boolean().nullish(),
 });
 
-const BLOCK_TAGS = new Set([
-	"br",
-	"div",
-	"h1",
-	"h2",
-	"h3",
-	"h4",
-	"h5",
-	"h6",
-	"li",
-	"p",
-	"td",
-	"th",
-	"tr",
-]);
-
-/** Block HTML to plain text for quote matching; cells and lines stay separated. */
-const htmlText = (node: Node): string => {
-	if (node.type === "text") {
-		return node.data;
-	}
-	if (node.type !== "tag" || ["math", "script", "style"].includes(node.name)) {
-		return "";
-	}
-	const inner = node.children.map(htmlText).join("");
-	return BLOCK_TAGS.has(node.name) ? `${inner} ` : inner;
-};
-
-const boxOf = (polygon: [number, number][]) => {
-	const xs = polygon.map(([x]) => x);
-	const ys = polygon.map(([, y]) => y);
-	return {
-		bottom: Math.max(...ys),
-		left: Math.min(...xs),
-		right: Math.max(...xs),
-		top: Math.min(...ys),
-	};
-};
-
 /**
- * Leaf content blocks of a page. Group blocks (TableGroup, ListGroup, ...) only
- * hold `<content-ref>` placeholders, so their children carry the text.
+ * Box text is the block's Markdown read the way citations read the page text,
+ * so a citation quote always lies literally inside the boxes it came from.
  */
-const pageBlocks = (blocks: JsonBlock[], width: number, height: number): OcrBlock[] =>
-	blocks.flatMap((block): OcrBlock[] => {
-		if (block.block_type.endsWith("Group")) {
-			return pageBlocks(block.children ?? [], width, height);
-		}
-		const text = parseDocument(block.html ?? "")
-			.children.map(htmlText)
-			.join("")
-			.replaceAll(/\s+/g, " ")
-			.trim();
-		const { bottom, left, right, top } = boxOf(block.polygon);
-		if (
-			!text ||
-			left < 0 ||
-			top < 0 ||
-			right > width ||
-			bottom > height ||
-			right <= left ||
-			bottom <= top
-		) {
-			return [];
-		}
-		return [
-			{
-				bbox: { height: bottom - top, width: right - left, x: left, y: top },
-				text,
-				type: block.block_type,
-			},
-		];
-	});
-
-/** Paginated Marker markdown starts each page with `{index}------…`; returns text by page index. */
-const splitPages = (markdown: string): Map<number, string> => {
-	const pages = new Map<number, string>();
-	const markers = [...markdown.matchAll(/^\{(\d+)\}-{3,}[ \t]*$/gm)];
-	if (markdown.slice(0, markers[0]?.index ?? markdown.length).trim()) {
-		throw new Error("Incomplete Datalab OCR response");
-	}
-	for (const [index, marker] of markers.entries()) {
-		const page = Number(marker[1]);
-		if (pages.has(page)) {
-			throw new Error("Invalid Datalab OCR response");
-		}
-		pages.set(
-			page,
-			markdown
-				.slice(marker.index + marker[0].length, markers[index + 1]?.index ?? markdown.length)
-				.trim(),
-		);
-	}
-	return pages;
-};
+const boxText = (markdown: string) =>
+	visibleText(parse(formatOcrTextForPrompt(markdown)))
+		.replaceAll(/\s+/g, " ")
+		.trim();
 
 /** Scales a page and its boxes into the frame the app shows, such as EXIF-corrected image pixels. */
 const scalePage = (page: OcrPage, width: number, height: number): OcrPage => {
@@ -162,46 +70,64 @@ const parseResult = (result: z.infer<typeof resultSchema>): OcrResult => {
 	if (result.metadata?.failed_pages?.length) {
 		throw new Error("Incomplete Datalab OCR response");
 	}
-	let document = result.json;
+	let { chunks } = result;
 	try {
-		document = typeof document === "string" ? JSON.parse(document) : document;
+		chunks = typeof chunks === "string" ? JSON.parse(chunks) : chunks;
 	} catch {
 		// Parser errors can include fragments of the document.
 		throw new Error("Invalid Datalab OCR response");
 	}
-	const parsed = z.object({ children: z.array(blockSchema) }).safeParse(document);
-	if (!parsed.success || typeof result.markdown !== "string") {
+	const parsed = chunksSchema.safeParse(chunks);
+	if (!parsed.success) {
 		throw new Error("Invalid Datalab OCR response");
 	}
-	const texts = splitPages(result.markdown);
-	const pages: OcrPage[] = parsed.data.children
-		.filter((block) => block.block_type === "Page")
-		.map((page) => {
-			// Block IDs keep the 0-based page index of the original document.
-			const index = Number(/^\/page\/(\d+)\//.exec(page.id)?.[1]);
-			const { bottom, left, right, top } = boxOf(page.polygon);
-			if (!Number.isInteger(index) || left !== 0 || top !== 0 || right <= 0 || bottom <= 0) {
+	const { blocks, page_info: pageInfo } = parsed.data;
+	const pages = Object.entries(pageInfo)
+		.map(([key, { bbox }]): OcrPage & { text: string } => {
+			// Page keys are the 0-based page index of the original document.
+			const index = Number(key);
+			const [left, top, width, height] = bbox;
+			if (
+				!Number.isInteger(index) ||
+				index < 0 ||
+				left !== 0 ||
+				top !== 0 ||
+				width <= 0 ||
+				height <= 0
+			) {
 				throw new Error("Invalid Datalab OCR response");
 			}
+			const content = blocks.flatMap((block) => {
+				const markdown = block.markdown?.trim();
+				return block.page === index && markdown ? [{ ...block, markdown }] : [];
+			});
 			return {
-				blocks: pageBlocks(page.children ?? [], right, bottom),
-				height: bottom,
+				blocks: content.flatMap(({ bbox: [x0, y0, x1, y1], block_type, markdown }): OcrBlock[] => {
+					const text = boxText(markdown);
+					// A box outside the page cannot be shown; its text stays in the page text.
+					return text && x0 >= 0 && y0 >= 0 && x1 <= width && y1 <= height && x1 > x0 && y1 > y0
+						? [{ bbox: { height: y1 - y0, width: x1 - x0, x: x0, y: y0 }, text, type: block_type }]
+						: [];
+				}),
+				height,
 				pageNumber: index + 1,
-				width: right,
+				text: content.map(({ markdown }) => markdown).join("\n\n"),
+				width,
 			};
-		});
+		})
+		.toSorted((left, right) => left.pageNumber - right.pageNumber);
 	if (
 		pages.length === 0 ||
-		pages.length !== texts.size ||
 		(typeof result.page_count === "number" && result.page_count !== pages.length) ||
-		pages.some(({ pageNumber }) => !texts.has(pageNumber - 1))
+		blocks.some(({ page }) => !Object.hasOwn(pageInfo, String(page)))
 	) {
 		throw new Error("Incomplete Datalab OCR response");
 	}
 	return {
 		backend: "datalab-ocr",
-		pages,
-		text: pages.map(({ pageNumber }) => texts.get(pageNumber - 1)).join("\n\f\n"),
+		pages: pages.map(({ text: _text, ...page }) => page),
+		// The page Markdown Datalab returns is exactly these block Markdowns joined.
+		text: pages.map(({ text }) => text).join("\n\f\n"),
 		usage: { pages: pages.length },
 	};
 };
@@ -265,9 +191,9 @@ const recognizeDocument = async (
 			: new Blob([new Uint8Array(data)], { type: mimeType }),
 		image ? "document.jpg" : "document.pdf",
 	);
-	form.append("output_format", "json,markdown");
+	form.append("output_format", "chunks");
+	form.append("include_markdown_in_chunks", "true");
 	form.append("mode", "balanced");
-	form.append("paginate", "true");
 	// Medical documents: keep typos, abbreviations and number formats as printed.
 	form.append("exact_transcription", "true");
 	form.append("disable_image_extraction", "true");

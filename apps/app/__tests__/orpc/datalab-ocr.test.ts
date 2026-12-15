@@ -5,65 +5,38 @@ import { aiModel, eq } from "@repo/database";
 import sharp from "sharp";
 
 import { ADMIN_EMAIL, createTestContext, createTestUser, startTestServer } from "@/__tests__/setup";
+import { collectPassages } from "@/features/citation-engine/passages";
+import { matchOcrQuote } from "@/lib/citations/ocr-quote-matcher";
 import { providersHandler } from "@/orpc/admin/providers";
 import { extractOcrDocument } from "@/orpc/scribe/ocr";
 import { resolveOcrSelection } from "@/orpc/scribe/providers";
 
-const page = (index: number, children: unknown[]) => ({
-	block_type: "Page",
-	children,
-	html: "",
-	id: `/page/${index}/Page/0`,
-	polygon: [
-		[0, 0],
-		[612, 0],
-		[612, 792],
-		[0, 792],
-	],
+const pageInfo = { bbox: [0, 0, 612, 792] };
+const block = (page: number, block_type: string, markdown: string, bbox: number[]) => ({
+	bbox,
+	block_type,
+	html: "<p>ignored</p>",
+	markdown,
+	page,
 });
-const box = (left: number, top: number, right: number, bottom: number) => [
-	[left, top],
-	[right, top],
-	[right, bottom],
-	[left, bottom],
-];
 const completed = {
-	json: {
-		block_type: "Document",
-		children: [
-			page(0, [
-				{
-					block_type: "Text",
-					html: "<p>RR 120/80 &lt;NWG</p>",
-					id: "/page/0/Text/1",
-					polygon: box(10, 20, 110, 40),
-				},
-				{
-					block_type: "TableGroup",
-					children: [
-						{
-							block_type: "Table",
-							html: "<table><tr><td>Hb</td><td>12,1</td></tr></table>",
-							id: "/page/0/Table/3",
-							polygon: box(10, 50, 300, 90),
-						},
-					],
-					html: "<content-ref src='/page/0/Table/3'></content-ref>",
-					id: "/page/0/TableGroup/2",
-					polygon: box(10, 50, 300, 90),
-				},
-				// Outside the page: dropped without losing text.
-				{
-					block_type: "Text",
-					html: "<p>Rand</p>",
-					id: "/page/0/Text/4",
-					polygon: box(10, 700, 700, 720),
-				},
-			]),
-			page(1, []),
+	chunks: {
+		blocks: [
+			block(0, "Text", "RR 120/80 <NWG", [10, 20, 110, 40]),
+			block(
+				0,
+				"Table",
+				"| Wert | Ergebnis |\n|------|----------|\n| Hb | <b>12,1</b> H |",
+				[10, 50, 300, 90],
+			),
+			// Lists arrive as one group block with its own Markdown.
+			block(0, "ListGroup", "- Metformin prüfen\n- NSAR *meiden*", [10, 100, 300, 140]),
+			// Outside the page: dropped without losing text.
+			block(0, "Text", "Rand", [10, 700, 700, 720]),
+			block(1, "Text", "Seite 2", [10, 20, 110, 40]),
 		],
+		page_info: { "0": pageInfo, "1": pageInfo },
 	},
-	markdown: `{0}------------------------------------------------\n\nRR 120/80 <NWG\n\n<table><tr><td>Hb</td><td>12,1</td></tr></table>\n\n{1}------------------------------------------------\n\nSeite 2`,
 	page_count: 2,
 	status: "complete",
 	success: true,
@@ -157,27 +130,51 @@ test("Datalab provider checks the key, polls convert, keeps page text and maps b
 			form: {
 				exact_transcription: "true",
 				file: "application/pdf",
-				output_format: "json,markdown",
-				paginate: "true",
+				include_markdown_in_chunks: "true",
+				output_format: "chunks",
 			},
 			key: "synthetic-key",
 		});
 		expect(ocr.text).toBe(
-			"RR 120/80 <NWG\n\n<table><tr><td>Hb</td><td>12,1</td></tr></table>\n\f\nSeite 2",
+			[
+				"RR 120/80 <NWG",
+				"| Wert | Ergebnis |\n|------|----------|\n| Hb | <b>12,1</b> H |",
+				"- Metformin prüfen\n- NSAR *meiden*",
+				"Rand\n\f\nSeite 2",
+			].join("\n\n"),
 		);
 		expect(ocr.usage).toEqual({ pages: 2 });
 		expect(ocr.pages).toEqual([
 			{
 				blocks: [
 					{ bbox: { height: 20, width: 100, x: 10, y: 20 }, text: "RR 120/80 <NWG", type: "Text" },
-					{ bbox: { height: 40, width: 290, x: 10, y: 50 }, text: "Hb 12,1", type: "Table" },
+					{
+						bbox: { height: 40, width: 290, x: 10, y: 50 },
+						text: "Wert Ergebnis Hb <b>12,1</b> H",
+						type: "Table",
+					},
+					{
+						bbox: { height: 40, width: 290, x: 10, y: 100 },
+						text: "Metformin prüfen NSAR meiden",
+						type: "ListGroup",
+					},
 				],
 				height: 792,
 				pageNumber: 1,
 				width: 612,
 			},
-			{ blocks: [], height: 792, pageNumber: 2, width: 612 },
+			{
+				blocks: [{ bbox: { height: 20, width: 100, x: 10, y: 20 }, text: "Seite 2", type: "Text" }],
+				height: 792,
+				pageNumber: 2,
+				width: 612,
+			},
 		]);
+		// Every passage citations quote from the page text finds its box.
+		const quotes = collectPassages([{ source: "file:x", text: ocr.text }]).map(
+			({ quote }) => quote,
+		);
+		expect(quotes.filter((quote) => !matchOcrQuote(ocr, quote))).toEqual(["Rand"]);
 		// The provider-supplied check URL is ignored, and the result is deleted afterwards.
 		await Bun.sleep(50);
 		expect(
@@ -217,7 +214,7 @@ test("Datalab provider checks the key, polls convert, keeps page text and maps b
 		await expect(extractOcrDocument(input)).rejects.toThrow(/^Datalab OCR failed$/);
 
 		polls = 0;
-		result = { ...completed, markdown: completed.markdown.split("{1}")[0] };
+		result = { ...completed, page_count: 3 };
 		await expect(extractOcrDocument(input)).rejects.toThrow(/^Incomplete Datalab OCR response$/);
 
 		polls = 0;

@@ -136,6 +136,8 @@
 
 ### Fixed
 
+- Datalab OCR citations show their box for every passage, including list items and table rows with inline formatting such as bold values or superscript units. The adapter now reads Datalab's flat block list with each block's Markdown: the page text stays Datalab's clean Markdown, and each box's text is its block's Markdown read the way citations read the page text. Lists, which Datalab returns as one group block without children, are no longer dropped.
+
 - Opening the sign-in page while already signed in now goes straight to the dashboard instead of showing the login form again.
 - Text copied from an AI Scribe section on Windows keeps its line breaks when pasted into Windows programs such as hospital systems: the copied plain text ends its lines with CRLF there, which Chrome does not add to text the editor puts on the clipboard itself.
 - Letter editor sections (AI Scribe with sections): copying from a section keeps its lines, empty lines, list markers and formatting, both from the editor and from the rendered text (selected text copies like "Brief kopieren"), and pasted plain text keeps its empty lines. A click anywhere in a section starts editing; an empty section shows its text from the template as a muted placeholder; ⌘↵ or Ctrl+↵ in the editor improves the section instead of inserting a line break.

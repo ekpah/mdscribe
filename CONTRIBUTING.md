@@ -129,9 +129,11 @@ one, delete the folder, its registry lines and its tests. Existing connections
 with that protocol then stay in the database without a usable model; delete them
 in the admin settings first.
 
-Datalab requests `json,markdown` with `exact_transcription` in one conversion:
-paginated Markdown gives the page text, and the JSON block tree gives the
-citation boxes. Images are sent auto-oriented as JPEG, and Datalab's result is
+Datalab requests its flat block list (`chunks`) with each block's Markdown and
+`exact_transcription` in one conversion. The page text is the blocks' Markdown
+joined, which is exactly Datalab's page Markdown, and each box's text is its
+block's Markdown read the way citations read the page text, so every quote lies
+literally inside its boxes. Images are sent auto-oriented as JPEG, and Datalab's result is
 deleted once it is read.
 
 Development seeding adds each service whose `seed` finds its variables, such as
