@@ -21,11 +21,14 @@ const VARIABLE_DOMAIN_LABELS: Record<VariableDomain, string> = {
 	text: "Text",
 };
 
-const CURRENT_LANDING_DATE = new Intl.DateTimeFormat("de-DE", {
-	day: "2-digit",
-	month: "2-digit",
-	timeZone: "Europe/Berlin",
-}).format(new Date());
+// Read at render time: a date fixed at module load goes stale on a long-running
+// server, and the browser's newer date then breaks hydration.
+const formatLandingDate = () =>
+	new Intl.DateTimeFormat("de-DE", {
+		day: "2-digit",
+		month: "2-digit",
+		timeZone: "Europe/Berlin",
+	}).format(new Date());
 
 const MARKDOC_TYPE_LABELS: Record<string, string> = {
 	Array: "Liste",
@@ -346,7 +349,7 @@ export const USER_MESSAGES = {
 RR {% info "RR" unit="mmHg" renderUnit=true /%}, Puls {% info "Puls" unit="/min" renderUnit=true /%}, Temperatur {% info "Temperatur" unit="°C" renderUnit=true /%}, SpO₂ {% info "SpO2" unit="%" renderUnit=true /%}`,
 					title: "Notaufnahme · Anamnese",
 					vitals: ["RR 110/80 mmHg", "Puls 96/min", "Temperatur 38,9 °C", "SpO₂ 99 %"],
-					vitalsLabel: `Vitalparameter bei Aufnahme am ${CURRENT_LANDING_DATE}`,
+					vitalsLabel: () => `Vitalparameter bei Aufnahme am ${formatLandingDate()}`,
 				},
 				document: {
 					badge: "PDF live ausgefüllt",
@@ -463,9 +466,10 @@ Die Patientin oder der Patient war anschließend kardiorespiratorisch stabil; un
 				diagnosis: "Pneumonie, nicht näher bezeichnet",
 				diagnosisCode: "J18.9",
 				filename: "Notaufnahme · Anamnese",
-				output: `Vorstellung bei seit drei Tagen bestehender Dyspnoe, Fieber und produktivem Husten. Thoraxschmerzen werden verneint.
+				output:
+					() => `Vorstellung bei seit drei Tagen bestehender Dyspnoe, Fieber und produktivem Husten. Thoraxschmerzen werden verneint.
 
-Vitalparameter bei Aufnahme am ${CURRENT_LANDING_DATE}:
+Vitalparameter bei Aufnahme am ${formatLandingDate()}:
 RR 110/80 mmHg, Puls 96/min, Temperatur 38,9 °C, SpO₂ 99 %.`,
 				outputLabel: "Dokumentation",
 				source: `# Anamnese Notaufnahme

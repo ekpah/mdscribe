@@ -1,43 +1,42 @@
 import { devices, expect, test } from "@playwright/test";
 
-test.use({ viewport: { height: 1000, width: 1600 } });
+import { SIGNED_IN_STATE } from "./signed-in";
+
+test.use({ storageState: SIGNED_IN_STATE, viewport: { height: 1000, width: 1600 } });
 
 // Signed in, the bottom toolbar also offers context and Füllen.
 for (const signedIn of [false, true]) {
-	test(`template text fills the available width when signed in ${signedIn}`, async ({ page }) => {
-		test.slow();
-		if (signedIn) {
-			await page.goto("/sign-in");
-			await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-			await page.getByLabel("Passwort", { exact: true }).fill("password123");
-			await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-			await page.waitForURL(/\/dashboard/);
-		}
-		await page.goto("/templates");
-		await page.getByRole("link", { exact: true, name: "Rechtsherzkatheter" }).click();
-		await page.waitForURL(/\/templates\/[^/?]+/);
-		const text = page.locator("main .prose:visible").first();
-		await expect(text).toContainText("Aufklärung liegt vor", { timeout: 30_000 });
-		for (const width of [1366, 1920, 390]) {
-			await page.setViewportSize({ height: 892, width });
-			await expect
-				.poll(() =>
-					text.evaluate((element) => {
-						let panel = element.parentElement;
-						while (panel && getComputedStyle(panel).display === "contents") {
-							panel = panel.parentElement;
-						}
-						return panel
-							? Math.abs(element.getBoundingClientRect().width - panel.clientWidth)
-							: Number.POSITIVE_INFINITY;
-					}),
-				)
-				.toBeLessThanOrEqual(1);
-			const overflows = await page.evaluate(
-				() => document.documentElement.scrollWidth > window.innerWidth,
-			);
-			expect(overflows).toBe(false);
-		}
+	test.describe(`signed in ${signedIn}`, () => {
+		test.use({ storageState: signedIn ? SIGNED_IN_STATE : { cookies: [], origins: [] } });
+
+		test(`template text fills the available width when signed in ${signedIn}`, async ({ page }) => {
+			test.slow();
+			await page.goto("/templates");
+			await page.getByRole("link", { exact: true, name: "Rechtsherzkatheter" }).click();
+			await page.waitForURL(/\/templates\/[^/?]+/);
+			const text = page.locator("main .prose:visible").first();
+			await expect(text).toContainText("Aufklärung liegt vor", { timeout: 30_000 });
+			for (const width of [1366, 1920, 390]) {
+				await page.setViewportSize({ height: 892, width });
+				await expect
+					.poll(() =>
+						text.evaluate((element) => {
+							let panel = element.parentElement;
+							while (panel && getComputedStyle(panel).display === "contents") {
+								panel = panel.parentElement;
+							}
+							return panel
+								? Math.abs(element.getBoundingClientRect().width - panel.clientWidth)
+								: Number.POSITIVE_INFINITY;
+						}),
+					)
+					.toBeLessThanOrEqual(1);
+				const overflows = await page.evaluate(
+					() => document.documentElement.scrollWidth > window.innerWidth,
+				);
+				expect(overflows).toBe(false);
+			}
+		});
 	});
 }
 
@@ -45,14 +44,10 @@ test("inserting details remains responsive on mobile", async ({ browser }, testI
 	const context = await browser.newContext({
 		...devices["Pixel 7"],
 		baseURL: testInfo.project.use.baseURL,
+		storageState: SIGNED_IN_STATE,
 	});
 	const page = await context.newPage();
 	try {
-		await page.goto("/sign-in");
-		await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-		await page.getByLabel("Passwort", { exact: true }).fill("password123");
-		await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).tap();
-		await page.waitForURL(/\/dashboard/);
 		await page.goto("/templates/create");
 		const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 		await main.locator(".tiptap").tap();
@@ -72,11 +67,6 @@ test("inserting details remains responsive on mobile", async ({ browser }, testI
 test("marked text becomes the primary of an info tag but the first case of a switch or condition", async ({
 	page,
 }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 	const editor = main.locator(".tiptap").first();
@@ -126,11 +116,6 @@ test("marked text becomes the primary of an info tag but the first case of a swi
 test("nested cases retain rich tags, chip selection stays local, and calculated references link to their definition", async ({
 	page,
 }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 	await main.locator(".tiptap").evaluate((element) => {
@@ -230,11 +215,6 @@ PAC: {% calc primary="PAC" formula="[SV] / 2" %}{% info "SV" type="number" /%}{%
 });
 
 test("wrapping existing details focuses the newly inserted summary", async ({ page }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 	const editor = main.locator(".tiptap");
@@ -306,11 +286,6 @@ test("wrapping existing details focuses the newly inserted summary", async ({ pa
 });
 
 test("inserting details within a paragraph focuses the new summary", async ({ page }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 	const editor = main.locator(".tiptap");
@@ -423,11 +398,6 @@ test("inserting details within a paragraph focuses the new summary", async ({ pa
 test("table toolbar prevents unsupported layouts and roundtrips native merged cells", async ({
 	page,
 }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
 	const editor = main.locator(".tiptap").first();

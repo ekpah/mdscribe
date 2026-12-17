@@ -27,7 +27,12 @@ for (const turns of [1, 2, 3]) {
 				},
 			});
 		});
-		await page.goto("/aiscribe/outpatient");
+		// AI Scribe of the seeded "Rechtsherzkatheter" template.
+		await page.goto("/templates");
+		await page.getByRole("link", { exact: true, name: "Rechtsherzkatheter" }).click();
+		await page.waitForURL(/\/templates\/[^/?]+/);
+		const templateId = new URL(page.url()).pathname.split("/").at(-1);
+		await page.goto(`/aiscribe/${templateId}`);
 		await page.getByRole("button", { exact: true, name: "Dateien hinzufügen" }).click();
 		const buffer = await sharp(
 			Buffer.from(

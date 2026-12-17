@@ -1,8 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+import { SIGNED_IN_STATE } from "./signed-in";
+
 test.describe("Landing Page", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto("/");
+	});
+
+	test("hydrates without discarding the server-rendered page", async ({ page }) => {
+		// A hydration mismatch (React error #418) re-renders the whole page in the browser.
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		await page.reload({ waitUntil: "networkidle" });
+		expect(errors).toEqual([]);
 	});
 
 	test("does not overflow the viewport horizontally", async ({ page }) => {
@@ -164,13 +174,9 @@ test.describe("Landing Page", () => {
 });
 
 test.describe("Authenticated landing page", () => {
+	test.use({ storageState: SIGNED_IN_STATE });
+
 	test("keeps the header stable when the Avatar menu opens", async ({ page }) => {
-		await page.goto("/sign-in");
-		const signInCard = page.getByTestId("sign-in-card");
-		await signInCard.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-		await signInCard.getByLabel("Passwort").fill("password123");
-		await signInCard.getByRole("button", { name: "Anmelden" }).click();
-		await page.waitForURL(/\/dashboard/);
 		await page.goto("/");
 
 		const avatarTrigger = page.locator("nav [data-slot='dropdown-menu-trigger']");
@@ -195,20 +201,17 @@ test.describe("Landing Page Markdoc demos", () => {
 		const templateSection = page.locator("#feature-template");
 		await templateSection.scrollIntoViewIfNeeded();
 
-		await templateSection.getByRole("textbox", { name: "Dosis Propofol" }).pressSequentially("60");
-		await expect(templateSection).toContainText("60 mg");
-		await templateSection
-			.getByRole("textbox", { name: "Joule 1. Schock" })
-			.pressSequentially("200");
-		await expect(templateSection).toContainText("200 J");
+		await templateSection.getByRole("button", { exact: true, name: "weiblich" }).click();
+		await templateSection.getByRole("textbox", { name: "Nachname" }).pressSequentially("Weber");
+		await expect(templateSection).toContainText(
+			"Die Patientin Weber wurde zur elektrischen Kardioversion",
+		);
+		await expect(templateSection).not.toContainText("Erfolgreiche Konversion");
 		await templateSection.getByRole("button", { name: "Sinusrhythmus" }).click();
-
-		await expect(
-			templateSection.getByRole("textbox", {
-				name: "Neurologische vorbestehende Auffälligkeiten",
-			}),
-		).toHaveCount(0);
 		await expect(templateSection).toContainText("Erfolgreiche Konversion in den Sinusrhythmus");
+		await templateSection.getByRole("button", { name: "Vorhofflimmern" }).click();
+		await expect(templateSection).toContainText("Persistierendes Vorhofflimmern");
+		await expect(templateSection).not.toContainText("Erfolgreiche Konversion");
 		await expect
 			.poll(() =>
 				templateSection
@@ -226,7 +229,8 @@ test.describe("Landing Page Markdoc demos", () => {
 		await scoreSection.scrollIntoViewIfNeeded();
 
 		const scoreOutput = scoreSection.locator("[data-score-output]");
-		await expect(scoreOutput).toContainText("0 Punkte");
+		// The score stays unset until Alter and Geschlecht are chosen.
+		await expect(scoreOutput).toContainText("… Punkte");
 		await expect(scoreSection.locator("[data-score-input] svg.lucide-bot")).toHaveCount(0);
 		await expect(scoreSection.locator("[data-score-input]").getByRole("checkbox")).toHaveCount(5);
 		await expect(scoreSection.getByText("CHA₂DS₂-VASc-Score", { exact: true })).toBeVisible();
@@ -240,22 +244,17 @@ test.describe("Landing Page Markdoc demos", () => {
 		await scoreInput.fill("");
 		await expect(scoreInput).toHaveValue("");
 		await scoreInput.fill("12");
-		await expect(scoreOutput).toContainText("0 Punkte");
+		await expect(scoreOutput).toContainText("… Punkte");
 		await expect(
-			scoreSection.getByRole("button", { name: "Berechneten Score wiederherstellen" }),
+			scoreSection.getByRole("button", { name: "Manuelle Überschreibung entfernen" }),
 		).toHaveCount(0);
 		await scoreInput.press("Tab");
 		await expect(scoreOutput).toContainText("12 Punkte");
-		await scoreSection.getByRole("button", { name: "Berechneten Score wiederherstellen" }).click();
-		await expect(scoreOutput).toContainText("0 Punkte");
-		await scoreInput.fill("0");
-		await scoreInput.press("Tab");
-		await expect(
-			scoreSection.getByRole("button", { name: "Berechneten Score wiederherstellen" }),
-		).toHaveCount(0);
+		await scoreSection.getByRole("button", { name: "Manuelle Überschreibung entfernen" }).click();
+		await expect(scoreOutput).toContainText("… Punkte");
 
 		await scoreSection.getByRole("button", { exact: true, name: "≥ 75" }).click();
-		await expect(scoreOutput).toContainText("2 Punkte");
+		await expect(scoreOutput).toContainText("… Punkte");
 		await scoreSection.getByRole("button", { exact: true, name: "Weiblich" }).click();
 		await expect(scoreOutput).toContainText("3 Punkte");
 		await scoreSection.getByRole("checkbox", { name: "Schlaganfall" }).check();

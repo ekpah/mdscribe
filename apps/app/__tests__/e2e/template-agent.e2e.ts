@@ -2,16 +2,13 @@ import { os } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { expect, test } from "@playwright/test";
 
-test.use({ viewport: { height: 1000, width: 1600 } });
+import { SIGNED_IN_STATE } from "./signed-in";
+
+test.use({ storageState: SIGNED_IN_STATE, viewport: { height: 1000, width: 1600 } });
 
 test("agent updates sections independently and tag clicks reopen Info without edit focus changes", async ({
 	page,
 }) => {
-	await page.goto("/sign-in");
-	await page.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await page.getByLabel("Passwort", { exact: true }).fill("password123");
-	await page.getByTestId("sign-in-card").getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/templates/create");
 	await page.getByRole("button", { exact: true, name: "Info" }).click();
 	await page.getByLabel("Variablenname", { exact: true }).fill("patient");

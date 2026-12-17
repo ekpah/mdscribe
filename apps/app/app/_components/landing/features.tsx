@@ -186,7 +186,7 @@ const AiDemo = () => {
 					<div className="md:grid md:grid-rows-[8.75rem_auto]">
 						<p className="font-sans text-sm leading-7">{content.outputText}</p>
 						<div className="mt-5 md:mt-0" data-ai-output-vitals>
-							<p className="font-semibold text-xs leading-5">{content.vitalsLabel}:</p>
+							<p className="font-semibold text-xs leading-5">{content.vitalsLabel()}:</p>
 							<p className="mt-2 font-sans text-xs leading-5">{content.vitals.join(", ")}.</p>
 						</div>
 					</div>

@@ -1,15 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
 
+import { SIGNED_IN_STATE } from "./signed-in";
+
+test.use({ storageState: SIGNED_IN_STATE });
+
 test("PDF field targets stay aligned on normal and rotated pages after preview updates", async ({
 	page,
 }) => {
-	await page.goto("/sign-in");
-	const signInCard = page.getByTestId("sign-in-card");
-	await signInCard.getByLabel("E-Mail oder Benutzername").fill("test@test.com");
-	await signInCard.getByLabel("Passwort", { exact: true }).fill("password123");
-	await signInCard.getByRole("button", { name: "Anmelden" }).click();
-	await page.waitForURL(/\/dashboard/);
 	await page.goto("/documents/create");
 
 	const pdf = await PDFDocument.create();

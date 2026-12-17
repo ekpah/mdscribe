@@ -30,7 +30,8 @@
 
 - Prove user-facing changes in a real browser with `.agents/e2e --rebuild [spec or playwright args]`, such as `.agents/e2e --rebuild landing`. It starts Postgres and the seeded account, rebuilds and waits for the `app` preview, and runs the Playwright specs in `apps/app/__tests__/e2e/` against the portal URL. Drop `--rebuild` when the app code has not changed since the last build.
 - Every test leaves a screenshot and a video in `apps/app/test-results/`; inspect the ones for the changed flow and attach them as evidence. Add or extend a spec when a change alters a user flow.
-- `landing.e2e.ts` has two failing demo tests ("renders template variables", "calculates a score"); they predate this tooling. Compare against a run on unchanged code before blaming your change.
+- Specs that need a signed-in user use `test.use({ storageState: SIGNED_IN_STATE })` from `__tests__/e2e/signed-in.ts`; the `setup` project signs in once. Do not sign in through the form in each test: Better Auth answers the fourth sign-in within 10 seconds with HTTP 429.
+- CI's `End-to-end (Playwright)` job builds the app, starts the production server and runs the same specs. Keep the suite under about a minute; drop or merge slow tests rather than letting the job grow.
 
 ## Temporary previews
 

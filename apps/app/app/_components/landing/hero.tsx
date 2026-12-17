@@ -121,7 +121,7 @@ export const Hero = ({ isLoggedIn }: HeroProps) => {
 								<h2 className="font-semibold text-lg sm:text-xl">{content.demo.diagnosis}</h2>
 							</div>
 							<p className="whitespace-pre-line font-sans text-base leading-7 sm:text-lg sm:leading-8">
-								{content.demo.output}
+								{content.demo.output()}
 							</p>
 						</article>
 					</div>
