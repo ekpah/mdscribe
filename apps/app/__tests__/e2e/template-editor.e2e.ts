@@ -183,7 +183,14 @@ PAC: {% calc primary="PAC" formula="[SV] / 2" %}{% info "SV" type="number" /%}{%
 	await expect(main.locator(".tiptap:visible")).toHaveCount(3);
 	await expect(main.getByRole("button", { exact: true, name: "Fett" })).toHaveCount(1);
 	// Editing surrounding text must keep the expanded nodes at their mapped positions.
-	await main.locator(".tiptap").first().press("ControlOrMeta+Home");
+	// Click, as a user would: prosemirror-view treats a jump to the document start
+	// right after a non-click focus (such as Ctrl+Home) as a browser focus reset
+	// and restores the previous selection, the switch node, which typing replaces.
+	await main
+		.locator(".tiptap")
+		.first()
+		.getByText("First line")
+		.click({ position: { x: 0, y: 5 } });
 	await page.keyboard.type("Intro ");
 	await expect(main.getByRole("tab", { exact: true, name: "right" })).toBeVisible();
 	// Both rich case levels remain serialized in the outer node, not flattened to text.
