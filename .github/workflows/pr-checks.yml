@@ -125,6 +125,10 @@ jobs:
         working-directory: apps/app
         run: bunx playwright install --with-deps --only-shell chromium
 
+      # The seed and the app import markdoc-md from its built `dist/`.
+      - name: Build workspace entrypoints
+        run: bun run --cwd packages/markdoc-md build
+
       # Not `db:bootstrap`: it creates pgvector, which the postgres:17 image lacks.
       - name: Migrate and seed the test account
         env:
@@ -139,7 +143,6 @@ jobs:
         env:
           SKIP_ENV_VALIDATION: "1"
         run: |
-          bun run --cwd packages/markdoc-md build
           bun run --cwd apps/app build
           cp -r apps/app/public apps/app/.next/standalone/apps/app/public
           cp -r apps/app/.next/static apps/app/.next/standalone/apps/app/.next/static
