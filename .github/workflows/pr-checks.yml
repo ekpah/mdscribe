@@ -125,12 +125,15 @@ jobs:
         working-directory: apps/app
         run: bunx playwright install --with-deps --only-shell chromium
 
+      # Not `db:bootstrap`: it creates pgvector, which the postgres:17 image lacks.
       - name: Migrate and seed the test account
         env:
           NODE_ENV: development
           MDSCRIBE_ALLOW_DEV_SEED: "1"
           MDSCRIBE_SKIP_AI_SEED: "1"
-        run: bun run db:bootstrap
+        run: |
+          bun run db:migrate
+          bun run --cwd apps/app db:seed
 
       - name: Build the app
         env:
