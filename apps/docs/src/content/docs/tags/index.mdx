@@ -1,0 +1,46 @@
+---
+title: Tags
+description: Every markdoc-md tag, grouped by what it does. Value tags declare what a document needs, and text tags structure and cite it.
+sidebar:
+  order: 3
+  label: Overview
+  group:
+    label: Tags
+---
+
+A tag is written in `{% … %}`. Self-closing tags end in `/%}`; block tags have a closing `{% /name %}`. The first unnamed attribute is the tag's `primary`: usually the variable it names.
+
+## Value tags
+
+Value tags declare [variables](/concepts/values). Together they are the template's inputs.
+
+| Tag | Declares | Example |
+| --- | --- | --- |
+| [`info`](/tags/info) | A text, number or date value | `{% info "fev1" type="number" unit="l" /%}` |
+| [`switch`](/tags/switch) | A choice between named cases | `{% switch "smoking" %}…{% /switch %}` |
+| [`case`](/tags/case) | One option of a switch or condition | `{% case "former" %}…{% /case %}` |
+| [`condition`](/tags/condition) | Text chosen by numeric thresholds | `{% condition "cat" %}{% case gte=10 %}…{% /case %}{% /condition %}` |
+| [`calc`](/tags/calc) | A computed number | `{% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" /%}` |
+
+## Text tags
+
+Text tags structure the document and attach evidence. They declare no values.
+
+| Tag | Purpose | Example |
+| --- | --- | --- |
+| [`cite`](/tags/cite) | Links text to the sources behind it | `{% cite source="…" quote="…" %}…{% /cite %}` |
+| [`details`](/tags/details) | A collapsible part | `{% details summary="Blood gas" %}…{% /details %}` |
+| [`table`](/tags/table) | A table with merged cells | `{% table %}…{% /table %}` |
+
+## MDScribe app tags
+
+The MDScribe app registers two more tags with `defineTag`, the way any host [adds its own tags](/concepts/custom-tags). They work in MDScribe templates, not in plain markdoc-md.
+
+| Tag | Purpose | Example |
+| --- | --- | --- |
+| [`section`](/tags/section) | A titled part of the letter, or with `type="aside"` a working view | `{% section id="assessment" %}…{% /section %}` |
+| [`ai`](/tags/ai) | An instruction for the AI; never part of the text | `{% ai %}Summarise the hospital course in two sentences.{% /ai %}` |
+
+## Everything else is Markdown
+
+Headings, emphasis, lists, links and paragraphs work as usual and are part of the template's fixed text. Tags can stand inline in a sentence or around whole blocks.

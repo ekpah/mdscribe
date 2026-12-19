@@ -1,0 +1,63 @@
+---
+title: table
+description: Tables with merged cells and value tags inside.
+sidebar:
+  order: 14
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% table %}
+* Blood gas, room air
+* Admission
+* Discharge
+---
+* pH
+* {% info "ph_adm" type="number" round=2 /%}
+* {% info "ph_dis" type="number" round=2 /%}
+---
+* pCO₂
+* {% info "pco2_adm" type="number" unit="mmHg" renderUnit=true /%}
+* {% info "pco2_dis" type="number" unit="mmHg" renderUnit=true /%}
+---
+* pO₂
+* {% info "po2_adm" type="number" unit="mmHg" renderUnit=true /%}
+* {% info "po2_dis" type="number" unit="mmHg" renderUnit=true /%}
+---
+* HCO₃⁻
+* {% info "hco3_adm" type="number" unit="mmol/l" renderUnit=true /%}
+* {% info "hco3_dis" type="number" unit="mmol/l" renderUnit=true /%}
+---
+* On admission {% condition "po2_adm" %}{% case lt=60 %}hypoxaemic, oxygen needed{% /case %}{% case default=true %}no hypoxaemia{% /case %}{% /condition %}{% colspan=3 %}
+{% /table %}
+```
+
+</Source>
+<Doc>
+<table class="w-full text-sm">
+<thead><tr><th class="text-left">Blood gas, room air</th><th class="text-left">Admission</th><th class="text-left">Discharge</th></tr></thead>
+<tbody>
+<tr><td>pH</td><td><V>7.36</V></td><td><V>7.39</V></td></tr>
+<tr><td>pCO₂</td><td><V>49 mmHg</V></td><td><V>46 mmHg</V></td></tr>
+<tr><td>pO₂</td><td><V>54 mmHg</V></td><td><V>66 mmHg</V></td></tr>
+<tr><td>HCO₃⁻</td><td><V>27 mmol/l</V></td><td><V>27 mmol/l</V></td></tr>
+<tr><td colspan="3">On admission <V kind="condition">hypoxaemic, oxygen needed</V></td></tr>
+</tbody>
+</table>
+</Doc>
+</Example>
+
+## Usage
+
+Tables are native Markdoc list tables: `* cell` per cell, `---` between rows. The first row is the header unless the table starts with `---`. Cells may hold inline formatting, line breaks and value tags. The rich editor keeps each cell to one paragraph.
+
+## API reference
+
+| Annotation | On | Description |
+| --- | --- | --- |
+| `{% colspan=n %}` | a cell | Merge with the next `n − 1` cells of the row |
+| `{% rowspan=n %}` | a cell | Merge with the cells below |
+
+With `layout="template"`, tables get portable borders, padding and header styling, also in rich-text copies.

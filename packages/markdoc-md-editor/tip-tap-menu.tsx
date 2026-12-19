@@ -521,7 +521,7 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
 							<p className="mt-1">
 								<a
 									className="text-primary hover:underline"
-									href="https://docs.mdscribe.de/templates/tags"
+									href="https://mdscribe.de/docs/markdoc-md/tags/"
 									rel="noopener noreferrer"
 									target="_blank"
 								>

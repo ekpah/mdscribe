@@ -1,0 +1,41 @@
+---
+/**
+ * Review-only stress cases for a tag that is being proposed or changed:
+ * /review/<tag> renders `__preview__/stress/<tag>.mdx` (gitignored). The route
+ * exists only on the dev server, so a production build never ships it.
+ */
+import type { MDXInstance } from "astro";
+
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { components } from "../../components";
+
+const files = import.meta.glob<MDXInstance<Record<string, never>>>("../../../__preview__/stress/*.mdx", {
+	eager: true,
+});
+const byTag = Object.fromEntries(
+	Object.entries(files).map(([path, file]) => [path.split("/").pop()!.replace(/\.mdx$/, ""), file]),
+);
+
+export function getStaticPaths() {
+	if (import.meta.env.PROD) return [];
+	const found = import.meta.glob("../../../__preview__/stress/*.mdx");
+	return Object.keys(found).map((path) => ({ params: { tag: path.split("/").pop()!.replace(/\.mdx$/, "") } }));
+}
+
+const { tag } = Astro.params;
+const file = tag ? byTag[tag] : undefined;
+if (!file) return new Response("No stress cases for this tag", { status: 404 });
+const { Content } = file;
+---
+
+<BaseLayout title={`Review: ${tag}`} description={`Stress cases for ${tag}, for review only.`} noindex>
+	<main class="mx-auto max-w-3xl px-6 py-10">
+		<p class="text-sm text-muted-foreground">Review only · not part of the docs</p>
+		<h1 class="mt-1 text-3xl font-semibold tracking-tight">
+			Stress cases: <a class="underline" href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/tags/${tag}`}>{tag}</a>
+		</h1>
+		<div class="docs-content mt-6">
+			<Content components={components} />
+		</div>
+	</main>
+</BaseLayout>

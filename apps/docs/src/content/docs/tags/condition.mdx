@@ -1,0 +1,140 @@
+---
+title: condition
+description: Chooses reviewed text from numeric thresholds. Nothing to ask, nothing to generate.
+sidebar:
+  order: 4
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+CAT {% calc "cat" label="CAT" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points.
+Exacerbations in the last 12 months: {% info "exac_count" type="number" /%}, with hospital admission: {% info "exac_hosp" type="number" /%}.
+
+{% condition ["exac_count", "exac_hosp", "cat"] %}
+{% case gte=[2, null, null] %}GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.{% /case %}
+{% case gte=[null, 1, null] %}GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.{% /case %}
+{% case gte=[null, null, 10] %}GOLD group B, more symptoms, low exacerbation risk: start with LABA + LAMA.{% /case %}
+{% case default=true %}GOLD group A, fewer symptoms, low exacerbation risk: start with a bronchodilator.{% /case %}
+{% /condition %}
+```
+
+</Source>
+<div class="grid gap-3 sm:grid-cols-2">
+<Doc caption="Discharge, 13 Dec 2026">
+
+CAT <V kind="calc">22</V> points.
+Exacerbations in the last 12 months: <V>2</V>, with hospital admission: <V>1</V>.
+
+<V kind="condition">GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.</V>
+
+</Doc>
+<Doc caption="Review 2025: CAT 14, one exacerbation without hospital">
+
+CAT <V kind="calc">14</V> points.
+Exacerbations in the last 12 months: <V>1</V>, with hospital admission: <V>0</V>.
+
+<V kind="condition">GOLD group B, more symptoms, low exacerbation risk: start with LABA + LAMA.</V>
+
+</Doc>
+</div>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% condition "name" %}
+{% case gte=10 %}…{% /case %}
+{% case default=true %}…{% /case %}
+{% /condition %}
+```
+
+A `condition` reads a number and renders the first case whose comparisons all hold. The number can come from an `info`, a `calc`, or an input that only the condition declares. Limits are number literals. Write a condition that spans several lines on its own lines, after a blank line; inside a sentence, write it on one line. When the value is empty, a case that compares it does not match, so the condition falls through to `default=true` or renders nothing.
+
+The GOLD group above reads three numbers at once. Comparisons within a case are ANDed, so "two or more exacerbations, or one with hospital admission" takes two cases with the same text. The first matching case wins, so CAT only decides between B and A.
+
+## Examples
+
+### Graded thresholds
+
+Cases are checked from the top, so each lower threshold only catches what the ones above it let through.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Eosinophils {% info "eos" type="number" unit="/µl" renderUnit=true /%}.
+
+{% condition "eos" unit="/µl" %}
+{% case gte=300 %}An inhaled corticosteroid is recommended.{% /case %}
+{% case gte=100 %}Consider an inhaled corticosteroid.{% /case %}
+{% case default=true %}An inhaled corticosteroid is not recommended.{% /case %}
+{% /condition %}
+```
+
+</Source>
+<Doc>
+
+Eosinophils <V>340 /µl</V>.
+
+<V kind="condition">An inhaled corticosteroid is recommended.</V>
+
+</Doc>
+</Example>
+
+### Several values at once
+
+Give an array of names; each case compares member by member. `null` skips a member, and a skipped member may be empty. Each member is its own number input.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%},
+FEV1 {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
+
+{% condition ["fev1_fvc", "fev1_pct"] %}
+{% case gte=[0.70, null] %}No airflow obstruction.{% /case %}
+{% case lt=[0.70, null] gte=[null, 80] %}Airflow obstruction, GOLD 1 (mild).{% /case %}
+{% case lt=[0.70, 80] gte=[null, 50] %}Airflow obstruction, GOLD 2 (moderate).{% /case %}
+{% case lt=[0.70, 50] gte=[null, 30] %}Airflow obstruction, GOLD 3 (severe).{% /case %}
+{% case lt=[0.70, 30] %}Airflow obstruction, GOLD 4 (very severe).{% /case %}
+{% /condition %}
+```
+
+</Source>
+<Doc>
+
+FEV1/FVC <V kind="calc">0.52</V>, FEV1 <V kind="calc">45 %</V> of predicted.
+
+<V kind="condition">Airflow obstruction, GOLD 3 (severe).</V>
+
+</Doc>
+</Example>
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string · string[] | required | One numeric variable, or several for an array condition |
+| `unit` | string | – | Unit of the value |
+| `description` | string | – | What the value means |
+| `source` | string | – | Where the value can be read. Scalar conditions only |
+
+Children: [`case`](/tags/case) tags with `eq`, `gt`, `gte`, `lt`, `lte` or `default`. In an array condition, `unit` and `description` describe this occurrence only. Put member metadata and sources on the individual `info` tags.
+
+## Rules
+
+Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
+
+- An empty, blank or repeated member name is `case-condition-invalid` (`invalid-members`).
+- `source` on an array condition is `case-condition-invalid` (`group-source-unsupported`).
+- A case without comparisons that is not `default=true`, including a case whose arrays are all `null`, is `case-condition-invalid` (`missing-condition`).
+- A string limit, or an array whose length differs from the primary, is `case-condition-invalid` (`invalid-literal`).
+- `eq` together with a bound, `gt` with `gte`, `lt` with `lte`, or comparisons on a default case are `case-condition-invalid` (`conflicting-operators`).
+- A range no value can satisfy, such as `gte=50 lt=30`, is `case-condition-invalid` (`empty-range`).
+- Two sibling cases with identical comparisons are `case-condition-invalid` (`duplicate-predicate`). Overlapping but different comparisons are allowed.
+- A case with a key is `case-condition-invalid` (`primary-and-condition`). A case with `value` is `case-condition-invalid` (`condition-case-value`).
+- A case after the default case is `case-unreachable`.
+- A condition that shares its name with a text, date or switch variable is `variable-domain-conflict`.

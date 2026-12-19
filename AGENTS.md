@@ -13,6 +13,17 @@
 - Automated tests must not call live AI models or incur provider charges. Use mocks or local fixture servers instead.
 - CI's `Production Docker Build` job builds the production image for every push, so do not run the Docker build in the orb. For dependency, lockfile, Dockerfile, or build-configuration changes, watch that job for the pushed commit, and do not report the change as done until it passes. A host installation or dev-server build is not a substitute for it. To debug a failure locally, run `docker build --build-arg NEXT_PUBLIC_BASE_URL=https://mdscribe.example --tag mdscribe:check .`.
 
+## markdoc-md docs and tag changes
+
+- `apps/docs` holds the markdoc-md docs (Nimbus/Astro, served at `/docs/markdoc-md`). On `main` they describe exactly what `packages/markdoc-md` and the app's template tags ship; the full target design is on the branch `docs/markdoc-md-draft`.
+- Whenever a thread proposes a new template tag or changes a tag's syntax, attributes, validation or rendering, prepare a draft as described in "Proposing or changing a tag" in `apps/docs/AGENT.md`:
+  - write a short summary of the proposal and its open decisions;
+  - update the tag's docs page, which is committed together with the implementation;
+  - write five stress cases for review only (never on the docs page), each with a Preview and a Code tab;
+  - show the user screenshots of the preview, the code and the stress cases;
+  - update `apps/docs/TODO.md`.
+- This applies even when only `packages/markdoc-md` or app code changes.
+
 ## Seeded test account
 
 - The development/test seed in `apps/app/scripts/seed.ts` creates the non-production account `test@test.com` with password `password123` (username: `testuser`).

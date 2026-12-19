@@ -1,0 +1,124 @@
+---
+title: info
+description: "Inserts a value: a name, a measurement, a date or a short text."
+sidebar:
+  order: 1
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+**FEV1:** {% info "fev1" type="number" unit="l" round=2 renderUnit=true /%}
+**Admitted:** {% info "admission_date" type="date" /%}
+**Complaint:** {% info "complaint" description="Main complaint with its duration, in a few words" /%}
+```
+
+</Source>
+<Doc>
+
+**FEV1:** <V>1.25 l</V><br />
+**Admitted:** <V>2026-12-08</V><br />
+**Complaint:** <V>worsening dyspnoea and purulent sputum for three days</V>
+
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% info "name" /%}
+{% info "name" type="number" unit="mg/l" /%}
+```
+
+`info` shows the value of its variable. Analysis turns it into a text, number or date input. A text or date value renders as stored; the host decides the date format. An empty value shows as a blank chip. With `renderUnit=true` the chip holds just the unit, so a missing number is never mistaken for zero.
+
+## Examples
+
+### Number with unit and rounding
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Temperature {% info "temp" type="number" unit="°C" round=1 renderUnit=true /%}.
+```
+
+</Source>
+<Doc>
+
+Temperature <V>37.9 °C</V>.
+
+</Doc>
+</Example>
+
+### Read from the patient record
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true source="fhir://Observation.where(code.coding.code = '8867-4').sort(effectiveDateTime).last().value.value" /%}
+```
+
+</Source>
+<Doc>
+
+Heart rate <V>104 /min</V>
+
+</Doc>
+</Example>
+
+### Showing a computed value
+
+An `info` with the same name as a [`calc`](/tags/calc) shows its result, with its own display rounding.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}
+An FEV1/FVC of {% info "fev1_fvc" type="number" round=1 /%} confirms airflow obstruction.
+```
+
+</Source>
+<Doc>
+
+<V kind="calc">0.52</V><br />
+An FEV1/FVC of <V kind="calc">0.5</V> confirms airflow obstruction.
+
+</Doc>
+</Example>
+
+
+## API reference
+
+### Identity attributes
+
+Shared by every mention of the variable; mentions must agree.
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required | The variable name. Written first, unnamed |
+| `type` | `"string"` · `"number"` · `"date"` | `"string"` | The [domain](/concepts/values#types) |
+| `unit` | string | – | Unit of the value |
+| `label` | string | – | Short name for input titles and display tags, such as `"FEV1"` or `"09/26"` |
+| `description` | string | – | What belongs in the field, for people and agents |
+| `source` | string | – | Where the value can be read, such as a `fhir://` expression. The renderer does not fetch it. See [Sources](/concepts/sources) |
+
+### Presentation attributes
+
+Local to this mention.
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `round` | 0–100 · `false` | – | Decimal places for numbers. An `info` that shows a `calc` rounds to 2 places unless set |
+| `renderUnit` | boolean | `false` | Print `unit` after the value |
+
+## Rules
+
+- Mentions of one variable that disagree on `type` are `variable-domain-conflict`. Mentions that disagree on `unit`, `label`, `description` or `source` are `variable-settings-conflict`.
+- A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
+- A text or date field read by a formula is `calc-variable-not-numeric`. Use `type="number"` for any field a formula reads.
+
+Names are case-sensitive and read best without spaces: `bp_sys`.

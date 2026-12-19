@@ -1,0 +1,33 @@
+/**
+ * MDX globals registry — components available inside MDX without `import`.
+ * Wired via `<Content components={components} />` in `[...slug].astro`.
+ * Add new components here as you build (or install) them.
+ */
+
+import Doc from "./components/markdoc-md/Doc.astro";
+import Example from "./components/markdoc-md/Example.astro";
+import Source from "./components/markdoc-md/Source.astro";
+import V from "./components/markdoc-md/V.astro";
+import Render from "./components/Render.astro";
+import { Aside } from "./components/ui/aside";
+import { Card } from "./components/ui/card";
+import { CardGrid } from "./components/ui/card-grid";
+import { PackageManagers } from "./components/ui/package-managers";
+import { Step, Steps } from "./components/ui/steps";
+import { Tabs, TabItem } from "./components/ui/tabs";
+
+export const components = {
+  Aside,
+  Card,
+  CardGrid,
+  Doc,
+  Example,
+  PackageManagers,
+  Render,
+  Source,
+  Step,
+  Steps,
+  TabItem,
+  Tabs,
+  V,
+};

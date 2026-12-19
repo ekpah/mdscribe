@@ -1,0 +1,69 @@
+---
+title: How markdoc-md works
+description: "A department writes its standards once as templates. For every patient, the same template is filled again."
+sidebar:
+  order: 2
+  label: Overview
+  group:
+    label: Core concepts
+---
+
+Every department has its standards: how an admission note is structured, what a spirometry report must contain, which wording follows from which finding. Today these standards live in copied text blocks, in people's heads, and in letters that drift apart over time.
+
+markdoc-md turns a standard into a **template**. The template holds what stays the same for every patient: the structure, the reviewed wording, the scores and thresholds, the guideline it follows. What changes from patient to patient is left open as **values**. For each new patient the template is filled again, and the letter comes out in the same shape every time.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="assessment" title="COPD assessment" %}
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="fhir://Observation.where(code.coding.code = '20150-9').sort(effectiveDateTime).last().value.value" /%},
+{% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted:
+{% condition "fev1_pct" %}{% case gte=80 %}GOLD 1{% /case %}{% case gte=50 %}GOLD 2{% /case %}{% case gte=30 %}GOLD 3{% /case %}{% case default=true %}GOLD 4{% /case %}{% /condition %}.
+CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points,
+{% info "exac_count" type="number" /%} exacerbations in the last 12 months, {% info "exac_hosp" type="number" /%} hospitalised:
+group {% condition ["exac_count", "exac_hosp", "cat"] %}{% case gte=[2, null, null] %}E{% /case %}{% case gte=[null, 1, null] %}E{% /case %}{% case gte=[null, null, 10] %}B{% /case %}{% case default=true %}A{% /case %}{% /condition %}.
+{% /section %}
+```
+
+</Source>
+<div class="grid gap-3 sm:grid-cols-2">
+<Doc title="Patient A">
+
+FEV1 <V>1.25 l</V>, <V kind="calc">45 %</V> of predicted: <V kind="condition">GOLD 3</V>. CAT <V kind="calc">22</V> points, <V>2</V> exacerbations in the last 12 months, <V>1</V> hospitalised: group <V kind="condition">E</V>.
+
+</Doc>
+<Doc title="Patient B">
+
+FEV1 <V>2.10 l</V>, <V kind="calc">66 %</V> of predicted: <V kind="condition">GOLD 2</V>. CAT <V kind="calc">7</V> points, <V>0</V> exacerbations in the last 12 months, <V>0</V> hospitalised: group <V kind="condition">A</V>.
+
+</Doc>
+</div>
+</Example>
+
+## Who fills a template
+
+A template does not care who fills it. The same values can be typed by a clinician, chosen from a few options, read from the patient record through a declared source, or filled by the AI from the notes or a transcript of the visit. markdoc-md makes each open value clear enough that anyone can fill it quickly: it has a type, a unit, choices or a description. See [Fillable by design](/concepts/filling).
+
+## What a template is made of
+
+<CardGrid>
+  <Card title="Sections" icon="ph:rows">
+    The parts of the letter, and working views above them that are never copied. See [Sections](/concepts/sections).
+  </Card>
+  <Card title="Tags" icon="ph:tag">
+    The places where something is filled, chosen or calculated, written as `{% … %}`. See [Tags](/concepts/tags).
+  </Card>
+  <Card title="Values" icon="ph:hash">
+    What a template asks for: a number, a date, a choice, a short text. See [Values](/concepts/values).
+  </Card>
+  <Card title="Sources" icon="ph:database">
+    Where a value can be read, such as a lab result in the patient record. See [Sources](/concepts/sources).
+  </Card>
+</CardGrid>
+
+## What stays fixed
+
+- The wording is the template's. Nobody, human or AI, rewrites it while filling.
+- Scores and classifications are calculated, never typed or generated.
+- A template that contradicts itself cannot be saved. See [Validation](/concepts/validation).

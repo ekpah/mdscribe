@@ -1,0 +1,72 @@
+---
+title: Sections
+description: "A template is split into sections. Text sections become the document; aside sections are working views for the clinician that are never copied."
+sidebar:
+  order: 1
+---
+
+A clinical letter is what leaves the building. While writing it, a clinician wants more: the raw numbers next to their limits, the earlier results, the values a classification was based on. markdoc-md keeps both in one template and keeps them apart.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="pft_check" type="aside" title="Lung function check" %}
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%}, LLN {% info "fev1_lln" type="number" unit="l" renderUnit=true /%}, predicted {% info "fev1_pred" type="number" unit="l" renderUnit=true /%}: {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%}
+Earlier: 2024 {% info "fev1_2024" type="number" unit="l" renderUnit=true /%}, 2025 {% info "fev1_2025" type="number" unit="l" renderUnit=true /%}
+FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}, LLN {% info "fev1_fvc_lln" type="number" /%}
+Limits: [GLI 2012](https://doi.org/10.1183/09031936.00080312)
+{% /section %}
+
+{% section id="pft" title="Lung function" %}
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%}, FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}:
+{% condition "fev1_fvc" %}{% case lt=0.7 %}airflow obstruction confirmed{% /case %}{% case default=true %}no airflow obstruction{% /case %}{% /condition %}.
+{% /section %}
+
+{% section id="assessment" title="Assessment" %}
+COPD {% condition "fev1_pct" %}{% case gte=80 %}GOLD 1{% /case %}{% case gte=50 %}GOLD 2{% /case %}{% case gte=30 %}GOLD 3{% /case %}{% case default=true %}GOLD 4{% /case %}{% /condition %}.
+{% /section %}
+```
+
+</Source>
+<div class="grid gap-3">
+<Doc variant="aside" title="Lung function check">
+
+FEV1 <V>1.25 l</V>, LLN <V>2.10 l</V>, predicted <V>2.80 l</V>: <V kind="calc">45 %</V><br />
+Earlier: 2024 <V>1.41 l</V>, 2025 <V>1.32 l</V><br />
+FEV1/FVC <V kind="calc">0.52</V>, LLN <V>0.66</V><br />
+Limits: [GLI 2012](https://doi.org/10.1183/09031936.00080312)
+
+</Doc>
+<Doc title="Lung function">
+
+FEV1 <V>1.25 l</V>, FEV1/FVC <V kind="calc">0.52</V>: <V kind="condition">airflow obstruction confirmed</V>.
+
+</Doc>
+<Doc title="Assessment">
+
+COPD <V kind="condition">GOLD 3</V>.
+
+</Doc>
+</div>
+</Example>
+
+## Section types
+
+| `type` | Is | Copied | Sent to the AI | Written by the AI |
+| --- | --- | --- | --- | --- |
+| `text` (default) | A part of the document | Yes | Yes, as structure | Yes, following the template |
+| `aside` | A working view above the next text section | Never | Never | Never |
+
+Both kinds share one set of values. A field that only appears in an aside, such as `fev1_lln` above, is still an input and is filled like any other, so an aside can show values that never appear in the letter.
+
+## Asides
+
+- **An aside never changes the letter.** Deleting every aside leaves the document identical. The binding classification stays a `condition` in a text section; the aside only shows the numbers behind it.
+- **An aside holds ordinary content.** Text, links, lists, tables and value tags such as `info` and `calc` work as they do in a text section.
+- **An aside sits above the next text section.** An aside after the last text section is shown after it.
+- **Sources of limits are text.** Name the guideline behind a normal range with a link or a [`cite`](/tags/cite) in the aside itself.
+
+## Sections in general
+
+Every part of a template lives in a top-level [`section`](/tags/section) with a unique `id` made of letters, digits, `-` and `_`. Sections cannot be nested, and once a template has a section, all of its content must be inside one. Sections give the AI a stable key for each part, let MDScribe split its output into those parts as it streams in, and give the editor its outline. A template opens as a letter when it has at least two text sections; with fewer, its asides are not shown.

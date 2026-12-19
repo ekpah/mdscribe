@@ -1,0 +1,35 @@
+---
+title: Citations
+description: Text can point to the evidence behind it, with a quote from each source.
+sidebar:
+  order: 6
+---
+
+A medical document is only as trustworthy as its weakest unchecked claim. markdoc-md keeps evidence attached to text with the [`cite`](/tags/cite) tag: a span of text, the sources that support it and, for each source, a quote.
+
+```markdoc-md
+{% cite citations=[{source: "mdscribe://file/spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "mdscribe://file/spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
+```
+
+A cite reads like plain text. Hovering highlights it; holding Command on macOS or Control elsewhere highlights every cite. Copying the letter keeps the words.
+
+## Who writes cites
+
+Cites can be written by hand, but usually the host adds them. MDScribe asks its model for the passages behind the text it generated and wraps each supported span in a `cite`. When the AI suggests a value for a field, MDScribe keeps the citations next to the suggestion; the value itself carries no `cite` markup.
+
+## How evidence is opened
+
+Clicking a cite calls the renderer's `onCitationSelect` with the list of `{ source, quote }` entries. The host decides how to show them. `resolveCitation` from `markdoc-md/citations` resolves one entry with the context the host gives it:
+
+| Source | Resolved to |
+| --- | --- |
+| `mdscribe://file/<id>` | The file, with the quote located in the document when the host supplies a document resolver |
+| `mdscribe://input/<id>` | The text, with the quote's position in it |
+| `fhir://<FHIRPath>` | The result of the expression on the configured FHIR Bundle, or whatever a custom FHIR resolver returns |
+| `https://…` | The page, which a host should show in a sandboxed, no-referrer iframe |
+
+See [Sources](/concepts/sources) for the accepted forms and fragments.
+
+## Quotes
+
+A `quote` is a phrase to find and highlight in the source; at most 4,000 characters. For files and text inputs, matching ignores case, diacritics and differences in whitespace, and handles words hyphenated across line breaks. Finding the quote is best effort: if it is not found, the source still opens, without a highlight.

@@ -1,0 +1,91 @@
+---
+title: cite
+description: Links text to the sources that support it, with a quote from each.
+sidebar:
+  order: 12
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% cite source="mdscribe://input/ed-notes" quote="green sputum for 3 days" %}Purulent sputum for three days{% /cite %} before admission.
+```
+
+</Source>
+<Doc>
+
+<mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">Purulent sputum for three days</mark> before admission.
+
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% cite source="…" quote="…" %}text{% /cite %}
+{% cite citations=[{source: "…", quote: "…"}, …] %}text{% /cite %}
+```
+
+A cite reads like ordinary text. Hovering highlights it; holding Command on macOS or Control elsewhere highlights every cite in the document. Clicking it calls the renderer's `onCitationSelect` with the list of `{ source, quote }` entries, and the host opens them. Copying the document keeps the words.
+
+## Examples
+
+### Several sources
+
+Use `citations` when more than one passage supports the same text.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% cite citations=[{source: "mdscribe://file/spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "mdscribe://file/spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
+```
+
+</Source>
+<Doc>
+
+<mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">airflow obstruction without significant reversibility</mark>
+
+</Doc>
+</Example>
+
+### A guideline
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Escalated to triple therapy per {% cite source="https://goldcopd.org/2025-gold-report/" %}GOLD 2025{% /cite %}.
+```
+
+</Source>
+<Doc>
+
+Escalated to triple therapy per <mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">GOLD 2025</mark>.
+
+</Doc>
+</Example>
+
+## Who writes cites
+
+Cites can be written by hand. In MDScribe, the app adds them to the letter its model wrote: it looks up the passages behind each statement and wraps the supported text in a `cite` with a `citations` list.
+
+## API reference
+
+Use either `source` with an optional `quote`, or `citations`.
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `source` | source URI | none | Where the text comes from. See [source schemes](/concepts/sources#source-schemes) |
+| `quote` | string | none | A phrase to find and highlight in the source, at most 4,000 characters |
+| `citations` | `{source, quote?}[]` | none | Several passages that support the same text |
+
+## Rules
+
+- `citation-source-invalid`: a source is not one of the [accepted forms](/concepts/sources#source-schemes).
+- `citation-malformed`: the tag has neither `source` nor `citations`, has both, or `citations` is empty or holds an entry that is not `{source, quote}`.
+- `citation-quote-too-long`: a quote is longer than 4,000 characters.
+- The cited text may contain plain text, bold, italics and inline code. Links, tags and blocks inside it are reported as the warning `child-invalid`.
+
+An invalid cite still renders its text, but clicking it does nothing. A quote that cannot be found in its source does not block anything: the source opens without a highlight.

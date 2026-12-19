@@ -1,0 +1,66 @@
+---
+title: Validation
+description: A template is checked where it is saved. Stored templates always render; broken ones never get saved.
+sidebar:
+  order: 7
+---
+
+markdoc-md has two boundaries with different rules.
+
+| Boundary | Rule |
+| --- | --- |
+| **Save** (editor, API, an agent writing a template) | Strict. Every diagnostic with severity `error` blocks the save |
+| **Render** (letter, form, filling) | Tolerant. A stored template always renders, even if today's rules would reject it. Invalid tags render inert |
+
+`validateMarkdocTemplate(template, config)` returns every diagnostic in one list, so the editor, the save endpoint and a template-writing agent see the same errors with the same codes. Pass the same config to validation and rendering. MDScribe validates with its own tags and section rules before it saves a template, and its template agent gets the same diagnostics back.
+
+## What is checked
+
+| Check | Codes |
+| --- | --- |
+| Markdoc syntax and the tag schema | `markdoc-schema`, with Markdoc's own `id`, such as `attribute-missing-required`, `attribute-value-invalid`, `attribute-undefined`, `tag-undefined`, `tag-placement-invalid`, `missing-closing` |
+| Tag attributes | `markdoc-schema` with `id` `calc-formula-invalid`, `calc-primary-invalid`, `round-value-invalid`, `variable-name-empty` |
+| Placement of host tags | `markdoc-schema` with `id` `tag-aside-only`, `tag-parent-invalid`, `tag-child-invalid` (see [Custom tags](/concepts/custom-tags)) |
+| Variable contracts | `variable-domain-conflict`, `variable-settings-conflict`, `case-value-conflict` |
+| Formulas | `calc-variable-not-numeric`, `calc-case-values-missing`, `calc-cycle` |
+| Cases | `case-condition-invalid` (with a `reason`), `case-unreachable`, `orphan-case` |
+| Citations | `citation-source-invalid`, `citation-malformed`, `citation-quote-too-long` |
+
+`case-condition-invalid` names what is wrong in `reason`: `invalid-literal`, `duplicate-predicate`, `invalid-members`, `group-source-unsupported`, `invalid-case-value`, `condition-case-value`, `conflicting-operators`, `empty-range`, `missing-condition`, `primary-and-condition`, `comparison-in-switch`, `missing-option`, `number-switch-unsupported` or `array-switch-unsupported`.
+
+MDScribe adds rules for its [`section`](/tags/section) tag, reported as `markdoc-schema` with the `id` `section-id-invalid`, `section-nested`, `section-duplicate-id` or `section-content-outside`.
+
+## A diagnostic
+
+Every diagnostic has a `code` and a `severity`. Most also have a `location` with 0-based lines. The other fields depend on the code:
+
+```json
+{
+  "code": "variable-settings-conflict",
+  "severity": "error",
+  "name": "fev1",
+  "conflicts": [
+    {
+      "attribute": "unit",
+      "firstValue": "l",
+      "conflictingValue": "ml",
+      "firstLocation": { "start": { "line": 0 }, "end": { "line": 1 } }
+    }
+  ],
+  "conflictingLocation": { "start": { "line": 2 }, "end": { "line": 3 } }
+}
+```
+
+```json
+{
+  "code": "markdoc-schema",
+  "id": "tag-placement-invalid",
+  "severity": "error",
+  "message": "'details' tag should be block",
+  "location": { "start": { "line": 4 }, "end": { "line": 5 } }
+}
+```
+
+## Warnings
+
+A few Markdoc findings have severity `warning` and do not block a save, such as `duplicate-attribute` (an attribute set twice on one tag) and `child-invalid` (content a tag does not accept, such as a link inside a `cite`). Editors show them; agents should fix them.

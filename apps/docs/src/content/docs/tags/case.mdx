@@ -1,0 +1,60 @@
+---
+title: case
+description: One option of a switch or one threshold branch of a condition.
+sidebar:
+  order: 3
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% condition "fev1_pct" unit="%" %}
+{% case gte=80 %}GOLD 1, mild{% /case %}
+{% case gte=50 lt=80 %}GOLD 2, moderate{% /case %}
+{% case gte=30 lt=50 %}GOLD 3, severe{% /case %}
+{% case default=true %}GOLD 4, very severe{% /case %}
+{% /condition %}
+```
+
+</Source>
+<Doc>
+
+<V kind="condition">GOLD 3, severe</V>
+
+</Doc>
+</Example>
+
+## Usage
+
+`case` only stands directly inside a [`switch`](/tags/switch) or a [`condition`](/tags/condition). Its content is the text shown when the case is selected and may hold further tags, including nested switches and conditions.
+
+| Parent | A case is selected when |
+| --- | --- |
+| `switch` | Its key equals the variable's value. A `default=true` case is the fallback wherever it stands |
+| `condition` | All its comparisons hold and no earlier case matched. A `default=true` case comes last and matches when no other case did |
+
+## API reference
+
+### In a switch
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required unless default | The option's key, written first |
+| `value` | number | – | The number this option contributes to formulas |
+| `default` | boolean | – | Selected when the value matches no other case. Takes no key and no `value` |
+
+### In a condition
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `eq`, `gt`, `gte`, `lt`, `lte` | number · (number · `null`)[] | – | Numeric comparisons, ANDed. In an array condition each array has one entry per member; `null` skips that member |
+| `default` | boolean | – | Selected when no other case matches. Takes no comparisons |
+
+A condition case takes no key and no `value`.
+
+## Rules
+
+- A `case` outside a `switch` or `condition` is `orphan-case`.
+- A case after a `default=true` case in a condition is `case-unreachable`.
+- Other case errors are `case-condition-invalid`, with the reasons listed on [`switch`](/tags/switch#rules) and [`condition`](/tags/condition#rules).

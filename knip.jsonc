@@ -3,8 +3,6 @@
 	"ignoreIssues": {
 		"packages/design-system/styles/globals.css": ["unresolved"],
 	},
-	// Mintlify imports these from MDX pages, which Knip does not parse.
-	"ignoreFiles": ["apps/docs/snippets/**"],
 	"workspaces": {
 		"apps/app": {
 			"entry": [
@@ -15,6 +13,13 @@
 				// Chromium harnesses bundled with `bun build` and run in a browser.
 				"__tests__/**/*.browser.{ts,tsx}",
 			],
+		},
+		"apps/docs": {
+			// Nimbus copies its UI registry in as source, with barrels that export
+			// more than this site uses. Icons, search indexing and sharp's WASM
+			// runtime load through Astro and the build rather than imports.
+			"ignore": ["src/components/ui/**"],
+			"ignoreDependencies": ["@iconify-json/ph", "pagefind", "@emnapi/runtime"],
 		},
 		"packages/database": {
 			// Static analysis does not need to execute the environment-gated

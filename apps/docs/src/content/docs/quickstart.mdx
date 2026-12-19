@@ -1,0 +1,146 @@
+---
+title: Quickstart
+description: "Turn the admission note you write every shift into a template, step by step."
+sidebar:
+  order: 1
+---
+
+Imagine you are a physician in a busy emergency department. For every patient you write the admission note. So that the colleagues who take over can find their way around it, the structure has to be the same every time. And after a few shifts you notice that you keep writing the same sentences over and over.
+
+This walkthrough turns that note into a template.
+
+<Steps>
+  <Step title="Start with the text you already write">
+    A markdoc-md template is Markdown. The note you write today is already a valid template; plain text stays as it is.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+The patient presented to the emergency department by ambulance.
+
+Vital signs:
+Blood pressure 142/86 mmHg, mean arterial pressure 105 mmHg, heart rate 104/min, respiratory rate 24/min, temperature 37.9 °C, oxygen saturation 86 % on room air.
+```
+
+</Source>
+<Doc title="Admission">
+
+The patient presented to the emergency department by ambulance.
+
+Vital signs:<br />
+Blood pressure 142/86 mmHg, mean arterial pressure 105 mmHg, heart rate 104/min, respiratory rate 24/min, temperature 37.9 °C, oxygen saturation 86 % on room air.
+
+</Doc>
+</Example>
+  </Step>
+  <Step title="Turn values into fields">
+    Replace each value with an [`info`](/tags/info) tag. The name is the field; `type`, `unit` and `description` describe it. The same note now works for the next patient.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+The patient presented to the emergency department by {% info "arrival" description="Ambulance, walk-in or referral" /%}.
+
+Vital signs:
+Blood pressure {% info "bp_sys" type="number" unit="mmHg" /%}/{% info "bp_dia" type="number" unit="mmHg" /%} mmHg,
+heart rate {% info "hr" type="number" unit="/min" /%}/min,
+respiratory rate {% info "rr" type="number" unit="/min" /%}/min,
+temperature {% info "temp" type="number" unit="°C" round=1 /%} °C,
+oxygen saturation {% info "spo2" type="number" unit="%" /%} % on room air.
+```
+
+</Source>
+<Doc title="Admission">
+
+The patient presented to the emergency department by <V>ambulance</V>.
+
+Vital signs:<br />
+Blood pressure <V>142</V>/<V>86</V> mmHg, heart rate <V>104</V>/min, respiratory rate <V>24</V>/min, temperature <V>37.9</V> °C, oxygen saturation <V>86</V> % on room air.
+
+</Doc>
+</Example>
+  </Step>
+  <Step title="Compute what can be computed">
+    The mean arterial pressure follows from the other two values, so nobody should type it. A [`calc`](/tags/calc) evaluates the formula and rounds it.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Blood pressure {% info "bp_sys" type="number" unit="mmHg" /%}/{% info "bp_dia" type="number" unit="mmHg" /%} mmHg,
+mean arterial pressure {% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" unit="mmHg" round=0 renderUnit=true /%}
+```
+
+</Source>
+<Doc>
+
+Blood pressure <V>142</V>/<V>86</V> mmHg, mean arterial pressure <V kind="calc">105 mmHg</V>
+
+</Doc>
+</Example>
+  </Step>
+  <Step title="Let rules choose the wording">
+    A [`condition`](/tags/condition) picks reviewed text from thresholds. The first matching case wins.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Temperature {% info "temp" type="number" unit="°C" round=1 /%} °C.
+{% condition "temp" %}
+{% case gte=38 %}Febrile.{% /case %}
+{% case gte=37.5 %}Subfebrile.{% /case %}
+{% case default=true %}Afebrile.{% /case %}
+{% /condition %}
+```
+
+</Source>
+<Doc>
+
+Temperature <V>37.9</V> °C. <V kind="condition">Subfebrile.</V>
+
+</Doc>
+</Example>
+  </Step>
+  <Step title="Say where values come from">
+    Add a `source` to record where the value can be read, here the latest heart rate in the patient record. The source is part of the field's description; the renderer never fetches it. A host that has the record as a FHIR Bundle evaluates it with `resolveMarkdocSources` and passes the result in as the value. See [Sources](/concepts/sources).
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Heart rate {% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').sort(effectiveDateTime).last().value.value" /%}/min
+```
+
+</Source>
+<Doc>
+
+Heart rate <V>104</V>/min
+
+</Doc>
+</Example>
+  </Step>
+</Steps>
+
+## The result
+
+The same template also describes its fields. A host reads them with `analyzeMarkdocTemplate` to build a form, a list of questions, or a schema for the AI:
+
+| Input | Type | Unit | Filled by |
+| --- | --- | --- | --- |
+| `arrival` | text | | Whoever fills the note |
+| `bp_sys` | number | mmHg | Whoever fills the note |
+| `bp_dia` | number | mmHg | Whoever fills the note |
+| `map` | number | mmHg | The formula |
+| `hr` | number | /min | Whoever fills the note, or the source |
+| `rr` | number | /min | Whoever fills the note |
+| `temp` | number | °C | Whoever fills the note |
+| `spo2` | number | % | Whoever fills the note |
+
+## Next
+
+- [Sections](/concepts/sections): split the note into parts and add working views.
+- [Values](/concepts/values): why `temp` in the text and in the condition is one value.
+- [Fillable by design](/concepts/filling): what a person or the AI gets when it fills a template.

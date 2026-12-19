@@ -1,0 +1,137 @@
+---
+title: Values
+description: "Every value tag names a variable. Mentions of the same name share one value, one type and one contract."
+sidebar:
+  order: 3
+---
+
+Every value tag ([`info`](/tags/info), [`switch`](/tags/switch), [`condition`](/tags/condition) and [`calc`](/tags/calc)) names a **variable** with its first, unnamed attribute, the `primary`. Using the same name twice does not create two inputs. Both places read and show the same value.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+**SpO2:** {% info "spo2" type="number" unit="%" renderUnit=true /%}
+
+On arrival the oxygen saturation was {% info "spo2" type="number" /%} % on room air,
+{% condition "spo2" %}{% case lt=88 %}below the COPD target of 88–92 %, so controlled oxygen at 2 l/min was started{% /case %}{% case default=true %}within or above the COPD target of 88–92 %, so no oxygen was started{% /case %}{% /condition %}.
+```
+
+</Source>
+<Doc>
+
+**SpO2:** <V>86 %</V>
+
+On arrival the oxygen saturation was <V>86</V> % on room air, <V kind="condition">below the COPD target of 88–92 %, so controlled oxygen at 2 l/min was started</V>.
+
+</Doc>
+</Example>
+
+The input list shows one field, `spo2`. Each mention only decides how the value appears at that spot.
+
+## One contract per variable
+
+All mentions of a name merge into one **contract**. `buildVariableContracts` and `analyzeMarkdocTemplate` return it, and it is what a filler sees: one value domain, one set of identity attributes, and the roles the variable plays.
+
+| Part | Meaning |
+| --- | --- |
+| Domain | The kind of value: `text`, `number`, `date`, `boolean` or `enum`. See [Types](/concepts/values#types) |
+| Identity | `unit`, `label`, `description`, `source`, `formula`, `round` on a calc. They describe the value itself, so all mentions must agree |
+| Roles | `field` (an `info` shows it), `selector` (a `switch` or `condition` chooses text with it), `computed` (a `calc` calculates it) |
+
+A mention may leave an identity attribute out and inherit it from another mention. Two mentions that disagree block the save:
+
+```markdoc-md
+{% info "fev1" type="number" unit="l" /%}
+{% info "fev1" type="number" unit="ml" /%}
+```
+
+This gives `variable-settings-conflict`: a value cannot be in litres and millilitres at once. Mixing a number and a date under one name gives `variable-domain-conflict`.
+
+## Which tags can share a variable
+
+| | `info` text/date | `info` number | `switch` | `condition` | `calc` |
+| --- | --- | --- | --- | --- | --- |
+| **`info` text/date** | same `type` | – | – | – | – |
+| **`info` number** | – | ✓ | – | ✓ | ✓ |
+| **`switch`** | – | – | ✓ options merge | – | – |
+| **`condition`** | – | ✓ | – | ✓ | ✓ |
+| **`calc`** | – | ✓ | – | ✓ | ✓ same formula |
+
+Numeric `info`, `condition` and `calc` share the `number` domain, so you can show a computed score in the text and branch on it elsewhere. A categorical `switch` never shares a name with a number; use `condition` for thresholds.
+
+## Naming
+
+- Names are case-sensitive: `FEV1` and `fev1` are two variables.
+- Use letters, digits and `_`: `bp_sys`, `fev1_2025`. Names without spaces read well in formulas.
+- **Earlier values are ordinary fields.** The FEV1 from the 2025 spirometry is `fev1_2025`, with `label="FEV1 2025"` if the form should show a readable title. There is no special syntax for it.
+
+## Variables nobody declared
+
+A formula may name a variable that no value tag declares. It becomes a `number` input of its own, so the template still lists everything it needs:
+
+```markdoc-md
+{% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" round=0 /%}
+```
+
+Here `fev1` and `fev1_pred` are inputs even though no `info` mentions them. Declare them with `info` when you want a `unit`, `label`, `description` or `source`.
+
+## Calculations are global
+
+A named `calc` is always evaluated, even inside a case that is not selected, and every mention of its name sees the same rounded result. Calculations resolve in dependency order; a calc that uses another calc waits for it. A non-empty explicit value under a calc's name overrides its formula, which is how a clinician corrects a computed value.
+
+## Types
+
+Every variable has exactly one **domain**. The domain decides which input a filler gets, which tags can read the variable, and how the value takes part in formulas.
+
+| Domain | Declared by | Example value | Input | In formulas |
+| --- | --- | --- | --- | --- |
+| `text` | `info` (default `type`) | `"Beclometasone/formoterol/glycopyrronium 2 puffs twice daily"` | Free text | Not allowed |
+| `number` | `info type="number"`, `condition`, `calc` | `1.25` | Number with unit | The number |
+| `date` | `info type="date"` | `"14.09.2026"` | Date picker | Not allowed |
+| `boolean` | `switch type="boolean"` or `type="checkbox"` | `true` | Yes / no | `1` or `0` |
+| `enum` | `switch` | `"former"` | Single choice from the cases | The chosen case's `value` |
+
+### text
+
+Free text, the default for `info`. It is the only domain with nothing to choose from, so it is the slowest to fill and the hardest to check. Text fields are typed by a person, read from a [source](/concepts/sources), or filled by the AI.
+
+<Aside type="tip" title="Prefer a choice over text">
+  Many text fields are really categories: an inhaler class, a smoking status, an exacerbation severity. Write them as a [`switch`](/tags/switch). Each one you convert can then be filled with one tap.
+</Aside>
+
+### number
+
+A finite number. Units live on the variable (`unit="l"`), never in the value. Decimal commas are accepted on input. Rounding is a presentation choice on `info` and part of the result on `calc`; see [`calc`](/tags/calc).
+
+### date
+
+A calendar date. MDScribe's date picker accepts `2026-09-14` or `14.09.2026` and stores the date as `14.09.2026`, which `info` shows as it is. Dates cannot be used in formulas.
+
+### boolean
+
+A yes/no `switch`. Its cases are `"true"` and `"false"`. An unset boolean counts as `false`, so a boolean is always filled. That is right for "smoker" and wrong for "contraindication ruled out": when an unanswered question must stay open, use a two-option `switch` with cases `"yes"` and `"no"`.
+
+### enum
+
+The options of a `switch`, one per `case`. Options from several switches with the same name merge into one choice. A case can carry a numeric `value`, which turns the choice into a number for scores:
+
+```markdoc-md
+{% switch "exac_severity" description="Severity of the last exacerbation" %}
+{% case "mild" value=1 %}treated with short-acting bronchodilators only{% /case %}
+{% case "moderate" value=2 %}treated with oral corticosteroids or antibiotics{% /case %}
+{% case "severe" value=3 %}requiring hospital admission or an emergency visit{% /case %}
+{% /switch %}
+```
+
+### Empty values
+
+An empty value is never guessed.
+
+| Where | Empty means |
+| --- | --- |
+| `info` | Nothing; the text around it stays |
+| `calc` | `…` until every input of the formula has a value; dependent calcs stay empty too |
+| `condition` | The `default=true` case, or nothing |
+| `switch` (enum) | The `default=true` case, or nothing |
+| `switch` (boolean) | `false` |

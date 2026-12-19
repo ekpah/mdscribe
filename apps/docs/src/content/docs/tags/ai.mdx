@@ -1,0 +1,78 @@
+---
+title: ai
+description: An instruction for the AI that writes the letter. Followed, but never part of the text. A tag of the MDScribe app.
+sidebar:
+  order: 11
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="course" title="Course" %}
+{% ai %}
+Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.
+{% /ai %}
+{% /section %}
+```
+
+</Source>
+<Doc title="Course">
+<div class="text-muted-foreground italic">Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.</div>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% ai %}instruction{% /ai %}
+```
+
+`ai` is not a core markdoc-md tag. The MDScribe app registers it, together with [`section`](/tags/section), with [`defineTag`](/concepts/custom-tags).
+
+`ai` holds an instruction for the model that writes the letter, such as how to phrase a paragraph or what to leave out. The model follows it but never outputs it. When the template is shown, the instruction appears muted and in italics, so whoever reads the template sees what it asks for. Copying drops it.
+
+The tag works inline, inside a sentence, and as a block around whole paragraphs. Write the block form with the opening and closing tags on their own lines.
+
+## Examples
+
+### Inline
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Discharge medication unchanged {% ai %}except for changes documented in the notes; name each change with its reason{% /ai %}.
+```
+
+</Source>
+<Doc>
+
+Discharge medication unchanged <span class="text-muted-foreground italic">except for changes documented in the notes; name each change with its reason</span>.
+
+</Doc>
+</Example>
+
+### Short form
+
+In the MDScribe editor, typing `((…))` turns the text between the double parentheses into an inline `ai` tag. The editor saves it as `{% ai %}…{% /ai %}`. The model also treats `((…))` text left in a template as an instruction.
+
+```markdoc-md
+Chest X-ray: ((list only abnormal findings, comma-separated)).
+```
+
+The editor saves this as:
+
+```markdoc-md
+Chest X-ray: {% ai %}list only abnormal findings, comma-separated{% /ai %}.
+```
+
+## API reference
+
+`ai` has no attributes. Its content is the instruction. It may hold paragraphs, lists, headings, quotes, emphasis and other tags, for example to show the model the shape of the output it wants.
+
+The tag's `prompt` tells the model that text in `{% ai %}…{% /ai %}` and `((…))` is an instruction to follow and never to output.
+
+## Rules
+
+`ai` has no rules of its own. Content outside the node types listed above is reported by Markdoc as the warning `child-invalid`.

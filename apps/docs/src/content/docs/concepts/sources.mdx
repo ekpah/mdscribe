@@ -1,0 +1,73 @@
+---
+title: Sources
+description: Where information lives. A source URI on a field says where its value can be read; the same kind of URI on a cite says where text came from.
+sidebar:
+  order: 4
+---
+
+A **source** is a URI that names where information lives: a FHIR expression over the patient's record, an uploaded file, a text input, a web page. markdoc-md uses source URIs in two places.
+
+| Use | Attribute | Meaning |
+| --- | --- | --- |
+| **Field source** | `source` on `info` and `switch` | "This value can be read from here." Metadata for the host; the renderer does not fetch it |
+| **Citation** | `source` or `citations` on [`cite`](/tags/cite) | "This text came from here." Clicking the text hands the source to the host |
+
+## Source schemes
+
+A citation source must use one of these forms. Anything else is reported as `citation-source-invalid`.
+
+| Form | Points to |
+| --- | --- |
+| `mdscribe://file/<id>` | A file in the host's file context, such as an uploaded spirometry report. The id is one URI path segment |
+| `mdscribe://input/<id>` | A text input or an immutable text snapshot, such as the clinician's notes |
+| `fhir://<FHIRPath>` | The result of a non-empty FHIRPath expression on the patient's FHIR Bundle |
+| `https://…` | An external page such as a guideline. `http:` URLs and URLs with a user name or password are rejected |
+
+A citation source must parse as a URI and is at most 8,192 characters long. For a `fhir://` citation, write the expression without spaces: `fhir://Observation.where(code.coding.code='20150-9').last()` is valid, the same expression with spaces around `=` is not.
+
+**Locators go in the fragment** (`#…`). The part before it is the identity of the source; the fragment narrows it. These fragments are reserved:
+
+| Fragment | For | Meaning |
+| --- | --- | --- |
+| `#page=<page>&bbox=<x>,<y>,<width>,<height>` | `mdscribe://file/…` | A box on a page; pages start at 1 |
+| `#char=<start>,<end>` | `mdscribe://input/…` | A character range, end exclusive |
+| `#path=<path>` | `fhir://…` | A subpath for a custom FHIR resolver |
+| any fragment | `https://…` | Passed on to the page |
+
+The built-in file and input resolvers locate a cite's `quote` and do not apply `page`, `bbox` or `char` yet. Store a fragment when the host has a resolver that reads it, and add a `quote` when the built-in resolvers should find the passage.
+
+The scheme picks a resolver; it never makes the browser navigate. How a host stores files and inputs behind `mdscribe://` is up to the host.
+
+## FHIR field sources
+
+A `fhir://` field source holds one FHIRPath expression. The host evaluates it over every resource in the patient's Bundle, nested Bundles included. Start from a resource type and end at a single value:
+
+```markdoc-md
+{% info "sex" source="fhir://Patient.gender" /%}
+{% info "fev1" type="number" unit="l" label="FEV1" source="fhir://Observation.where(code.coding.code = '20150-9').last().value.value" /%}
+{% info "eos" type="number" unit="/µl" label="Eosinophils" source="fhir://Observation.where(code.coding.code = '711-2').last().value.value" /%}
+{% info "spo2" type="number" unit="%" label="SpO2" source="fhir://Observation.where(code.coding.code = '59408-5').last().value.value" /%}
+{% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').last().value.value" /%}
+{% switch "copd" type="boolean" source="fhir://Condition.where(code.coding.code = '13645005').exists()" %}
+{% case "true" %}Known COPD.{% /case %}
+{% case "false" %}No COPD on record.{% /case %}
+{% /switch %}
+```
+
+The renderer never reads these expressions. A host that has the Bundle calls `resolveMarkdocSources(template, { fhir: bundle })` from `markdoc-md/sources` and passes the returned `values` to the renderer like any other values. Each sourced `info` and `switch` gives one of these results:
+
+| Result | What happens |
+| --- | --- |
+| Exactly one string, number or boolean | It becomes the variable's value in `values` |
+| Nothing | The variable is left out of `values` |
+| Several values | Left out, with the diagnostic `multiple-results` |
+| An object, such as a whole resource | Left out, with `unsupported-result` |
+| An expression that fails | Left out, with `evaluation-error` |
+| `fhir://` with no expression | Left out, with `invalid-source` |
+| No Bundle given | Left out, with `missing-context` |
+| A scheme other than `fhir://` | Left out, with `unsupported-source` |
+| The variable's mentions conflict | Left out, with `invalid-template` |
+
+These diagnostics come back from `resolveMarkdocSources` next to `values`. They do not block saving a template.
+
+All mentions of a variable must agree on `source`, like on `unit` or `description`; a conflict is `variable-settings-conflict`. An array `condition` cannot carry a `source`: put it on each member's `info`.

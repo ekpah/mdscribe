@@ -1,0 +1,54 @@
+---
+/**
+ * A tag example in the shadcn style: a Preview tab with the rendered result
+ * and a Code tab with the template. The preview is the default slot; the
+ * template goes in a `code` slot as a fenced `markdoc-md` block.
+ *
+ *   <Example>
+ *     <Source slot="code">
+ *
+ *     ```markdoc-md
+ *     {% info "weight" /%}
+ *     ```
+ *
+ *     </Source>
+ *     <Doc>…</Doc>
+ *   </Example>
+ */
+import { TabItem, Tabs } from "@/components/ui/tabs";
+import { cn } from "@/lib/cn";
+
+interface Props {
+	/** Puts the preview on a narrow column, as on a phone or beside a letter. */
+	narrow?: boolean;
+	/** Names the case, such as a stress case: "Value far above the axis". */
+	title?: string;
+	/** One line on what the case tests. */
+	note?: string;
+}
+
+const { narrow = false, title, note } = Astro.props;
+---
+
+{
+	title && (
+		<div class="mt-8 -mb-2" data-slot="markdoc-md-example-title">
+			<div class="font-medium">{title}</div>
+			{note && <div class="text-sm text-muted-foreground">{note}</div>}
+		</div>
+	)
+}
+<Tabs class="markdoc-md-example" data-slot="markdoc-md-example">
+	<TabItem label="Preview">
+		<div
+			class="flex min-h-48 items-center justify-center rounded-(--nb-radius) border border-border bg-muted p-4 sm:p-8 [background-image:radial-gradient(var(--nb-border-strong)_0.5px,transparent_0.5px)] [background-size:14px_14px]"
+		>
+			<div class={cn("w-full", narrow ? "max-w-sm" : "max-w-2xl")}>
+				<slot />
+			</div>
+		</div>
+	</TabItem>
+	<TabItem label="Code">
+		<slot name="code" />
+	</TabItem>
+</Tabs>

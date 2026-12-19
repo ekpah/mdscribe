@@ -1,0 +1,151 @@
+---
+title: calc
+description: Computes scores and derived values from other values. Nobody types or generates a score.
+sidebar:
+  order: 5
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Mean arterial pressure {% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" unit="mmHg" round=0 renderUnit=true /%}
+```
+
+</Source>
+<div class="grid gap-3 sm:grid-cols-2">
+<Doc caption="bp_sys = 142, bp_dia = 86">
+
+Mean arterial pressure <V kind="calc">105 mmHg</V>
+
+</Doc>
+<Doc caption="bp_dia missing">
+
+Mean arterial pressure <V kind="calc">… mmHg</V>
+
+</Doc>
+</div>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% calc "name" formula="[a] + [b]" /%}
+```
+
+`calc` evaluates its formula and shows the result. Until every variable in the formula has a value it shows `…`, never a wrong number. Names a formula uses but nobody declared become number inputs.
+
+## Examples
+
+### A score from choices and thresholds
+
+Item scores add up. Comparisons such as `[age] >= 65` evaluate to 1 or 0, so thresholds become points. Boolean switches count 1 or 0, and enum switches contribute their case `value`.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+CAT {% calc "cat" label="CAT" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points
+```
+
+</Source>
+<Doc caption="cough 3, phlegm 4, chest 2, breath 4, activity 3, confidence 1, sleep 2, energy 3">
+
+CAT <V kind="calc">22</V> points
+
+</Doc>
+</Example>
+
+### Derived values
+
+Several values derived from the same measurements. Each calc rounds its own result.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% calc "pack_years" label="Pack-years" formula="[cigs_per_day] * [smoking_years] / 20" round=0 /%} pack-years.
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%},
+{% calc "fev1_pct" label="FEV1 % predicted" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted,
+FEV1/FVC {% calc "fev1_fvc" label="FEV1/FVC" formula="[fev1] / [fvc]" round=2 /%}.
+```
+
+</Source>
+<Doc>
+
+<V kind="calc">40</V> pack-years.
+FEV1 <V>1.25 l</V>, <V kind="calc">45 %</V> of predicted, FEV1/FVC <V kind="calc">0.52</V>.
+
+</Doc>
+</Example>
+
+### A change since last time
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+CRP at discharge {% info "crp_discharge" type="number" unit="mg/l" renderUnit=true /%}
+(on admission {% info "crp" type="number" unit="mg/l" label="admission" /%},
+change {% calc "crp_delta" formula="[crp_discharge] - [crp]" unit="mg/l" round=0 renderUnit=true /%})
+```
+
+</Source>
+<Doc>
+
+CRP at discharge <V>9 mg/l</V> (on admission <V>48</V>, change <V kind="calc">-39 mg/l</V>)
+
+</Doc>
+</Example>
+
+## Formulas
+
+| Syntax | Meaning |
+| --- | --- |
+| `[fev1]` | The value of `fev1`. Names use ASCII letters, digits and `_` |
+| `+ - * /`, `^`, `( )` | Arithmetic, power, grouping |
+| `>= > <= < = !=` | Comparisons: 1 if true, 0 if false |
+| `PI`, `E` | Constants, never inputs |
+| `sqrt(x)`, `log(x)`, `round(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, … | Functions of JavaScript's `Math` |
+| `ifElse(test, a, b)` | `a` if `test` is not 0, else `b` |
+
+| Input | Value in a formula |
+| --- | --- |
+| `info type="number"` | The number |
+| Boolean `switch` | 1 or 0 |
+| Enum `switch` | The chosen case's `value` |
+| Another `calc` | Its rounded result |
+| An undeclared name | A number input of its own |
+
+## Rounding
+
+`round` on a calc is part of the variable: the result is rounded **before** anything else reads it. `1/3` with `round=2` publishes `0.33`; a dependent `[q] * 100` gives `33`, and a condition compares against `0.33`. Display rounding on an `info` that shows the calc does not change what is published.
+
+## Overrides
+
+A non-empty value stored under the calc's name replaces the formula's result and is rounded the same way. Clearing it restores the formula.
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required | The result's variable name |
+| `formula` | formula | required | The expression. Shared by every mention |
+| `round` | 0–100 · `false` | `2` | Decimal places of the published result. Shared |
+| `unit` | string | – | Unit of the result. Shared |
+| `label` | string | – | Short name for inputs and display tags. Shared |
+| `description` | string | – | What the value means |
+| `source` | string | – | Source metadata. The renderer does not fetch it |
+| `renderUnit` | boolean | `false` | Print `unit` after the result |
+
+Children: optional `info` and `switch` tags that declare the formula's inputs with their units, sources and case values; they are not shown.
+
+Every calc is evaluated globally, also inside cases that are not selected. Non-finite results such as a division by zero stay empty and show `…`.
+
+## Rules
+
+- A formula that does not parse is `calc-formula-invalid`. An empty `primary` is `calc-primary-invalid`. Both are `markdoc-schema` diagnostics.
+- A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
+- Cycles (`[a]` needs `[b]` needs `[a]`) are `calc-cycle`.
+- A text or date field in a formula is `calc-variable-not-numeric`. An enum switch in a formula with a case key that has no `value` is `calc-case-values-missing`.
+- Mentions of one calc that disagree on `formula`, `round`, `unit` or `label` are `variable-settings-conflict`.

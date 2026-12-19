@@ -75,7 +75,6 @@ export default defineConfig({
 		"**/packages/design-system/components/ui/**",
 		"**/packages/design-system/lib/**",
 		"**/packages/design-system/hooks/**",
-		"**/apps/docs/**/*.json",
 		"**/.react-email/**",
 	],
 });
