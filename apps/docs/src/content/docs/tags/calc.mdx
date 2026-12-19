@@ -21,7 +21,7 @@ Mean arterial pressure <V kind="calc">105 mmHg</V>
 </Doc>
 <Doc caption="bp_dia missing">
 
-Mean arterial pressure <V kind="calc">… mmHg</V>
+Mean arterial pressure <V kind="calc" empty />
 
 </Doc>
 </div>
@@ -39,7 +39,7 @@ Mean arterial pressure <V kind="calc">… mmHg</V>
 
 ### A score from choices and thresholds
 
-Item scores add up. Comparisons such as `[age] >= 65` evaluate to 1 or 0, so thresholds become points. Boolean switches count 1 or 0, and enum switches contribute their case `value`.
+Item scores add up. Comparisons evaluate to 1 or 0, so thresholds become points. Boolean switches count 1 or 0, and enum switches contribute their case `value`.
 
 <Example>
 <Source slot="code">
@@ -58,7 +58,7 @@ CAT <V kind="calc">22</V> points
 
 ### Derived values
 
-Several values derived from the same measurements. Each calc rounds its own result.
+A calc can read another calc. Each one rounds its own result.
 
 <Example>
 <Source slot="code">
@@ -74,7 +74,7 @@ FEV1/FVC {% calc "fev1_fvc" label="FEV1/FVC" formula="[fev1] / [fvc]" round=2 /%
 <Doc>
 
 <V kind="calc">40</V> pack-years.
-FEV1 <V>1.25 l</V>, <V kind="calc">45 %</V> of predicted, FEV1/FVC <V kind="calc">0.52</V>.
+FEV1 <V origin="source">1.25 l</V>, <V kind="calc">45 %</V> of predicted, FEV1/FVC <V kind="calc">0.52</V>.
 
 </Doc>
 </Example>
@@ -93,7 +93,7 @@ change {% calc "crp_delta" formula="[crp_discharge] - [crp]" unit="mg/l" round=0
 </Source>
 <Doc>
 
-CRP at discharge <V>9 mg/l</V> (on admission <V>48</V>, change <V kind="calc">-39 mg/l</V>)
+CRP at discharge <V origin="source">9 mg/l</V> (on admission <V origin="source">48</V>, change <V kind="calc">−39 mg/l</V>)
 
 </Doc>
 </Example>
@@ -102,12 +102,11 @@ CRP at discharge <V>9 mg/l</V> (on admission <V>48</V>, change <V kind="calc">-3
 
 | Syntax | Meaning |
 | --- | --- |
-| `[fev1]` | The value of `fev1`. Names use ASCII letters, digits and `_` |
+| `[fev1]` | The value of `fev1`. Brackets allow any name |
 | `+ - * /`, `^`, `( )` | Arithmetic, power, grouping |
-| `>= > <= < = !=` | Comparisons: 1 if true, 0 if false |
+| `>= > <= < =` | Comparisons: 1 if true, 0 if false |
 | `PI`, `E` | Constants, never inputs |
-| `sqrt(x)`, `log(x)`, `round(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, … | Functions of JavaScript's `Math` |
-| `ifElse(test, a, b)` | `a` if `test` is not 0, else `b` |
+| `sqrt(x)`, `log(x)`, `round(x)`, `min(a, b)`, `max(a, b)`, … | Math functions |
 
 | Input | Value in a formula |
 | --- | --- |
@@ -123,7 +122,7 @@ CRP at discharge <V>9 mg/l</V> (on admission <V>48</V>, change <V kind="calc">-3
 
 ## Overrides
 
-A non-empty value stored under the calc's name replaces the formula's result and is rounded the same way. Clearing it restores the formula.
+A non-empty explicit value under the calc's name replaces the formula's result and is rounded the same way. Clearing it restores the formula. Hosts decide how manual and agent values combine into explicit values; a manual value always wins.
 
 ## API reference
 
@@ -132,20 +131,15 @@ A non-empty value stored under the calc's name replaces the formula's result and
 | `primary` | string | required | The result's variable name |
 | `formula` | formula | required | The expression. Shared by every mention |
 | `round` | 0–100 · `false` | `2` | Decimal places of the published result. Shared |
-| `unit` | string | – | Unit of the result. Shared |
+| `unit` | string | – | Unit of the result |
 | `label` | string | – | Short name for inputs and display tags. Shared |
 | `description` | string | – | What the value means |
-| `source` | string | – | Source metadata. The renderer does not fetch it |
 | `renderUnit` | boolean | `false` | Print `unit` after the result |
 
-Children: optional `info` and `switch` tags that declare the formula's inputs with their units, sources and case values; they are not shown.
-
-Every calc is evaluated globally, also inside cases that are not selected. Non-finite results such as a division by zero stay empty and show `…`.
+Children: optional `info` tags that declare the formula's inputs with their units and sources; they are not shown.
 
 ## Rules
 
-- A formula that does not parse is `calc-formula-invalid`. An empty `primary` is `calc-primary-invalid`. Both are `markdoc-schema` diagnostics.
-- A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
-- Cycles (`[a]` needs `[b]` needs `[a]`) are `calc-cycle`.
-- A text or date field in a formula is `calc-variable-not-numeric`. An enum switch in a formula with a case key that has no `value` is `calc-case-values-missing`.
-- Mentions of one calc that disagree on `formula`, `round`, `unit` or `label` are `variable-settings-conflict`.
+- Every named calc is evaluated globally, also inside cases that are not selected.
+- Cycles (`[a]` needs `[b]` needs `[a]`) are `calc-cycle`. Text or date inputs are `calc-variable-not-numeric`.
+- Non-finite results such as a division by zero stay empty.

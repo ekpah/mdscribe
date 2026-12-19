@@ -10,7 +10,7 @@ sidebar:
 
 ```markdoc-md
 Hypoxaemia with compensated hypercapnia.
-{% details summary="Blood gas on admission, room air" open=true %}
+{% details summary="Blood gas on admission, room air" %}
 pH {% info "ph" type="number" round=2 /%}, pCO₂ {% info "pco2" type="number" unit="mmHg" renderUnit=true /%}, pO₂ {% info "po2" type="number" unit="mmHg" renderUnit=true /%}, HCO₃⁻ {% info "hco3" type="number" unit="mmol/l" renderUnit=true /%}
 {% /details %}
 ```
@@ -20,9 +20,9 @@ pH {% info "ph" type="number" round=2 /%}, pCO₂ {% info "pco2" type="number" u
 
 Hypoxaemia with compensated hypercapnia.
 
-<details open>
-<summary class="cursor-pointer">Blood gas on admission, room air</summary>
-<p>pH <V>7.36</V>, pCO₂ <V>49 mmHg</V>, pO₂ <V>54 mmHg</V>, HCO₃⁻ <V>27 mmol/l</V></p>
+<details open class="mt-2 rounded-md border border-border px-3 py-2">
+<summary class="cursor-pointer font-medium">Blood gas on admission, room air</summary>
+<p class="mt-2">pH <V origin="source">7.36</V>, pCO₂ <V origin="source">49 mmHg</V>, pO₂ <V origin="source">54 mmHg</V>, HCO₃⁻ <V origin="source">27 mmol/l</V></p>
 </details>
 
 </Doc>
@@ -36,43 +36,11 @@ Hypoxaemia with compensated hypercapnia.
 {% /details %}
 ```
 
-`details` folds content behind a summary line, like GitHub's collapsed sections. It renders native `<details>` and `<summary>` elements, so it opens without JavaScript. The summary uses the body font, so it reads like one more line of text.
-
-Write the tag in block form, with the opening and closing tags on their own lines. A section written directly below or above a line, without a blank line between them, continues those lines without a gap. This lets a run of lines mix plain lines and lines that open:
-
-<Example>
-<Source slot="code">
-
-```markdoc-md
-08 Dec 2026 admitted, SpO₂ 86 % on room air
-{% details summary="08–12 Dec 2026 treatment" %}
-Controlled oxygen 2 l/min, prednisolone 40 mg, amoxicillin/clavulanate
-{% /details %}
-13 Dec 2026 discharged on room air
-```
-
-</Source>
-<Doc>
-
-<div>08 Dec 2026 admitted, SpO₂ 86 % on room air</div>
-<details>
-<summary class="cursor-pointer">08–12 Dec 2026 treatment</summary>
-<div>Controlled oxygen 2 l/min, prednisolone 40 mg, amoxicillin/clavulanate</div>
-</details>
-<div>13 Dec 2026 discharged on room air</div>
-
-</Doc>
-</Example>
-
-The body accepts rich Markdown, nested `details` and template tags. Fields inside are ordinary inputs and are found even while the section is collapsed. A collapsed section is hidden from the rendered layout, so a host that copies or prints rendered HTML must expand sections first.
+`details` folds content behind a summary line. The fields inside are ordinary inputs and are filled like any other. When copied, the content is included in full; collapsing is a reading aid, not a way to hide values.
 
 ## API reference
 
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
-| `summary` | string | `"Details"` | The always-visible line |
+| `summary` | string | required | The always-visible line |
 | `open` | boolean | `false` | Start expanded |
-
-## Rules
-
-- `tag-placement-invalid`: the tag is written inline, such as `{% details %}Text{% /details %}` inside a line.

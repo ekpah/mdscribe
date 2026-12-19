@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: "markdoc-md is a template language for medicine. Write a clinical document once, fill its typed values for each patient, and cite the text that needs evidence."
+description: "markdoc-md is a template language for medicine, for humans and agents alike. Write a clinical document once, let people, records and agents fill it, and trace every value to its source."
 sidebar:
   order: 0
 ---
 
-A markdoc-md template is a clinical document written once: its fixed text, the values it needs, the type of each value, where a value can be read, and the rules that derive everything else. From it, MDScribe builds a finished letter, an input form, working views for the clinician and the list of values a person or the AI fills.
+A markdoc-md template is a clinical document written once: its fixed text, the values it needs, the type of each value, where each value can come from, and the rules that derive everything else. From it, markdoc-md builds a finished letter, a form, a working view for the clinician and the list of open values an agent fills.
 
 <Example>
 <Source slot="code">
@@ -17,7 +17,7 @@ FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="fhir://Observ
 CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points,
 {% info "exac_count" type="number" /%} exacerbations in the last 12 months, {% info "exac_hosp" type="number" /%} of them hospitalised:
 GOLD group {% condition ["exac_count", "exac_hosp", "cat"] %}{% case gte=[2, null, null] %}E{% /case %}{% case gte=[null, 1, null] %}E{% /case %}{% case gte=[null, null, 10] %}B{% /case %}{% case default=true %}A{% /case %}{% /condition %}.
-{% cite source="mdscribe://input/ed-notes" quote="purulent sputum for three days" %}Purulent sputum for three days before admission{% /cite %}.
+{% cite source="audio://admission" quote="the green phlegm started three days ago" %}Purulent sputum for three days before admission{% /cite %}.
 Maintenance therapy {% switch "therapy" %}{% case "continue" %}continued unchanged{% /case %}{% case "triple" %}escalated from LAMA + LABA to triple therapy{% /case %}{% /switch %}.
 {% /section %}
 ```
@@ -25,35 +25,35 @@ Maintenance therapy {% switch "therapy" %}{% case "continue" %}continued unchang
 </Source>
 <Doc title="Assessment">
 
-COPD <V kind="condition">GOLD 3</V>, FEV1 <V>1.25 l</V>, <V kind="calc">45 %</V> of predicted.
-CAT <V kind="calc">22</V> points, <V>2</V> exacerbations in the last 12 months, <V>1</V> of them hospitalised: GOLD group <V kind="condition">E</V>.
+COPD <V kind="condition">GOLD 3</V>, FEV1 <V origin="source">1.25 l</V>, <V kind="calc">45 %</V> of predicted.
+CAT <V kind="calc">22</V> points, <V origin="agent">2</V> exacerbations in the last 12 months, <V origin="agent">1</V> of them hospitalised: GOLD group <V kind="condition">E</V>.
 <span class="underline decoration-dotted decoration-orange-500 underline-offset-4">Purulent sputum for three days before admission</span>.
-Maintenance therapy <V kind="switch">escalated from LAMA + LABA to triple therapy</V>.
+Maintenance therapy <V kind="switch" origin="manual">escalated from LAMA + LABA to triple therapy</V>.
 
 </Doc>
 </Example>
 
-Each chip is a value. Its colour says which tag produced it: <V>info</V>, <V kind="switch">switch</V>, <V kind="condition">condition</V> or <V kind="calc">calc</V>. The CAT score, the FEV1 percentage and the GOLD grade are computed by the template itself. The dotted sentence is cited: clicking it opens the ED notes with the quoted passage highlighted.
+Each chip is a value. Its colour says which tag produced it, and its dot says who filled it: <V origin="source">a source</V> such as the patient record, <V origin="agent">an agent</V> or <V origin="manual">a person</V>. Values without a dot, like the CAT score and the GOLD grade, are computed by the template itself. The dotted sentence is cited: clicking it plays the passage from the admission conversation.
 
 ## Why a template language
 
-An AI model can write a discharge letter from scratch, but then every sentence is a claim to check. A markdoc-md template keeps the reviewed parts fixed and leaves only typed values open, so whoever fills it, a person or the AI, has little to get wrong.
+An AI agent can write a discharge letter from scratch, but then every sentence is a claim to check. A markdoc-md template keeps the reviewed parts fixed and leaves only typed values open, so whoever fills it, a person or an agent, has little to get wrong.
 
 | Part of the document | Written by | Why |
 | --- | --- | --- |
 | Wording, structure, guideline text | The template author, once | Reviewed text stays reviewed text |
-| Values already in the record | Read from a declared [source](/concepts/sources), such as FHIR | The expression is written once, in the template |
+| Values already in the record | [Sources](/concepts/sources), such as FHIR | Declared once, read for every patient |
 | Scores, derived values, classifications | [`calc`](/tags/calc) and [`condition`](/tags/condition) | Code calculates; nobody types or generates a score |
-| Choices, numbers, findings | Whoever fills the template | Typed, so each one is quick to fill and to check |
-| Free text where it is wanted | The AI, following an [`ai`](/tags/ai) instruction | The instruction guides the wording and is never part of the letter |
+| Choices, numbers, findings | Whoever fills the template | Typed and constrained, so each one is quick to fill and to check |
+| Free text where it is wanted | An agent or a person, in an [`ai`](/tags/ai) field | Marked, so readers know where prose was added |
 
 ## Principles
 
 - **Values, not prose.** Fillers fill typed variables. The text around them is the template's, and a filler cannot change it.
 - **Code computes.** Scores, units, rounding and thresholds are evaluated by markdoc-md, the same way every time.
-- **Fillable by design.** Every value says its type, its choices and, when declared, its description and source, so a person or the AI fills it fast. See [Fillable by design](/concepts/filling).
-- **Text can be cited.** A [`cite`](/tags/cite) links text to the excerpts that support it, such as a quote in an uploaded file or in the notes.
-- **One template, many surfaces.** The same file yields the input form, the letter, the clinician's working views, the variable contracts and the validation rules.
+- **Fillable by design.** Every open value says its type, its allowed answers and where it may already exist, so a person or an agent fills it fast. See [Fillable by design](/concepts/filling).
+- **Every value is traceable.** A value carries its origin and its citations, down to a page box in a scan or a second in a recording.
+- **One template, many surfaces.** The same file yields the input form, the letter, the clinician's working views, the contract a filler reads and the validation rules.
 - **Hosts own code, templates own content.** A template can only use tags its host registered, so a shared template never brings in code.
 
 ## Where to go next
@@ -66,7 +66,7 @@ An AI model can write a discharge letter from scratch, but then every sentence i
     Read about [variables](/concepts/values), [types](/concepts/values#types), [attributes](/concepts/tags) and [sources](/concepts/sources).
   </Card>
   <Card title="Fillable by design" icon="ph:lightning">
-    See what a person or the AI gets when it [fills a template](/concepts/filling), and what it returns.
+    See what a person or an agent gets when it [fills a template](/concepts/filling), and what it returns.
   </Card>
   <Card title="Tags" icon="ph:tag">
     Browse [every tag](/tags) with live previews and attribute references.

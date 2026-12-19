@@ -1,73 +1,87 @@
 ---
 title: Sources
-description: Where information lives. A source URI on a field says where its value can be read; the same kind of URI on a cite says where text came from.
+description: Where values come from. A source URI on a field says where its value can be read; the same URIs cite where text came from.
 sidebar:
   order: 4
 ---
 
-A **source** is a URI that names where information lives: a FHIR expression over the patient's record, an uploaded file, a text input, a web page. markdoc-md uses source URIs in two places.
+A **source** is a URI that names where information lives: a FHIR resource, a recording, a scanned page, a text input, a web page. markdoc-md uses source URIs in two places.
 
 | Use | Attribute | Meaning |
 | --- | --- | --- |
-| **Field source** | `source` on `info` and `switch` | "This value can be read from here." Metadata for the host; the renderer does not fetch it |
-| **Citation** | `source` or `citations` on [`cite`](/tags/cite) | "This text came from here." Clicking the text hands the source to the host |
+| **Field source** | `source` on `info`, `switch`, `list` | "Read this value from here." A resolver fills the field before anyone is asked |
+| **Citation** | `source` or `citations` on [`cite`](/tags/cite), and on every filled value | "This came from here." Clicking it opens the evidence |
+
+A field source becomes a citation automatically: when a FHIR expression fills `fev1`, the value is cited with the exact `Observation` it came from.
 
 ## Source schemes
 
-A citation source must use one of these forms. Anything else is reported as `citation-source-invalid`.
-
-| Form | Points to |
-| --- | --- |
-| `mdscribe://file/<id>` | A file in the host's file context, such as an uploaded spirometry report. The id is one URI path segment |
-| `mdscribe://input/<id>` | A text input or an immutable text snapshot, such as the clinician's notes |
-| `fhir://<FHIRPath>` | The result of a non-empty FHIRPath expression on the patient's FHIR Bundle |
-| `https://…` | An external page such as a guideline. `http:` URLs and URLs with a user name or password are rejected |
-
-A citation source must parse as a URI and is at most 8,192 characters long. For a `fhir://` citation, write the expression without spaces: `fhir://Observation.where(code.coding.code='20150-9').last()` is valid, the same expression with spaces around `=` is not.
-
-**Locators go in the fragment** (`#…`). The part before it is the identity of the source; the fragment narrows it. These fragments are reserved:
-
-| Fragment | For | Meaning |
+| Scheme | Form | Points to |
 | --- | --- | --- |
-| `#page=<page>&bbox=<x>,<y>,<width>,<height>` | `mdscribe://file/…` | A box on a page; pages start at 1 |
-| `#char=<start>,<end>` | `mdscribe://input/…` | A character range, end exclusive |
-| `#path=<path>` | `fhir://…` | A subpath for a custom FHIR resolver |
-| any fragment | `https://…` | Passed on to the page |
+| `fhir` | `fhir://<FHIRPath>` | The result of a FHIRPath expression on the patient's bundle. Used as a field source |
+| `fhir` | `fhir://<Type>/<id>` | One FHIR resource, such as `fhir://Observation/spiro-14`. Used as a citation |
+| `audio` | `audio://<recording>#t=3,4.8` | A passage of a recording, by time |
+| `ocr` | `ocr://<upload>#page=2&bbox=10,20,30,40` | A region on a scanned or uploaded page |
+| `input` | `input://<id>#char=120,182` | A range in a text input, such as the clinician's notes |
+| `https` | `https://…` | An external page such as a guideline. `http:` and URLs with credentials are rejected |
 
-The built-in file and input resolvers locate a cite's `quote` and do not apply `page`, `bbox` or `char` yet. Store a fragment when the host has a resolver that reads it, and add a `quote` when the built-in resolvers should find the passage.
+**Locators go in the fragment** (`#…`). The part before it is the stable identity of the source; the fragment narrows it to a page, a box, a time range or a character range.
 
-The scheme picks a resolver; it never makes the browser navigate. How a host stores files and inputs behind `mdscribe://` is up to the host.
+**Schemes are registered by the host.** Each context plugin of an application (audio, documents, the patient record) registers its scheme and a view that opens it. A template or an agent can only use registered schemes, so a citation can never point somewhere the host does not know how to show.
 
 ## FHIR field sources
 
-A `fhir://` field source holds one FHIRPath expression. The host evaluates it over every resource in the patient's Bundle, nested Bundles included. Start from a resource type and end at a single value:
+A `fhir://` source holds one FHIRPath expression, evaluated over every resource in the patient's bundle. Start from a resource type and end at a single scalar:
 
 ```markdoc-md
 {% info "sex" source="fhir://Patient.gender" /%}
-{% info "fev1" type="number" unit="l" label="FEV1" source="fhir://Observation.where(code.coding.code = '20150-9').last().value.value" /%}
-{% info "eos" type="number" unit="/µl" label="Eosinophils" source="fhir://Observation.where(code.coding.code = '711-2').last().value.value" /%}
-{% info "spo2" type="number" unit="%" label="SpO2" source="fhir://Observation.where(code.coding.code = '59408-5').last().value.value" /%}
-{% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').last().value.value" /%}
-{% switch "copd" type="boolean" source="fhir://Condition.where(code.coding.code = '13645005').exists()" %}
-{% case "true" %}Known COPD.{% /case %}
-{% case "false" %}No COPD on record.{% /case %}
-{% /switch %}
+{% info "fev1" type="number" unit="l" label="FEV1" source="fhir://Observation.where(code.coding.code = '20150-9').sort(effectiveDateTime).last().value.value" /%}
+{% info "eos" type="number" unit="/µl" label="Eosinophils" source="fhir://Observation.where(code.coding.code = '711-2').sort(effectiveDateTime).last().value.value" /%}
+{% info "spo2" type="number" unit="%" label="SpO2" source="fhir://Observation.where(code.coding.code = '59408-5').sort(effectiveDateTime).last().value.value" /%}
+{% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').sort(effectiveDateTime).last().value.value" /%}
+{% switch "copd" type="boolean" source="fhir://Condition.where(code.coding.code = '13645005').exists()" %}…{% /switch %}
 ```
-
-The renderer never reads these expressions. A host that has the Bundle calls `resolveMarkdocSources(template, { fhir: bundle })` from `markdoc-md/sources` and passes the returned `values` to the renderer like any other values. Each sourced `info` and `switch` gives one of these results:
 
 | Result | What happens |
 | --- | --- |
-| Exactly one string, number or boolean | It becomes the variable's value in `values` |
-| Nothing | The variable is left out of `values` |
-| Several values | Left out, with the diagnostic `multiple-results` |
-| An object, such as a whole resource | Left out, with `unsupported-result` |
-| An expression that fails | Left out, with `evaluation-error` |
-| `fhir://` with no expression | Left out, with `invalid-source` |
-| No Bundle given | Left out, with `missing-context` |
-| A scheme other than `fhir://` | Left out, with `unsupported-source` |
-| The variable's mentions conflict | Left out, with `invalid-template` |
+| Exactly one string, number or boolean | The field is filled with origin `source` and cited with the resource it came from |
+| Nothing | The field stays open for the next filler |
+| Several values, or an object | The field stays open and a diagnostic says why |
+| An invalid expression | The template does not save |
 
-These diagnostics come back from `resolveMarkdocSources` next to `values`. They do not block saving a template.
+### Sources for lists
 
-All mentions of a variable must agree on `source`, like on `unit` or `description`; a conflict is `variable-settings-conflict`. An array `condition` cannot carry a `source`: put it on each member's `info`.
+A [`list`](/tags/list) source returns a collection. Each item becomes an entry, and the entry's field sources are read relative to that item:
+
+```markdoc-md
+{% list "fev1_history" label="FEV1 value" source="fhir://Observation.where(code.coding.code = '20150-9').sort(effectiveDateTime)" %}
+- {% info "date" type="date" source="fhir://effectiveDateTime" /%}: {% info "value" type="number" unit="l" source="fhir://value.value" /%} l
+{% /list %}
+```
+
+## Precedence
+
+When a field gets values from more than one place, the stronger origin wins:
+
+<Fields
+  items={[
+    { name: "1 · person", type: "manual", value: "Always wins; the original stays visible", origin: "manual" },
+    { name: "2 · source", type: "record", value: "Replaces values an agent filled", origin: "source" },
+    { name: "3 · agent", type: "agent", value: "Fills what is still open", origin: "agent" },
+  ]}
+/>
+
+A sourced field stays **editable**: scans have OCR errors and records go stale. A manual correction shows both values, for example a heart rate of "manual · FHIR: 112" when the clinician corrects the triage value. A field filled from a source is no longer open, so other fillers leave it alone.
+
+## Provenance
+
+Every filled value records its origin (`manual`, `source`, `agent`, `computed`) and its citations. A value read from a scanned spirometry report carries the chain all the way back:
+
+```text
+fev1 = 1.25 l
+  origin: source   rule: fhir://Observation.where(code.coding.code = '20150-9')…
+  cites:  fhir://Observation/spiro-14    FEV1 · LOINC 20150-9 · 2026-09-14
+          ocr://spirometry-2026-09.pdf#page=1&bbox=112,640,380,668
+```
+
+The clinician clicks the value and sees the rule that chose it, the resource, and the highlighted row on the original PDF.

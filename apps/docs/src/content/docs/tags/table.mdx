@@ -39,10 +39,10 @@ sidebar:
 <table class="w-full text-sm">
 <thead><tr><th class="text-left">Blood gas, room air</th><th class="text-left">Admission</th><th class="text-left">Discharge</th></tr></thead>
 <tbody>
-<tr><td>pH</td><td><V>7.36</V></td><td><V>7.39</V></td></tr>
-<tr><td>pCO₂</td><td><V>49 mmHg</V></td><td><V>46 mmHg</V></td></tr>
-<tr><td>pO₂</td><td><V>54 mmHg</V></td><td><V>66 mmHg</V></td></tr>
-<tr><td>HCO₃⁻</td><td><V>27 mmol/l</V></td><td><V>27 mmol/l</V></td></tr>
+<tr><td>pH</td><td><V origin="source">7.36</V></td><td><V origin="source">7.39</V></td></tr>
+<tr><td>pCO₂</td><td><V origin="source">49 mmHg</V></td><td><V origin="source">46 mmHg</V></td></tr>
+<tr><td>pO₂</td><td><V origin="source">54 mmHg</V></td><td><V origin="source">66 mmHg</V></td></tr>
+<tr><td>HCO₃⁻</td><td><V origin="source">27 mmol/l</V></td><td><V origin="source">27 mmol/l</V></td></tr>
 <tr><td colspan="3">On admission <V kind="condition">hypoxaemic, oxygen needed</V></td></tr>
 </tbody>
 </table>
@@ -51,7 +51,7 @@ sidebar:
 
 ## Usage
 
-Tables are native Markdoc list tables: `* cell` per cell, `---` between rows. The first row is the header unless the table starts with `---`. Cells may hold inline formatting, line breaks and value tags. The rich editor keeps each cell to one paragraph.
+Tables are Markdoc list tables: `* cell` per cell, `---` between rows. The first row is the header unless the body starts with `---`. Cells hold one paragraph with inline formatting, line breaks and value tags.
 
 ## API reference
 
@@ -60,4 +60,4 @@ Tables are native Markdoc list tables: `* cell` per cell, `---` between rows. Th
 | `{% colspan=n %}` | a cell | Merge with the next `n − 1` cells of the row |
 | `{% rowspan=n %}` | a cell | Merge with the cells below |
 
-With `layout="template"`, tables get portable borders, padding and header styling, also in rich-text copies.
+Tables copy as tables into rich-text targets and as aligned text into plain-text targets.

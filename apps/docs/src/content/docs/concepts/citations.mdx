@@ -1,35 +1,52 @@
 ---
-title: Citations
-description: Text can point to the evidence behind it, with a quote from each source.
+title: Citations and provenance
+description: Every value and every generated sentence can point to the evidence behind it, down to a page box or a second in a recording.
 sidebar:
   order: 6
 ---
 
-A medical document is only as trustworthy as its weakest unchecked claim. markdoc-md keeps evidence attached to text with the [`cite`](/tags/cite) tag: a span of text, the sources that support it and, for each source, a quote.
+A medical document is only as trustworthy as its weakest unchecked claim. markdoc-md keeps evidence attached at two levels.
+
+| Level | Carried by | Example |
+| --- | --- | --- |
+| **Value** | The fill result of each variable | `fev1 = 1.25`, cited with `fhir://Observation/spiro-14` |
+| **Text** | A [`cite`](/tags/cite) tag around a span | "Purulent sputum for three days", cited with a quote from `audio://admission` |
+
+## Citing values
+
+Values carry their citations without any markup. A filler returns them next to the value, and the renderer underlines the value; clicking opens the sources. Origins are shown consistently:
+
+| Origin | Meaning | Shown as |
+| --- | --- | --- |
+| `manual` | Typed or chosen by a person | <V origin="manual">green</V> |
+| `source` | Read from a structured source | <V origin="source">cyan</V> |
+| `agent` | Filled by an automated filler, such as an AI agent or a script | <V origin="agent">orange</V> |
+| `computed` | Calculated by the template | <V kind="calc">amber, no dot</V> |
+
+Computed values cite nothing themselves; their inputs do. A `breakdown` shows which inputs a score was built from.
+
+## Citing text
+
+Some text is generated in places the template allows it, such as an [`ai`](/tags/ai)-instructed paragraph, or written by hand from a source. Wrap it in `cite`:
 
 ```markdoc-md
-{% cite citations=[{source: "mdscribe://file/spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "mdscribe://file/spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
+{% cite citations=[{source: "ocr://spirometry-2026-09.pdf#page=1", quote: "FEV1/FVC 0.52"}, {source: "ocr://spirometry-2026-09.pdf#page=2", quote: "Post-BD FEV1 1.31 l (+60 ml, +5 %)"}] %}airflow obstruction without significant reversibility{% /cite %}
 ```
 
-A cite reads like plain text. Hovering highlights it; holding Command on macOS or Control elsewhere highlights every cite. Copying the letter keeps the words.
-
-## Who writes cites
-
-Cites can be written by hand, but usually the host adds them. MDScribe asks its model for the passages behind the text it generated and wraps each supported span in a `cite`. When the AI suggests a value for a field, MDScribe keeps the citations next to the suggestion; the value itself carries no `cite` markup.
+A cite reads like plain text and is highlighted on hover. Copying the letter drops the markup and keeps the words.
 
 ## How evidence is opened
 
-Clicking a cite calls the renderer's `onCitationSelect` with the list of `{ source, quote }` entries. The host decides how to show them. `resolveCitation` from `markdoc-md/citations` resolves one entry with the context the host gives it:
+The host decides how to show a source. markdoc-md parses the URI and hands it to the view registered for its scheme:
 
-| Source | Resolved to |
+| Scheme | The host shows |
 | --- | --- |
-| `mdscribe://file/<id>` | The file, with the quote located in the document when the host supplies a document resolver |
-| `mdscribe://input/<id>` | The text, with the quote's position in it |
-| `fhir://<FHIRPath>` | The result of the expression on the configured FHIR Bundle, or whatever a custom FHIR resolver returns |
-| `https://…` | The page, which a host should show in a sandboxed, no-referrer iframe |
+| `fhir://Type/id` | The resource as a readable card, then its JSON; and the scan it was derived from, if any |
+| `ocr://…#page=…&bbox=…` | The page with the box highlighted |
+| `audio://…#t=…` | The transcript with the quote marked, and the audio playing from that point |
+| `input://…#char=…` | The text input with the range selected |
+| `https://…` | A link out |
 
-See [Sources](/concepts/sources) for the accepted forms and fragments.
+## Quotes are verbatim
 
-## Quotes
-
-A `quote` is a phrase to find and highlight in the source; at most 4,000 characters. For files and text inputs, matching ignores case, diacritics and differences in whitespace, and handles words hyphenated across line breaks. Finding the quote is best effort: if it is not found, the source still opens, without a highlight.
+A citation's `quote` must appear in its source. Resolvers search for it, tolerate whitespace and line-break differences, and fail loudly otherwise. A filler that cannot quote its evidence does not get to fill the value.

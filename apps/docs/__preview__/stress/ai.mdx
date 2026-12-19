@@ -1,0 +1,76 @@
+<Example title="Very long instruction, empty" note="The placeholder is a whole paragraph of guidance; it must wrap and stay readable.">
+<Source slot="code">
+
+```markdoc-md
+{% ai %}Summarise the hospital course chronologically in at most five sentences, in the past tense and in plain language for the general practitioner. Name every change of medication with its reason, every complication with its treatment, and every pending result with who will follow it up. Do not repeat values already stated in the vital signs or laboratory sections, and do not speculate about causes that are not documented.{% /ai %}
+```
+
+</Source>
+<Doc title="Course">
+<AiText instruction="Summarise the hospital course chronologically in at most five sentences, in the past tense and in plain language for the general practitioner. Name every change of medication with its reason, every complication with its treatment, and every pending result with who will follow it up. Do not repeat values already stated in the vital signs or laboratory sections, and do not speculate about causes that are not documented." />
+</Doc>
+</Example>
+
+<Example title="Two-letter inline instruction" note="A tiny empty inline field must still be visible and clickable.">
+<Source slot="code">
+
+```markdoc-md
+Working diagnosis: ((dx)).
+```
+
+</Source>
+<Doc>
+
+Working diagnosis: <AiText inline instruction="dx" />.
+
+</Doc>
+</Example>
+
+<Example title="Very long written text" note="An agent ignored the length limit; the field grows with it.">
+<Source slot="code">
+
+```markdoc-md
+{% ai %}Summarise the hospital course in at most three sentences.{% /ai %}
+```
+
+</Source>
+<Doc title="Course">
+<AiText instruction="Summarise the hospital course in at most three sentences.">Admitted via the emergency department with decompensated heart failure (NYHA IV, bilateral pleural effusions, peripheral oedema to the knees) after self-discontinuing torasemide three weeks earlier. Treated with intravenous furosemide 2 × 80 mg for four days, then switched to oral torasemide 20 mg; weight fell from 94.2 kg to 86.8 kg and creatinine rose transiently from 1.1 to 1.6 mg/dl before returning to 1.2 mg/dl. On day three a new paroxysm of atrial fibrillation with a rate of 148/min was converted pharmacologically with amiodarone; anticoagulation with apixaban 5 mg twice daily was started after a CHA₂DS₂-VA score of 4. Echocardiography showed an LVEF of 30 % with moderate functional mitral regurgitation, so sacubitril/valsartan and dapagliflozin were introduced and up-titrated as blood pressure allowed. Discharged in a stable condition, ambulant on the ward, with a cardiology appointment in two weeks and a request to the general practitioner to check electrolytes and creatinine within seven days.</AiText>
+</Doc>
+</Example>
+
+<Example title="Several paragraphs and a list" note="Line breaks and a bulleted list written by a person must keep their shape.">
+<Source slot="code">
+
+```markdoc-md
+{% ai %}List the recommendations for the general practitioner.{% /ai %}
+```
+
+</Source>
+<Doc title="Recommendations">
+<AiText instruction="List the recommendations for the general practitioner." origin="manual">
+
+Please check potassium and creatinine within one week.
+
+- Continue apixaban 5 mg twice daily without interruption.
+- Up-titrate sacubitril/valsartan every two weeks if systolic blood pressure stays above 100 mmHg.
+- Daily weights; contact us if weight rises by more than 2 kg in three days.
+
+</AiText>
+</Doc>
+</Example>
+
+<Example title="Long inline text in a sentence" note="An inline field that wraps over several lines must keep its frame on each line.">
+<Source slot="code">
+
+```markdoc-md
+Discharge medication unchanged {% ai %}except for changes documented in the notes; name each change with its reason{% /ai %}.
+```
+
+</Source>
+<Doc>
+
+Discharge medication unchanged <AiText inline instruction="except for changes documented in the notes; name each change with its reason">except for torasemide, increased from 10 to 20 mg because of persistent oedema, bisoprolol, reduced from 5 to 2.5 mg because of symptomatic bradycardia at 46/min, and ramipril, replaced by sacubitril/valsartan 24/26 mg twice daily after a 36-hour washout</AiText>.
+
+</Doc>
+</Example>

@@ -1,0 +1,70 @@
+---
+title: timeline
+description: Shows therapy lines, cycles and events on a shared time axis, built from list fields.
+sidebar:
+  order: 24
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="therapy_view" type="aside" title="COPD history" %}
+{% timeline %}
+{% period "maintenance" label="Maintenance" from="start" to="end" text="regimen" /%}
+{% event "exacerbations" label="Exacerbation" from="date" text="severity" /%}
+{% event "milestones" label="Smoking" from="date" text="what" /%}
+{% /timeline %}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="COPD history">
+<Timeline
+  min={0}
+  max={66}
+  ticks={["2022", "", "2023", "", "2024", "", "2025", "", "2026", "", "2027", ""]}
+  tracks={[
+    { label: "Maintenance", kind: "period", items: [{ from: 0, to: 28, text: "LAMA" }, { from: 28, to: 59.4, text: "LAMA + LABA" }, { from: 59.4, text: "triple" }] },
+    { label: "Exacerbation", kind: "event", items: [{ from: 50, text: "moderate" }, { from: 59.2, text: "severe" }] },
+    { label: "Smoking", kind: "event", items: [{ from: 6, text: "stopped smoking" }] },
+  ]}
+/>
+</Doc>
+</Example>
+
+## Usage
+
+A timeline draws tracks. Each track names a [`list`](/tags/list) and which entry fields hold its dates and text, so the entries are filled like any other list: from a source collection, by questions, or by extraction with one citation per entry.
+
+| Track | Draws | Entry fields |
+| --- | --- | --- |
+| `period` | A bar from `from` to `to`; an open `to` runs to today | dates, text |
+| `event` | A marker at `from` | date, text |
+| `line` | A value over time, with `lln`/`uln` | date, number |
+
+## API reference
+
+### timeline
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `min`, `max` | date · field reference | automatic | Axis range |
+
+Children: `period`, `event` and `line` tracks.
+
+### Tracks
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `primary` | list variable | The list holding the entries |
+| `label` | string | Track name |
+| `from`, `to` | entry field name | Date fields of an entry |
+| `text` | entry field name | Label of a bar or marker |
+| `value` | entry field name | Number for a `line` track |
+| `lln`, `uln` | number · field reference | Normal band for a `line` track |
+
+## Rules
+
+- Each track's list is declared by the track itself, with `label`, `description` and `source` as on `list`.
+- A reference point such as "day 0 = admission" is set with `min` pointing to a date field.

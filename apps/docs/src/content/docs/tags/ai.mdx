@@ -1,6 +1,6 @@
 ---
 title: ai
-description: An instruction for the AI that writes the letter. Followed, but never part of the text. A tag of the MDScribe app.
+description: A place for free text an AI agent should write. Renders as an editable text field whose placeholder is the instruction.
 sidebar:
   order: 11
 ---
@@ -10,16 +10,19 @@ sidebar:
 
 ```markdoc-md
 {% section id="course" title="Course" %}
-{% ai %}
-Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.
-{% /ai %}
+{% ai %}Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.{% /ai %}
 {% /section %}
 ```
 
 </Source>
-<Doc title="Course">
-<div class="text-muted-foreground italic">Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.</div>
+<div class="grid gap-4 sm:grid-cols-2">
+<Doc title="Course · empty">
+<AiText instruction="Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented." />
 </Doc>
+<Doc title="Course · written">
+<AiText instruction="Summarise the hospital course in at most three sentences, in the past tense. Mention complications only if documented.">Admitted with a severe exacerbation of COPD and hypoxaemia without respiratory acidosis. Treated with controlled oxygen, nebulised bronchodilators, oral prednisolone and amoxicillin/clavulanate; oxygen was stopped on day 4. Discharged in a stable condition on room air.</AiText>
+</Doc>
+</div>
 </Example>
 
 ## Usage
@@ -28,15 +31,15 @@ Summarise the hospital course in at most three sentences, in the past tense. Men
 {% ai %}instruction{% /ai %}
 ```
 
-`ai` is not a core markdoc-md tag. The MDScribe app registers it, together with [`section`](/tags/section), with [`defineTag`](/concepts/custom-tags).
+Use `ai` when you want an AI agent to add some free text, such as a summary or a sentence about what changed. Everywhere else the template's text is fixed and only its values are filled.
 
-`ai` holds an instruction for the model that writes the letter, such as how to phrase a paragraph or what to leave out. The model follows it but never outputs it. When the template is shown, the instruction appears muted and in italics, so whoever reads the template sees what it asks for. Copying drops it.
-
-The tag works inline, inside a sentence, and as a block around whole paragraphs. Write the block form with the opening and closing tags on their own lines.
+The tag renders as a multiline text field. While it is empty, the instruction is its placeholder, so whoever opens the document sees what belongs there. An agent can write the text, and a person can write or correct it by hand. The instruction never appears in the copied or rendered document; an empty field copies as nothing.
 
 ## Examples
 
 ### Inline
+
+Inside a sentence the field stays inline and grows with its text.
 
 <Example>
 <Source slot="code">
@@ -48,31 +51,37 @@ Discharge medication unchanged {% ai %}except for changes documented in the note
 </Source>
 <Doc>
 
-Discharge medication unchanged <span class="text-muted-foreground italic">except for changes documented in the notes; name each change with its reason</span>.
+Discharge medication unchanged <AiText inline instruction="except for changes documented in the notes; name each change with its reason">except for tiotropium/olodaterol, replaced by beclometasone/formoterol/glycopyrronium 2 puffs twice daily because of two exacerbations in a year despite dual bronchodilation</AiText>.
 
 </Doc>
 </Example>
 
 ### Short form
 
-In the MDScribe editor, typing `((…))` turns the text between the double parentheses into an inline `ai` tag. The editor saves it as `{% ai %}…{% /ai %}`. The model also treats `((…))` text left in a template as an instruction.
+Double parentheses are a shorthand for an inline `ai`:
+
+<Example>
+<Source slot="code">
 
 ```markdoc-md
 Chest X-ray: ((list only abnormal findings, comma-separated)).
 ```
 
-The editor saves this as:
+</Source>
+<Doc>
 
-```markdoc-md
-Chest X-ray: {% ai %}list only abnormal findings, comma-separated{% /ai %}.
-```
+Chest X-ray: <AiText inline instruction="list only abnormal findings, comma-separated" />.
+
+</Doc>
+</Example>
 
 ## API reference
 
-`ai` has no attributes. Its content is the instruction. It may hold paragraphs, lists, headings, quotes, emphasis and other tags, for example to show the model the shape of the output it wants.
+`ai` has no attributes. Its content is the instruction and the placeholder. It may hold paragraphs, lists, emphasis and other tags as examples of the desired output.
 
-The tag's `prompt` tells the model that text in `{% ai %}…{% /ai %}` and `((…))` is an instruction to follow and never to output.
+The written text is stored as the tag's value, with its [origin](/concepts/citations#citing-values): `agent` or `manual`. Text an agent wrote can be wrapped in [`cite`](/tags/cite) with the passages it relies on.
 
 ## Rules
 
-`ai` has no rules of its own. Content outside the node types listed above is reported by Markdoc as the warning `child-invalid`.
+- `ai` is not allowed inside an aside.
+- Values filled elsewhere in the template must not be written again inside an `ai` field. Reference them with `info` instead.

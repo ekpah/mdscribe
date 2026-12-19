@@ -1,0 +1,130 @@
+---
+/**
+ * One `normbar` row: the current value on a bar with its normal range,
+ * earlier values as lighter ticks. Use inside `<NormTable>`.
+ */
+import { cn } from "@/lib/cn";
+
+interface Point {
+	label: string;
+	value: number;
+}
+
+interface Props {
+	label: string;
+	value: number | null;
+	unit?: string;
+	lln?: number;
+	uln?: number;
+	predicted?: number;
+	min?: number;
+	max?: number;
+	/** Earlier values, oldest first. */
+	compare?: Point[];
+}
+
+const { label, value, unit, lln, uln, predicted, compare = [] } = Astro.props;
+
+const known = [value, lln, uln, predicted, ...compare.map((point) => point.value)].filter(
+	(n): n is number => typeof n === "number",
+);
+const low = Math.min(...known);
+const high = Math.max(...known);
+const pad = (high - low || Math.abs(high) || 1) * 0.15;
+const min = Astro.props.min ?? (low >= 0 ? Math.max(0, low - pad) : low - pad);
+const max = Astro.props.max ?? high + pad;
+const at = (n: number) => `${Math.min(100, Math.max(0, ((n - min) / (max - min)) * 100))}%`;
+
+const status =
+	value === null
+		? "unknown"
+		: lln !== undefined && value < lln
+			? "below"
+			: uln !== undefined && value > uln
+				? "above"
+				: "normal";
+const newest = compare.at(-1);
+const delta = value !== null && newest ? value - newest.value : null;
+// Small values keep their significant digits: 0.003 must not read as 0.
+const format = (n: number) =>
+	Math.abs(n) > 0 && Math.abs(n) < 1
+		? n.toLocaleString("en", { maximumSignificantDigits: 3 })
+		: n.toLocaleString("en", { maximumFractionDigits: 2 });
+const clipped = value === null ? null : value > max ? "high" : value < min ? "low" : null;
+const caption = [
+	predicted && value !== null ? `${Math.round((value / predicted) * 100)} % predicted` : undefined,
+	...compare.map((point) => `${point.label} ${format(point.value)}`),
+	delta !== null ? `Δ ${delta > 0 ? "+" : ""}${format(delta)}` : undefined,
+]
+	.filter(Boolean)
+	.join(" · ");
+---
+
+<div class="contents" data-slot="markdoc-md-normbar">
+	<span class="min-w-0 truncate font-medium" title={label}>{label}</span>
+	<div class="relative h-6" aria-hidden="true">
+		<div class="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-border"></div>
+		{
+			(lln !== undefined || uln !== undefined) && (
+				<div
+					class="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-emerald-500/45"
+					style={{ left: at(lln ?? min), right: `calc(100% - ${at(uln ?? max)})` }}
+				/>
+			)
+		}
+		{
+			value !== null && newest && (
+				<div
+					class="absolute top-1/2 h-px -translate-y-1/2 bg-foreground/40"
+					style={{
+						left: at(Math.min(value, newest.value)),
+						right: `calc(100% - ${at(Math.max(value, newest.value))})`,
+					}}
+				/>
+			)
+		}
+		{
+			predicted !== undefined && (
+				<div class="absolute top-0 h-6 w-px bg-sky-500" style={{ left: at(predicted) }} title="predicted" />
+			)
+		}
+		{
+			compare.map((point, index) => (
+				<div
+					class={cn(
+						"absolute top-1/2 h-3 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full",
+						index === compare.length - 1 ? "bg-foreground/45" : "bg-foreground/20",
+					)}
+					style={{ left: at(point.value) }}
+				/>
+			))
+		}
+		{
+			value !== null && (
+				<div
+					class={cn(
+						"absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
+						status === "normal" ? "bg-foreground" : "bg-red-600",
+					)}
+					style={{ left: at(value) }}
+				/>
+			)
+		}
+		{
+			clipped && (
+				<span
+					class={cn("absolute top-1/2 -translate-y-1/2 text-xs font-bold text-red-600", clipped === "high" ? "-right-3" : "-left-3")}
+					title="outside the axis"
+				>
+					{clipped === "high" ? "›" : "‹"}
+				</span>
+			)
+		}
+	</div>
+	<div class="text-right leading-tight">
+		<div class={cn("font-medium tabular-nums", status !== "normal" && status !== "unknown" && "text-red-600")}>
+			{value === null ? "–" : `${format(value)}${unit ? ` ${unit}` : ""}`}
+		</div>
+		{caption && <div class="text-xs text-muted-foreground tabular-nums">{caption}</div>}
+	</div>
+</div>

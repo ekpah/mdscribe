@@ -1,0 +1,50 @@
+---
+title: textdiff
+description: Shows what changed in a text field since the previous letter, such as the medication list.
+sidebar:
+  order: 27
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="med_view" type="aside" title="Medication changes" %}
+{% textdiff "medication" compare=["medication_prev"] /%}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="Medication changes">
+<Rows
+  mono
+  rows={[
+    { mark: "del", text: "Tiotropium/olodaterol 2.5/2.5 µg 2 puffs 1-0-0" },
+    { mark: "add", text: "Beclometasone/formoterol/glycopyrronium 87/5/9 µg 2 puffs 1-0-1" },
+    { mark: "add", text: "Prednisolone 40 mg 1-0-0 for 5 days, 8 to 12 Dec 2026" },
+    { mark: "same", text: "Salbutamol 100 µg 1 to 2 puffs as needed" },
+  ]}
+  footer="compared with 14 Sep 2026"
+/>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% textdiff "field" compare=["field_previous"] /%}
+```
+
+Lists compare line by line, and changed lines word by word. Running text compares word by word. Spacing and unit formatting are normalised, so "5mg" and "5 mg" are the same. An empty comparison field shows "14 Sep 2026 not available" instead of marking everything as new.
+
+## API reference
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `primary` | text variable | Today's text |
+| `compare` | one text variable | The previous text; more than one is an error |
+
+## Rules
+
+- Only inside an aside.
+- Both fields must be `text`.

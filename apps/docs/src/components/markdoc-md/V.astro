@@ -1,27 +1,39 @@
 ---
 /**
  * One filled value inside a rendered preview. `kind` is the tag that
- * produced it.
+ * produced it; `origin` is who filled it, shown as a dot.
  */
 import { cn } from "@/lib/cn";
 
 interface Props {
-	kind?: "info" | "switch" | "condition" | "calc";
+	kind?: "info" | "switch" | "condition" | "calc" | "list";
+	origin?: "manual" | "source" | "agent";
 	/** An empty field: shows a blank chip, or `…` for a pending calculation. */
 	empty?: boolean;
 	title?: string;
 }
 
-const { kind = "info", empty = false, title } = Astro.props;
+const { kind = "info", origin, empty = false, title } = Astro.props;
 
 const tone = {
 	info: "bg-sky-500/10 ring-sky-500/30 text-sky-950 dark:text-sky-100",
 	switch: "bg-violet-500/10 ring-violet-500/30 text-violet-950 dark:text-violet-100",
 	condition: "bg-teal-500/10 ring-teal-500/30 text-teal-950 dark:text-teal-100",
 	calc: "bg-amber-500/12 ring-amber-500/35 text-amber-950 dark:text-amber-100",
+	list: "bg-rose-500/10 ring-rose-500/30 text-rose-950 dark:text-rose-100",
 }[kind];
 
+const dot = origin
+	? {
+			manual: "text-emerald-500",
+			source: "text-cyan-500",
+			agent: "text-orange-500",
+		}[origin]
+	: undefined;
 
+const originName = origin
+	? { manual: "typed by a person", source: "read from a source", agent: "filled by an agent" }[origin]
+	: undefined;
 ---
 
 <span
@@ -30,7 +42,10 @@ const tone = {
 		tone,
 		empty && "inline-block min-w-10 text-center bg-transparent text-muted-foreground",
 	)}
-	title={title}
+	title={title ?? originName}
 	data-slot="markdoc-md-value"
 	data-kind={kind}
-><span>{empty ? (kind === "calc" ? "…" : "\u00a0") : <slot />}</span></span>
+	data-origin={origin}
+><span>{empty ? (kind === "calc" ? "…" : "\u00a0") : <slot />}</span>{
+		dot && <span class={cn("ms-0.5 align-[1px] text-[0.55em]", dot)} aria-hidden="true">●</span>
+	}</span>

@@ -1,0 +1,93 @@
+---
+/** A `chart` with `line` series over the comparison dates, normal band shaded. */
+interface Line {
+	label: string;
+	unit?: string;
+	values: (number | null)[];
+	lln?: number;
+	uln?: number;
+}
+
+interface Props {
+	/** X-axis labels, oldest first; the last is today. */
+	labels: string[];
+	lines: Line[];
+}
+
+const { labels, lines } = Astro.props;
+const colors = ["#0891b2", "#7c3aed"];
+const width = 420;
+const height = 200;
+const pad = { left: 36, right: 36, top: 16, bottom: 28 };
+const sx = (i: number) => pad.left + (i / Math.max(1, labels.length - 1)) * (width - pad.left - pad.right);
+const scales = lines.map((line) => {
+	const known = [...line.values, line.lln, line.uln].filter((n): n is number => typeof n === "number");
+	const lo = Math.min(...known);
+	const hi = Math.max(...known);
+	const span = hi - lo || 1;
+	const min = Math.max(0, lo - span * 0.2);
+	const max = hi + span * 0.2;
+	return (v: number) => height - pad.bottom - ((v - min) / (max - min)) * (height - pad.top - pad.bottom);
+});
+---
+
+<figure class="m-0" data-slot="markdoc-md-chart">
+	<svg viewBox={`0 0 ${width} ${height}`} class="w-full text-foreground" role="img" aria-label={lines.map((l) => l.label).join(", ")}>
+		{
+			lines.map((line, index) => {
+				const sy = scales[index];
+				if (line.lln === undefined && line.uln === undefined) return null;
+				const top = sy(line.uln ?? Number.MAX_SAFE_INTEGER);
+				const bottom = sy(line.lln ?? 0);
+				return (
+					<rect
+						x={pad.left}
+						width={width - pad.left - pad.right}
+						y={Math.max(pad.top, top)}
+						height={Math.min(height - pad.bottom, bottom) - Math.max(pad.top, top)}
+						fill={colors[index]}
+						fill-opacity="0.08"
+					/>
+				);
+			})
+		}
+		<line x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} stroke="currentColor" stroke-opacity="0.4" />
+		{
+			labels.map((label, i) => (
+				<text x={sx(i)} y={height - 10} font-size="10" text-anchor="middle" fill="currentColor" fill-opacity="0.6">
+					{label}
+				</text>
+			))
+		}
+		{
+			lines.map((line, index) => {
+				const sy = scales[index];
+				const points = line.values.flatMap((v, i) => (v === null ? [] : [[sx(i), sy(v), v] as const]));
+				return (
+					<g>
+						<polyline points={points.map(([px, py]) => `${px},${py}`).join(" ")} fill="none" stroke={colors[index]} stroke-width="2" />
+						{points.map(([px, py, v]) => (
+							<g>
+								<circle cx={px} cy={py} r="3.5" fill={colors[index]} />
+								<text x={px} y={index === 0 ? py - 8 : py + 15} font-size="9" text-anchor="middle" fill={colors[index]}>
+									{v}
+								</text>
+							</g>
+						))}
+					</g>
+				);
+			})
+		}
+	</svg>
+	<figcaption class="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground">
+		{
+			lines.map((line, index) => (
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-2 rounded-full" style={{ background: colors[index] }} />
+					{line.label}
+					{line.unit && ` (${line.unit}${index === 1 ? ", right axis" : ""})`}
+				</span>
+			))
+		}
+	</figcaption>
+</figure>

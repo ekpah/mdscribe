@@ -1,0 +1,58 @@
+---
+title: breakdown
+description: Shows which criteria make up a score, which ones count, and which are still open.
+sidebar:
+  order: 26
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="cat_view" type="aside" title="CAT" %}
+{% breakdown "cat" compare=["cat_2025"] max=40 /%}
+{% /section %}
+
+{% section id="assessment" %}
+CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points.
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="CAT">
+<Rows
+  rows={[
+    { mark: "ok", text: "Cough", value: "3" },
+    { mark: "ok", text: "Phlegm", value: "4" },
+    { mark: "ok", text: "Chest tightness", value: "2" },
+    { mark: "ok", text: "Breathlessness", value: "4" },
+    { mark: "ok", text: "Activities", value: "3" },
+    { mark: "ok", text: "Confidence", value: "1" },
+    { mark: "ok", text: "Sleep", value: "2" },
+    { mark: "ok", text: "Energy", value: "3" },
+  ]}
+  footer="22 of 40 points · 2025: 14"
+/>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% breakdown "score" /%}
+```
+
+`breakdown` reads the score's formula and lists every summand with the points it contributes. Row names come from each input's `label`; points come from the input's value, or from case `value`s for a switch. An empty input shows "open", so the clinician sees why a score is still `…`.
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | calc variable | required | A `calc` whose formula is a sum of terms |
+| `compare` | calc variables | – | Earlier totals |
+| `max` | number | sum of highest values | The scale's maximum |
+
+## Rules
+
+- Only inside an aside.
+- The formula must be a sum of terms, each a field, a comparison, or a constant times a field. Anything else is an editor error.

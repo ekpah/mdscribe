@@ -1,0 +1,74 @@
+<Example title="Long text value" note="A model returns a whole sentence into a field meant for a phrase.">
+<Source slot="code">
+
+```markdoc-md
+**Allergies:** {% info "allergies" /%}. Further course unremarkable.
+```
+
+</Source>
+<Doc>
+
+**Allergies:** <V origin="agent">penicillin (generalised urticaria and angioedema in 2019, treated in the emergency department), contrast media (mild flush), latex suspected but never tested</V>. Further course unremarkable.
+
+</Doc>
+</Example>
+
+<Example title="One-character value" note="The chip must stay findable around a single digit.">
+<Source slot="code">
+
+```markdoc-md
+NYHA class {% info "nyha" /%}, {% info "stairs" type="number" /%} flights of stairs.
+```
+
+</Source>
+<Doc>
+
+NYHA class <V origin="agent">I</V>, <V origin="manual">2</V> flights of stairs.
+
+</Doc>
+</Example>
+
+<Example title="Very large number" note="A count in the millions with a unit.">
+<Source slot="code">
+
+```markdoc-md
+Viral load {% info "hiv_rna" type="number" unit="copies/ml" renderUnit=true /%}.
+```
+
+</Source>
+<Doc>
+
+Viral load <V origin="source">12,450,000 copies/ml</V>.
+
+</Doc>
+</Example>
+
+<Example title="Negative and very small numbers" note="A base excess and a near-zero concentration.">
+<Source slot="code">
+
+```markdoc-md
+Base excess {% info "be" type="number" unit="mmol/l" renderUnit=true /%}, hs-TnT {% info "tnt" type="number" unit="µg/l" round=3 renderUnit=true /%}.
+```
+
+</Source>
+<Doc>
+
+Base excess <V origin="source">−14.2 mmol/l</V>, hs-TnT <V origin="source">0.003 µg/l</V>.
+
+</Doc>
+</Example>
+
+<Example title="Empty fields" note="Missing values next to each other, with and without a unit.">
+<Source slot="code">
+
+```markdoc-md
+Weight {% info "weight" type="number" unit="kg" renderUnit=true /%}, height {% info "height" type="number" /%} cm, BMI {% calc "bmi" formula="[weight] / ([height] / 100) ^ 2" round=1 /%}.
+```
+
+</Source>
+<Doc>
+
+Weight <V empty />, height <V empty /> cm, BMI <V kind="calc" empty />.
+
+</Doc>
+</Example>

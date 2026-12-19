@@ -1,0 +1,60 @@
+---
+/**
+ * The rendered `ai` tag: an editable multiline text field whose placeholder
+ * is the tag's instruction. Empty until an agent or a person writes it.
+ * `inline` renders it inside a sentence.
+ */
+import { cn } from "@/lib/cn";
+
+interface Props {
+	/** The tag's content, shown as the placeholder while the field is empty. */
+	instruction: string;
+	/** Who wrote the text, once there is one. */
+	origin?: "manual" | "agent";
+	inline?: boolean;
+}
+
+const { instruction, origin = "agent", inline = false } = Astro.props;
+// Newlines between tags would show, since the field keeps typed line breaks.
+const html = (Astro.slots.has("default") ? await Astro.slots.render("default") : "").trim().replace(/>\s+</g, "><");
+const filled = html.length > 0;
+const placeholder = "before:text-muted-foreground before:italic empty:before:content-[attr(data-placeholder)]";
+---
+
+{
+	inline ? (
+		<span
+			class={cn(
+				"inline rounded-sm px-1 py-px ring-1 ring-inset ring-orange-500/30 outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone] focus:ring-orange-500/70",
+				filled ? "bg-orange-500/8" : "bg-transparent",
+				placeholder,
+			)}
+			contenteditable="plaintext-only"
+			role="textbox"
+			aria-label={instruction}
+			data-placeholder={instruction}
+			data-slot="markdoc-md-ai"
+			data-origin={filled ? origin : undefined}
+			set:html={html}
+		/>
+	) : (
+		<div class="relative" data-slot="markdoc-md-ai" data-origin={filled ? origin : undefined}>
+			<div
+				class={cn(
+					"min-h-16 rounded-md border px-3 py-2 whitespace-pre-line outline-none focus:border-orange-500/70 [&>p]:m-0 [&>p+p]:mt-2 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:ps-5",
+					filled ? "border-orange-200 bg-orange-50/60 dark:border-orange-900 dark:bg-orange-950/30" : "border-dashed border-border-strong",
+					placeholder,
+				)}
+				contenteditable="plaintext-only"
+				role="textbox"
+				aria-multiline="true"
+				aria-label={instruction}
+				data-placeholder={instruction}
+				set:html={html}
+			/>
+			<span class="pointer-events-none absolute -top-2 right-2 rounded-full border border-border bg-card px-1.5 text-[0.625rem] leading-4 text-muted-foreground">
+				ai{filled && (origin === "agent" ? " · agent" : " · person")}
+			</span>
+		</div>
+	)
+}

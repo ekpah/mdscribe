@@ -1,0 +1,60 @@
+---
+/**
+ * A small list preview used by `checklist`, `breakdown`, `textdiff`,
+ * `pathway` and `timeline` examples. Each row has a mark, text and an
+ * optional value on the right.
+ */
+import { cn } from "@/lib/cn";
+
+interface Row {
+	mark?: "missing" | "warn" | "ok" | "add" | "del" | "same" | "step" | "open";
+	text: string;
+	value?: string;
+	muted?: boolean;
+}
+
+interface Props {
+	title?: string;
+	rows: Row[];
+	footer?: string;
+	mono?: boolean;
+}
+
+const { title, rows, footer, mono = false } = Astro.props;
+const marks = {
+	missing: ["○", "text-amber-600"],
+	warn: ["!", "text-red-600"],
+	ok: ["✓", "text-emerald-600"],
+	add: ["+", "text-emerald-600"],
+	del: ["−", "text-red-600"],
+	same: ["", "text-muted-foreground"],
+	step: ["→", "text-violet-600"],
+	open: ["·", "text-muted-foreground"],
+} as const;
+---
+
+<div class="text-sm" data-slot="markdoc-md-rows">
+	{title && <div class="mb-2 font-medium">{title}</div>}
+	<ul class="m-0 list-none space-y-1 p-0">
+		{
+			rows.map((row) => (
+				<li
+					class={cn(
+						"m-0 flex items-baseline gap-2 rounded-sm px-2 py-1",
+						row.mark === "add" && "bg-emerald-500/10",
+						row.mark === "del" && "bg-red-500/10 line-through decoration-red-500/50",
+						row.muted && "text-muted-foreground",
+						mono && "font-mono text-[0.8125rem]",
+					)}
+				>
+					<span class={cn("w-3 shrink-0 text-center font-semibold", marks[row.mark ?? "open"][1])} aria-hidden="true">
+						{marks[row.mark ?? "open"][0]}
+					</span>
+					<span class="flex-1">{row.text}</span>
+					{row.value && <span class="tabular-nums text-muted-foreground">{row.value}</span>}
+				</li>
+			))
+		}
+	</ul>
+	{footer && <div class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">{footer}</div>}
+</div>

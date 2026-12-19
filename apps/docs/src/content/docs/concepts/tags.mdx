@@ -14,9 +14,9 @@ Everything dynamic in a template is a tag in `{% … %}`. A self-closing tag end
 
 | Kind | Tags | What they do |
 | --- | --- | --- |
-| Value tags | `info`, `switch`, `case`, `condition`, `calc` | Declare the [values](/concepts/values) a document needs |
-| Text tags | `cite`, `details`, `table` | Structure the document and attach evidence |
-| MDScribe tags | `section`, `ai` | Split a letter into parts and instruct the AI; registered by the app |
+| Value tags | `info`, `switch`, `case`, `condition`, `calc`, `list` | Declare the [values](/concepts/values) a document needs |
+| Text tags | `section`, `ai`, `cite`, `details`, `table` | Structure the document and attach evidence |
+| View tags | `normbar`, `bands`, `chart`, `plane`, `timeline`, `checklist`, `breakdown`, `textdiff`, `pathway` | Draw working views in [asides](/concepts/sections#asides) |
 
 Every tag has its own page under [Tags](/tags).
 
@@ -26,11 +26,11 @@ Attributes configure a tag. They fall into three kinds, and the kind decides whe
 
 | Kind | Belongs to | Must agree across mentions | Examples |
 | --- | --- | --- | --- |
-| **Identity** | The variable | Yes | `unit`, `label`, `description`, `source`, `formula`, `round` on `calc` |
+| **Identity** | The variable | Yes | `type`, `unit`, `label`, `description`, `source`, `formula`, `options` |
 | **Presentation** | This one place | No | `renderUnit`, `round` on `info` |
-| **Structure** | The tag | Not applicable | `eq`, `gt`, `gte`, `lt`, `lte`, `default`, `id`, `title`, `summary` |
+| **Structure** | The tag | Not applicable | `compare`, `lln`, `from`, `to`, `default`, `id`, `title` |
 
-Identity attributes are part of the [variable contract](/concepts/values#one-contract-per-variable). A mention may leave one out and inherit it; two different values block the save. A different `type` under one name is a [domain](/concepts/values#types) conflict and blocks the save too.
+Identity attributes are part of the [variable contract](/concepts/values#one-contract-per-variable). A mention may leave one out and inherit it; two different values block the save.
 
 ### Attribute values
 
@@ -41,31 +41,49 @@ markdoc-md attributes use Markdoc's literal syntax. Every attribute declares whi
 | String | `"…"` | `unit="mmHg"` |
 | Number | digits | `round=0`, `lt=88` |
 | Boolean | `true` / `false` | `renderUnit=true`, `default=true` |
-| Variable name | `"name"` | `{% info "fev1" /%}` |
-| Array | `[…]` | `["exac_count", "exac_hosp", "cat"]` |
-| Open bound | `null` | `gte=[2, null, null]` |
+| Variable name | `"name"` | `{% normbar "fev1" /%}`, `compare=["fev1_2025"]` |
+| Field reference | `"[name]"` | `lt="[fev1_lln]"` reads a limit from another field |
+| Array | `[…]` | `compare=["fev1_2024", "fev1_2025"]` |
+| Pair | `[x, y]` | `primary=["cat", "exac_count"]`, `from=[10, 2]` |
+| Open bound | `null` | `from=[10, null]` |
 | Object | `{key: value}` | `citations=[{source: "…", quote: "…"}]` |
 | Formula | `"…"` with `[name]` references | `formula="[fev1] / [fev1_pred] * 100"` |
 
-Limits in a `condition` are always numbers. A limit that depends on the patient, such as 80 % of the predicted value, is computed with a `calc` first, and the `condition` then compares that result with a fixed number.
+#### Field references in limits
+
+A threshold or normal limit is often patient-specific: the lower limit of normal for FEV1 depends on age, sex and height. Write the field name in brackets instead of a number, and the limit follows the field:
+
+```markdoc-md
+{% condition "fev1" %}
+{% case lt="[fev1_lln]" %}reduced{% /case %}
+{% case default=true %}within normal limits{% /case %}
+{% /condition %}
+
+{% normbar "fev1" lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+```
+
+A reference names exactly one numeric field; it is not a formula. For "80 % of predicted", compute a `calc` and reference its name. A case whose limit is empty does not match, so the next case or the default applies. Field references work on `eq`, `gt`, `gte`, `lt`, `lte`, `lln`, `uln`, `predicted`, `from` and `to`.
 
 ### Attributes shared by many tags
 
 | Attribute | Type | On | Meaning |
 | --- | --- | --- | --- |
-| `primary` | variable name | `info`, `switch`, `case`, `condition`, `calc` | The variable. Written first and unnamed: `{% info "fev1" /%}` |
-| `type` | `"string"` · `"number"` · `"date"` | `info` | The [domain](/concepts/values#types) of the field |
-| `type` | `"string"` · `"boolean"` · `"checkbox"` | `switch` | A choice of options, or yes/no |
-| `label` | string | `info`, `calc` | Short name, such as `"FEV1"`. Input forms show it as the field title instead of the name |
-| `description` | string | `info`, `switch`, `condition` | What belongs in the field, for people and the AI alike |
-| `unit` | string | `info`, `switch`, `condition`, `calc` | Unit of the value |
-| `source` | source URI | `info`, `switch` | Where the value can be read. See [Sources](/concepts/sources) |
+| `primary` | variable name | value and display tags | The variable. Written first and unnamed: `{% info "fev1" /%}` |
+| `type` | `"string"` · `"number"` · `"date"` · `"boolean"` | `info`, `switch` | The [domain](/concepts/values#types) |
+| `label` | string | value tags | Short name for input titles, table rows, legends and comparison values, such as `"FEV1"` or `"2025"` |
+| `description` | string | value tags | What belongs in the field, for people and agents alike |
+| `unit` | string | `info`, `calc`, `condition` | Unit of the value. Display tags always take the unit from here |
+| `source` | source URI | `info`, `switch`, `list` | Where the value can be read. See [Sources](/concepts/sources) |
+| `options` | string array | `info` | Suggested values; turns free text into a choice |
 | `round` | number · `false` | `info`, `calc` | Decimal places |
 | `renderUnit` | boolean | `info`, `calc` | Print the unit after the value |
+| `compare` | variable names | display tags | Earlier values of the same kind, oldest first |
+| `lln`, `uln` | number · field reference | `normbar`, `line` | Lower and upper limit of normal; the limit itself counts as normal |
+| `from`, `to` | number · field reference · pair | `band`, `region` | Range: `from` inclusive, `to` exclusive |
 
-### Writing descriptions for the AI
+### Writing descriptions for agents
 
-`description` is the one place to tell every filler what a field means. The AI reads it as an instruction, and MDScribe's input form shows it as a hint next to the field.
+`description` is the one place to tell every filler what a field means. An agent reads it as an instruction, a form shows it as the question, and a person sees it as a hint.
 
 ```markdoc-md
 {% info "main_diagnosis" description="One diagnosis with its ICD-10 code, such as J44.1 COPD with acute exacerbation" /%}

@@ -1,6 +1,6 @@
 ---
 title: section
-description: A titled part of the document, or with type="aside" a working view beside it. A tag of the MDScribe app.
+description: A titled part of the document, or with type="aside" a working view beside it.
 sidebar:
   order: 10
 ---
@@ -10,7 +10,7 @@ sidebar:
 
 ```markdoc-md
 {% section id="admission" title="Admission" %}
-Arrived by {% switch "arrival" %}{% case "ambulance" %}ambulance{% /case %}{% case "walk-in" %}walk-in{% /case %}{% case "referral" %}referral{% /case %}{% /switch %} with {% info "complaint" description="Main complaint in a few words" /%}.
+Arrived by {% info "arrival" options=["ambulance", "walk-in", "referral"] /%} with {% info "complaint" description="Main complaint in a few words" /%} since {% info "onset" type="date" /%}.
 {% /section %}
 
 {% section id="assessment" title="Assessment" %}
@@ -26,7 +26,7 @@ Prednisolone {% info "pred_dose" type="number" unit="mg" renderUnit=true /%} for
 <div class="grid gap-3">
 <Doc title="Admission">
 
-Arrived by <V kind="switch">ambulance</V> with <V>worsening dyspnoea and purulent sputum</V>.
+Arrived by <V origin="agent">ambulance</V> with <V origin="agent">worsening dyspnoea and purulent sputum</V> since <V origin="agent">5 Dec 2026</V>.
 
 </Doc>
 <Doc title="Assessment">
@@ -36,7 +36,7 @@ FEV1 <V kind="calc">45</V> % of predicted, CAT <V kind="calc">22</V> points.
 </Doc>
 <Doc title="Therapy">
 
-Prednisolone <V>40 mg</V> for <V>5</V> days.
+Prednisolone <V origin="manual">40 mg</V> for <V origin="manual">5</V> days.
 
 </Doc>
 </div>
@@ -50,30 +50,30 @@ Prednisolone <V>40 mg</V> for <V>5</V> days.
 {% /section %}
 ```
 
-`section` is not a core markdoc-md tag. The MDScribe app registers it, together with [`ai`](/tags/ai), with [`defineTag`](/concepts/custom-tags). Other hosts do not have it unless they register it too.
-
-Sections split a template into parts with stable ids. In MDScribe, a template with two or more text sections is written section by section: the model returns its text per section id, and one section can be regenerated on its own. A template with a single text section is treated as one text.
+Sections split a template into parts with stable ids. A host can fill, regenerate, copy or review one part at a time, an agent can return output per section id, and the editor uses them as its outline.
 
 ## Asides
 
-`type="aside"` makes a working view for the clinician. It shows above the next text section, or after the last one. It is rendered from the template's values, is never sent to the model, never written by it, and never copied. Asides only show in templates with two or more text sections. See [Letters and asides](/concepts/sections).
-
-An aside holds the same content as any section: text, lists, tables and the value tags.
+`type="aside"` makes a working view for the clinician, shown above the next text section. It is never copied, never sent to an agent and never written by one. [View tags](/tags#view-tags) may only stand inside an aside. See [Letters and asides](/concepts/sections).
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
 {% section id="spirometry_view" type="aside" title="Spirometry" %}
-FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%}, {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" round=0 /%} % of predicted, FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}.
+{% normtable %}
+{% normbar "fev1" compare=["fev1_2024", "fev1_2025"] lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+{% normbar "fev1_fvc" lln=0.66 /%}
+{% /normtable %}
 {% /section %}
 ```
 
 </Source>
 <Doc variant="aside" title="Spirometry">
-
-FEV1 <V>1.25 l</V>, <V kind="calc">45</V> % of predicted, FEV1/FVC <V kind="calc">0.52</V>.
-
+<NormTable>
+<NormBar label="FEV1" value={1.25} unit="l" lln={2.1} predicted={2.8} compare={[{ label: "2024", value: 1.41 }, { label: "2025", value: 1.32 }]} />
+<NormBar label="FEV1/FVC" value={0.52} lln={0.66} />
+</NormTable>
 </Doc>
 </Example>
 
@@ -87,11 +87,6 @@ FEV1 <V>1.25 l</V>, <V kind="calc">45</V> % of predicted, FEV1/FVC <V kind="calc
 
 ## Rules
 
-MDScribe's template validation reports these as `markdoc-schema` errors:
-
-- `section-id-invalid`: the `id` contains other characters than letters, digits, `-` and `_`.
-- `section-nested`: sections stand at the top level only, not inside other tags, lists or sections.
-- `section-duplicate-id`: two sections share an `id`.
-- `section-content-outside`: once a template has a section, all content lives inside one. Empty lines between sections are allowed.
-
-A `type` other than `"text"` or `"aside"` is Markdoc's `attribute-value-invalid`. Values are shared across all sections, text and aside alike.
+- Sections stand at the top level only and do not nest.
+- When a template uses sections, all content lives inside one.
+- Values are shared across all sections, text and aside alike.

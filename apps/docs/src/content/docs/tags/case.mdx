@@ -27,12 +27,13 @@ sidebar:
 
 ## Usage
 
-`case` only stands directly inside a [`switch`](/tags/switch) or a [`condition`](/tags/condition). Its content is the text shown when the case is selected and may hold further tags, including nested switches and conditions.
+`case` only stands directly inside a [`switch`](/tags/switch), a [`condition`](/tags/condition) or a [`pathway`](/tags/pathway) question. Its content is the text shown when the case is selected and may hold further tags, including nested switches and conditions.
 
 | Parent | A case is selected when |
 | --- | --- |
-| `switch` | Its key equals the variable's value. A `default=true` case is the fallback wherever it stands |
-| `condition` | All its comparisons hold and no earlier case matched. A `default=true` case comes last and matches when no other case did |
+| `switch` | Its key equals the variable's value |
+| `condition` | All its comparisons hold; the first matching case wins |
+| either | No other case matched and it has `default=true` |
 
 ## API reference
 
@@ -42,19 +43,14 @@ sidebar:
 | --- | --- | --- | --- |
 | `primary` | string | required unless default | The option's key, written first |
 | `value` | number | – | The number this option contributes to formulas |
-| `default` | boolean | – | Selected when the value matches no other case. Takes no key and no `value` |
+| `default` | boolean | `false` | Selected when the value matches no other case. Takes no `value` |
 
 ### In a condition
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `eq`, `gt`, `gte`, `lt`, `lte` | number · (number · `null`)[] | – | Numeric comparisons, ANDed. In an array condition each array has one entry per member; `null` skips that member |
-| `default` | boolean | – | Selected when no other case matches. Takes no comparisons |
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `eq`, `gt`, `gte`, `lt`, `lte` | number · field reference · array | Comparisons, ANDed. In an array condition each array aligns with the primaries; `null` skips one |
+| `value` | number | The number this branch contributes to formulas; not allowed in array conditions |
+| `default` | boolean | Selected when no other case matches |
 
-A condition case takes no key and no `value`.
-
-## Rules
-
-- A `case` outside a `switch` or `condition` is `orphan-case`.
-- A case after a `default=true` case in a condition is `case-unreachable`.
-- Other case errors are `case-condition-invalid`, with the reasons listed on [`switch`](/tags/switch#rules) and [`condition`](/tags/condition#rules).
+A limit can name another field: `lt="[fev1_lln]"`. If that field is empty, the case does not match. See [field references](/concepts/tags#field-references-in-limits).

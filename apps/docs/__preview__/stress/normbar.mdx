@@ -1,0 +1,92 @@
+Five extremes that show how a row behaves at the edges of what templates and patients produce.
+
+<Example title="Value far outside a fixed axis" note="NT-proBNP 35,000 ng/l on an axis that ends at 1,000.">
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "ntprobnp" compare=["ntprobnp_0626"] uln=125 min=0 max=1000 /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="NT-proBNP" value={35000} unit="ng/l" uln={125} min={0} max={1000} compare={[{ label: "06/26", value: 880 }]} />
+</NormTable>
+</Doc>
+</Example>
+
+<Example title="Negative and tiny values" note="A z-score below its limit and a value close to zero.">
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "fev1_z" lln=-1.645 /%}
+{% normbar "troponin" uln=0.014 /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="FEV1 z" value={-4.21} lln={-1.645} />
+<NormBar label="hs-TnT" value={0.003} unit="µg/l" uln={0.014} />
+</NormTable>
+</Doc>
+</Example>
+
+<Example title="Many earlier values" note="Five comparisons make a long caption.">
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "egfr" compare=["egfr_0125", "egfr_0425", "egfr_0725", "egfr_1025", "egfr_0126"] lln=60 /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="eGFR" value={41} unit="ml/min/1.73 m²" lln={60} compare={[{ label: "01/25", value: 68 }, { label: "04/25", value: 61 }, { label: "07/25", value: 55 }, { label: "10/25", value: 49 }, { label: "01/26", value: 44 }]} />
+</NormTable>
+</Doc>
+</Example>
+
+<Example title="Long label and large numbers" note="A label without a short form and a count in the hundreds of thousands.">
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "dlco_hb" lln=75 uln=140 /%}
+{% normbar "platelets" lln=150000 uln=400000 /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="Diffusing capacity corrected for haemoglobin" value={82.456} unit="% predicted" lln={75} uln={140} />
+<NormBar label="Platelets" value={1245000} unit="/µl" lln={150000} uln={400000} />
+</NormTable>
+</Doc>
+</Example>
+
+<Example title="Nothing filled yet" note="No value, no limits; the row still holds its place.">
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "tapse" compare=["tapse_0626"] /%}
+{% normbar "s_prime" lln=9.5 /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="TAPSE" value={null} unit="mm" compare={[{ label: "06/26", value: 16 }]} />
+<NormBar label="S′" value={null} unit="cm/s" lln={9.5} />
+</NormTable>
+</Doc>
+</Example>

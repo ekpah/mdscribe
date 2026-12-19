@@ -9,21 +9,17 @@ sidebar:
 <Source slot="code">
 
 ```markdoc-md
-{% switch "smoking" description="Smoking status" %}
-{% case "current" %}Current smoker.{% /case %}
-{% case "former" %}Former smoker, quit in {% info "smoking_quit" type="number" label="Quit" /%}.{% /case %}
-{% case "never" %}Never smoked.{% /case %}
-{% /switch %}
-
-{% calc "pack_years" label="Pack-years" formula="[cigs_per_day] * [smoking_years] / 20" round=0 /%} pack-years.
+{% switch "smoking" label="Smoking" %}
+{% case "current" %}Current smoker{% /case %}
+{% case "former" %}Former smoker, quit in {% info "smoking_quit" type="number" label="Quit" /%}{% /case %}
+{% case "never" %}Never smoked{% /case %}
+{% /switch %}, {% calc "pack_years" label="Pack-years" formula="[cigs_per_day] * [smoking_years] / 20" round=0 /%} pack-years.
 ```
 
 </Source>
 <Doc>
 
-<V kind="switch">Former smoker, quit in <V>2022</V>.</V>
-
-<V kind="calc">40</V> pack-years.
+<V kind="switch" origin="agent">Former smoker, quit in <V origin="agent">2022</V></V>, <V kind="calc">40</V> pack-years.
 
 </Doc>
 </Example>
@@ -37,8 +33,6 @@ sidebar:
 ```
 
 A `switch` renders the [`case`](/tags/case) whose key matches the variable's value. Analysis turns it into a choice with one option per case. For numeric thresholds use [`condition`](/tags/condition).
-
-Write a switch that spans several lines on its own lines, after a blank line. Inside a sentence, write the whole switch on one line.
 
 ## Examples
 
@@ -57,12 +51,12 @@ Write a switch that spans several lines on its own lines, after a blank line. In
 </Source>
 <Doc>
 
-<V kind="switch">Does not smoke at present.</V>
+<V kind="switch" origin="source">Does not smoke at present.</V>
 
 </Doc>
 </Example>
 
-A boolean switch also accepts `true`/`false`, `0`/`1` and the strings `"0"`/`"1"`. An unset boolean selects `"false"`. When "not asked" must stay different from "no", use a string switch with `"yes"` and `"no"` cases instead.
+An unset boolean selects `"false"`. When "not asked" must stay different from "no", use a two-option switch with `"yes"` and `"no"` cases instead.
 
 ### Options as numbers for a score
 
@@ -70,24 +64,21 @@ A boolean switch also accepts `true`/`false`, `0`/`1` and the strings `"0"`/`"1"
 <Source slot="code">
 
 ```markdoc-md
-{% switch "cat_sleep" description="CAT item: sleep" %}
-{% case "0" value=0 %}Sleep 0 of 5, sleeps soundly.{% /case %}
-{% case "1" value=1 %}Sleep 1 of 5.{% /case %}
-{% case "2" value=2 %}Sleep 2 of 5.{% /case %}
-{% case "3" value=3 %}Sleep 3 of 5.{% /case %}
-{% case "4" value=4 %}Sleep 4 of 5.{% /case %}
-{% case "5" value=5 %}Sleep 5 of 5, does not sleep soundly because of the lung condition.{% /case %}
-{% /switch %}
-
+CAT sleep item: {% switch "cat_sleep" label="Sleep" %}
+{% case "0" value=0 %}0 of 5, sleeps soundly{% /case %}
+{% case "1" value=1 %}1 of 5{% /case %}
+{% case "2" value=2 %}2 of 5{% /case %}
+{% case "3" value=3 %}3 of 5{% /case %}
+{% case "4" value=4 %}4 of 5{% /case %}
+{% case "5" value=5 %}5 of 5, does not sleep soundly because of the lung condition{% /case %}
+{% /switch %},
 CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%}.
 ```
 
 </Source>
 <Doc>
 
-<V kind="switch">Sleep 2 of 5.</V>
-
-CAT <V kind="calc">22</V>.
+CAT sleep item: <V kind="switch" origin="manual">2 of 5</V>, CAT <V kind="calc">22</V>.
 
 </Doc>
 </Example>
@@ -108,9 +99,9 @@ The patient was treated as an {% switch "setting" %}{% case "outpatient" %}outpa
 </Source>
 <Doc>
 
-The patient was treated as an <V kind="switch">inpatient</V>.
+The patient was treated as an <V kind="switch" origin="manual">inpatient</V>.
 
-<V kind="switch">Follow-up with the pulmonologist within four weeks of discharge.</V>
+<V kind="switch" origin="manual">Follow-up with the pulmonologist within four weeks of discharge.</V>
 
 </Doc>
 </Example>
@@ -121,21 +112,15 @@ The patient was treated as an <V kind="switch">inpatient</V>.
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
 | `primary` | string | required | The variable name |
-| `type` | `"string"` · `"boolean"` · `"checkbox"` | – | Unset or `"string"` matches string values. `"boolean"` and `"checkbox"` make a yes/no choice with cases `"true"` and `"false"` |
-| `description` | string | – | The question for people and agents |
-| `source` | string | – | Where the choice can be read. The renderer does not fetch it |
-| `unit` | string | – | Unit metadata of the variable |
+| `type` | `"string"` · `"boolean"` | `"string"` | `"boolean"` makes a yes/no question with cases `"true"` and `"false"` |
+| `label` | string | – | Short name, the question's title |
+| `description` | string | – | The full question for people and agents |
+| `source` | source URI | – | Where the choice can be read |
+| `unit` | string | – | Unit of the case `value`s, as metadata |
 
-Children: [`case`](/tags/case) tags. Other direct children are dropped when the switch renders.
+Children: [`case`](/tags/case) tags only, plus whitespace.
 
 ## Rules
 
-Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
-
-- A switch that shares its name with a number or a text field is `variable-domain-conflict`. Use [`condition`](/tags/condition) for numbers.
-- `type="number"` is `case-condition-invalid` (`number-switch-unsupported`). An array primary is `case-condition-invalid` (`array-switch-unsupported`).
-- A case with `eq`, `gt`, `gte`, `lt` or `lte` is `case-condition-invalid` (`comparison-in-switch`).
-- A case without a key that is not `default=true` is `case-condition-invalid` (`missing-option`). A default case with a key is `case-condition-invalid` (`primary-and-condition`).
-- Two cases with the same key in one switch are `case-condition-invalid` (`duplicate-predicate`).
-- A `value` on a default case is `case-condition-invalid` (`invalid-case-value`). Two different `value`s for the same key across switches are `case-value-conflict`.
-- An enum switch read by a formula needs a `value` on every case key; otherwise it is `calc-case-values-missing`.
+- A categorical switch cannot share its name with a number. Use `condition` for numbers.
+- Two cases with the same key in one switch are `case-duplicate`. Two different `value`s for the same key across switches are `case-value-conflict`.

@@ -1,6 +1,6 @@
 ---
 title: Tags
-description: Every markdoc-md tag, grouped by what it does. Value tags declare what a document needs, and text tags structure and cite it.
+description: Every markdoc-md tag, grouped by what it does. Value tags declare what a document needs, text tags structure and cite it, and view tags draw working views.
 sidebar:
   order: 3
   label: Overview
@@ -14,13 +14,14 @@ A tag is written in `{% … %}`. Self-closing tags end in `/%}`; block tags have
 
 Value tags declare [variables](/concepts/values). Together they are the template's inputs.
 
-| Tag | Declares | Example |
-| --- | --- | --- |
-| [`info`](/tags/info) | A text, number or date value | `{% info "fev1" type="number" unit="l" /%}` |
-| [`switch`](/tags/switch) | A choice between named cases | `{% switch "smoking" %}…{% /switch %}` |
-| [`case`](/tags/case) | One option of a switch or condition | `{% case "former" %}…{% /case %}` |
-| [`condition`](/tags/condition) | Text chosen by numeric thresholds | `{% condition "cat" %}{% case gte=10 %}…{% /case %}{% /condition %}` |
-| [`calc`](/tags/calc) | A computed number | `{% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" /%}` |
+| Tag | Declares | Filled by | Example |
+| --- | --- | --- | --- |
+| [`info`](/tags/info) | A text, number or date value | Source, person or agent | `{% info "fev1" type="number" unit="l" /%}` |
+| [`switch`](/tags/switch) | A choice between cases | Source, single-choice question | `{% switch "smoking" %}…{% /switch %}` |
+| [`case`](/tags/case) | One option of a switch or condition | Part of its parent | `{% case "former" %}…{% /case %}` |
+| [`condition`](/tags/condition) | Text chosen by numeric thresholds | Computed | `{% condition "cat" %}{% case gte=10 %}…{% /case %}{% /condition %}` |
+| [`calc`](/tags/calc) | A computed number | Computed | `{% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" /%}` |
+| [`list`](/tags/list) | Repeated entries of the same shape | Source collection, questions, extraction | `{% list "exacerbations" %}…{% /list %}` |
 
 ## Text tags
 
@@ -28,18 +29,27 @@ Text tags structure the document and attach evidence. They declare no values.
 
 | Tag | Purpose | Example |
 | --- | --- | --- |
+| [`section`](/tags/section) | A part of the letter, or an aside | `{% section id="assessment" %}…{% /section %}` |
+| [`ai`](/tags/ai) | Free text an agent or a person writes; the instruction is the placeholder | `{% ai %}Summarise the hospital course in two sentences.{% /ai %}` |
 | [`cite`](/tags/cite) | Links text to the sources behind it | `{% cite source="…" quote="…" %}…{% /cite %}` |
 | [`details`](/tags/details) | A collapsible part | `{% details summary="Blood gas" %}…{% /details %}` |
 | [`table`](/tags/table) | A table with merged cells | `{% table %}…{% /table %}` |
 
-## MDScribe app tags
+## View tags
 
-The MDScribe app registers two more tags with `defineTag`, the way any host [adds its own tags](/concepts/custom-tags). They work in MDScribe templates, not in plain markdoc-md.
+View tags draw working views for the clinician. They only stand in [aside sections](/concepts/sections), only read values, and are never copied or sent to an agent.
 
-| Tag | Purpose | Example |
+| Tag | Shows | Example |
 | --- | --- | --- |
-| [`section`](/tags/section) | A titled part of the letter, or with `type="aside"` a working view | `{% section id="assessment" %}…{% /section %}` |
-| [`ai`](/tags/ai) | An instruction for the AI; never part of the text | `{% ai %}Summarise the hospital course in two sentences.{% /ai %}` |
+| [`normbar`](/tags/normbar) · `normtable` | A value against its normal range, with earlier values | `{% normbar "fev1" lln="[fev1_lln]" /%}` |
+| [`bands`](/tags/bands) · `band` | A value on a graded scale | `{% bands "cat" %}…{% /bands %}` |
+| [`chart`](/tags/chart) · `line` | Trends over earlier values | `{% chart %}{% line "fev1" /%}{% /chart %}` |
+| [`plane`](/tags/plane) · `region` | Two values as a point among regions | `{% plane ["cat", "exac_count"] %}…{% /plane %}` |
+| [`timeline`](/tags/timeline) | Therapy lines and events over time | `{% timeline %}…{% /timeline %}` |
+| [`checklist`](/tags/checklist) | What is missing or implausible before copying | `{% checklist /%}` |
+| [`breakdown`](/tags/breakdown) | Which criteria make up a score | `{% breakdown "cat" /%}` |
+| [`textdiff`](/tags/textdiff) | What changed in a text since the last letter | `{% textdiff "medication" compare=["medication_0626"] /%}` |
+| [`pathway`](/tags/pathway) | A guideline decision tree | `{% pathway title="Follow-up therapy" %}…{% /pathway %}` |
 
 ## Everything else is Markdown
 

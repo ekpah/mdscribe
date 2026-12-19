@@ -1,110 +1,76 @@
 ---
 title: Fillable by design
-description: markdoc-md does not fill templates. It makes them easy to fill, and the host fills them.
+description: markdoc-md does not fill templates. It makes them easy to fill, for a person, a record, a script or an AI agent.
 sidebar:
   order: 5
   label: Filling
 ---
 
-markdoc-md describes what a document needs; it does not decide who provides it. The host fills the template: a clinician typing into a form, a script reading the record, or an AI model. The language's job is to make that easy. Every open value says what it is, what type it has and where it may already exist, so a filler rarely has to guess.
+markdoc-md describes what a document needs; it does not decide who provides it. A clinician typing, a FHIR server, a script or an AI agent all fill the same template the same way. The language's job is to make that fast: every open value says what it is, what answers are allowed and where it may already exist, so a filler rarely has to guess.
 
 ## What a filler gets
 
-A filler never needs the template text. `analyzeMarkdocTemplate(template)` returns three things: `inputs`, `variables` and `diagnostics`.
+A filler never needs the template text. It receives the open variables of the visible branches, each with its [contract](/concepts/values#one-contract-per-variable):
 
-Take this part of the discharge letter:
-
-```markdoc-md
-{% switch "smoking" description="Smoking status" %}
-{% case "current" %}Current smoker{% /case %}
-{% case "former" %}Former smoker, {% info "pack_years" type="number" unit="pack-years" /%}{% /case %}
-{% case "never" %}Never smoked{% /case %}
-{% /switch %}
-FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the last stable spirometry" source="fhir://Observation.where(code.coding.code = '20150-9').last().value.value" /%}
-{% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" round=0 /%}
-```
-
-`variables` holds one contract per variable (`VariableContract`):
-
-```json title="variables"
-[
-  {
-    "name": "smoking",
-    "domain": "enum",
-    "description": "Smoking status",
-    "roles": { "field": false, "selector": true, "computed": false }
-  },
-  {
-    "name": "pack_years",
-    "domain": "number",
-    "unit": "pack-years",
-    "roles": { "field": true, "selector": false, "computed": false }
-  },
-  {
-    "name": "fev1",
-    "domain": "number",
-    "unit": "l",
-    "label": "FEV1",
-    "description": "FEV1 of the last stable spirometry",
-    "source": "fhir://Observation.where(code.coding.code = '20150-9').last().value.value",
-    "roles": { "field": true, "selector": false, "computed": false }
-  },
-  {
-    "name": "fev1_pct",
-    "domain": "number",
-    "formula": "[fev1] / [fev1_pred] * 100",
-    "round": "0",
-    "roles": { "field": false, "selector": false, "computed": true }
-  }
-]
-```
-
-`inputs` is the tree of input tags a form is built from. Each entry has a `name` (`Info`, `Switch`, `Case` or `Calc`), its `attributes` and its `children`. The `fev1` field looks like this:
-
-```json title="One entry of inputs"
+```json title="Open variables of a template"
 {
-  "name": "Info",
-  "attributes": {
-    "primary": "fev1",
+  "smoking": {
+    "type": "enum",
+    "description": "Smoking status",
+    "options": ["current", "former", "never"]
+  },
+  "fev1": {
     "type": "number",
     "unit": "l",
-    "label": "FEV1",
     "description": "FEV1 of the last stable spirometry",
-    "source": "fhir://Observation.where(code.coding.code = '20150-9').last().value.value",
-    "renderUnit": false
+    "source": "fhir://Observation.where(code.coding.code = '20150-9')…"
   },
-  "children": []
+  "symptoms": {
+    "type": "text",
+    "description": "Symptoms the patient reports, one sentence"
+  }
 }
 ```
 
-The `Switch` entry lists its options as `Case` children. Inputs inside a case, like `pack_years`, carry a `visibility` that names the case they depend on. `isBranchVisible(visibility, values)` tells the host whether that case is chosen with the current values, so a form can hide fields of branches not taken. A `Calc` entry lists the inputs of its formula as children; `fev1_pred` appears there as a number input although no tag declares it.
+Computed values never appear here: a [`calc`](/tags/calc) or [`condition`](/tags/condition) follows from its inputs. Variables inside a case that is not chosen are left out too, so the list shrinks as values arrive.
 
 ## What a filler returns
 
-The renderer takes plain values, keyed by variable name:
+A filler returns values, each with its [origin](/concepts/citations#citing-values) and, when it has them, citations:
 
-```json title="Values for the renderer"
+```json title="Filled values"
 {
-  "smoking": "former",
-  "pack_years": 40,
-  "fev1": 1.25,
-  "fev1_pred": 2.8
+  "smoking": { "value": "former", "origin": "manual" },
+  "fev1": {
+    "value": 1.25,
+    "origin": "source",
+    "citations": [{ "source": "fhir://Observation/spiro-14" }]
+  },
+  "symptoms": {
+    "value": "three days of worsening breathlessness and green sputum",
+    "origin": "agent",
+    "citations": [
+      {
+        "source": "audio://admission",
+        "quote": "for three days now I can hardly breathe and I'm coughing up green phlegm"
+      }
+    ]
+  }
 }
 ```
 
-`fev1_pct` is not filled: the renderer calculates it as soon as `fev1` and `fev1_pred` are set. A value given for a named `calc` overrides its formula; an empty value resumes the calculation.
-
-Which fillers run, in which order and with which models is up to the host. In MDScribe, the AI suggests a value per field, checked against the field's type, and can attach citations to it: `{ "value": 1.25, "citations": [{ "source": "mdscribe://file/…", "quote": "…" }] }`. The clinician accepts or changes each suggestion.
+markdoc-md checks each value against its type and options before it is stored. Which fillers run, in which order, and with which models is up to the host.
 
 ## Free text
 
-Most of a template is fixed text around typed values. MDScribe can also have its model write the text of a section. The app's [`ai`](/tags/ai) tag tells the model how to phrase it; the instruction is followed but never output.
+Most of a template is fixed text around typed values. When you do want an AI agent to add some free text, such as a short summary of the course, mark the place with [`ai`](/tags/ai). It renders as a text field whose placeholder is the instruction, so a person can also write it by hand.
 
 ## Writing templates that fill fast
 
-- Give every number and date a `type`. A number can come from a device or the record; free text cannot.
-- Add a `source` wherever the record already has the value. See [Sources](/concepts/sources).
-- Compute instead of asking: scores, ratios, differences and unit conversions are [`calc`](/tags/calc).
-- Prefer a [`switch`](/tags/switch) to free text for anything with a fixed set of answers.
-- Write a `description` for every field someone else has to fill, and a short `label` for its title.
-- Put branch-specific values inside their case, so a form can hide them when the branch is not taken.
+- Give every value a `type`. A number can come from a device; free text cannot.
+- Add a `source` wherever the record already has the value.
+- Compute instead of asking: scores, ratios, differences and unit conversions are `calc`.
+- Prefer a [`switch`](/tags/switch), or `options` on an `info`, to text for anything with a fixed set of answers.
+- Write a `description` for every field someone else has to fill.
+- Put branch-specific values inside their case, so they disappear when the branch is not taken.
+- Use `"yes"`/`"no"` cases instead of a boolean when an unanswered question must stay open.

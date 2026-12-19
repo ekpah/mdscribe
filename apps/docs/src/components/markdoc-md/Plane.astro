@@ -1,0 +1,115 @@
+---
+/** A `plane`: two values as a point among named regions, earlier points joined by a dashed path. */
+type Bound = number | null;
+
+interface Region {
+	from?: [Bound, Bound];
+	to?: [Bound, Bound];
+	label: string;
+}
+
+interface Props {
+	x: string;
+	y: string;
+	min: [number, number];
+	max: [number, number];
+	regions: Region[];
+	point?: [number, number];
+	compare?: { label: string; at: [number, number] }[];
+}
+
+const { x, y, min, max, regions, point, compare = [] } = Astro.props;
+const width = 360;
+const height = 240;
+const pad = { left: 40, right: 12, top: 12, bottom: 32 };
+const sx = (v: number) => pad.left + ((v - min[0]) / (max[0] - min[0])) * (width - pad.left - pad.right);
+const sy = (v: number) => height - pad.bottom - ((v - min[1]) / (max[1] - min[1])) * (height - pad.top - pad.bottom);
+
+const box = (region: Region) => {
+	const x0 = region.from?.[0] ?? min[0];
+	const x1 = region.to?.[0] ?? max[0];
+	const y0 = region.from?.[1] ?? min[1];
+	const y1 = region.to?.[1] ?? max[1];
+	return { x0, x1, y0, y1 };
+};
+const inside = (region: Region, p: [number, number]) => {
+	const { x0, x1, y0, y1 } = box(region);
+	return p[0] >= x0 && p[0] < x1 && p[1] >= y0 && p[1] < y1;
+};
+const current = point ? regions.find((region) => inside(region, point)) : undefined;
+const path = [...compare.map((c) => c.at), ...(point ? [point] : [])];
+---
+
+<figure class="m-0" data-slot="markdoc-md-plane">
+	<svg viewBox={`0 0 ${width} ${height}`} class="w-full text-foreground" role="img" aria-label={`${x} against ${y}`}>
+		{
+			[...regions].reverse().map((region) => {
+				const { x0, x1, y0, y1 } = box(region);
+				const active = region === current;
+				return (
+					<g>
+						<rect
+							x={sx(x0)}
+							y={sy(y1)}
+							width={sx(x1) - sx(x0)}
+							height={sy(y0) - sy(y1)}
+							fill={active ? "currentColor" : "transparent"}
+							fill-opacity={active ? 0.08 : 0}
+							stroke="currentColor"
+							stroke-opacity="0.25"
+						/>
+						<text
+							x={sx(x0) + 6}
+							y={sy(y1) + 14}
+							font-size="10"
+							fill="currentColor"
+							fill-opacity={active ? 0.9 : 0.5}
+							font-weight={active ? 600 : 400}
+						>
+							{region.label}
+						</text>
+					</g>
+				);
+			})
+		}
+		<line x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} stroke="currentColor" stroke-opacity="0.5" />
+		<line x1={pad.left} x2={pad.left} y1={pad.top} y2={height - pad.bottom} stroke="currentColor" stroke-opacity="0.5" />
+		<text x={width - pad.right} y={height - 8} font-size="10" text-anchor="end" fill="currentColor" fill-opacity="0.6">{x}</text>
+		<text x={8} y={pad.top + 8} font-size="10" fill="currentColor" fill-opacity="0.6">{y}</text>
+		{
+			path.length > 1 && (
+				<polyline
+					points={path.map((p) => `${sx(p[0])},${sy(p[1])}`).join(" ")}
+					fill="none"
+					stroke="currentColor"
+					stroke-opacity="0.4"
+					stroke-dasharray="3 3"
+				/>
+			)
+		}
+		{
+			compare.map((c) => (
+				<g>
+					<circle cx={sx(c.at[0])} cy={sy(c.at[1])} r="4" fill="var(--nb-card)" stroke="currentColor" stroke-opacity="0.6" />
+					<text x={sx(c.at[0]) + 7} y={sy(c.at[1]) + 3} font-size="9" fill="currentColor" fill-opacity="0.6">
+						{c.label}
+					</text>
+				</g>
+			))
+		}
+		{
+			point && (
+				<g>
+					<circle cx={sx(point[0])} cy={sy(point[1])} r="5" fill="#7c3aed" />
+					<text x={sx(point[0]) + 8} y={sy(point[1]) + 3} font-size="10" font-weight="600" fill="#7c3aed">
+						today
+					</text>
+				</g>
+			)
+		}
+	</svg>
+	<figcaption class="mt-1 text-xs text-muted-foreground">
+		today: {current?.label ?? (point ? "no region" : "value missing")}
+		{point && ` · ${x} ${point[0]}, ${y} ${point[1]}`}
+	</figcaption>
+</figure>

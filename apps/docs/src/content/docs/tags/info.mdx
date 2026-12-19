@@ -17,9 +17,9 @@ sidebar:
 </Source>
 <Doc>
 
-**FEV1:** <V>1.25 l</V><br />
-**Admitted:** <V>2026-12-08</V><br />
-**Complaint:** <V>worsening dyspnoea and purulent sputum for three days</V>
+**FEV1:** <V origin="source">1.25 l</V><br />
+**Admitted:** <V origin="source">8 Dec 2026</V><br />
+**Complaint:** <V origin="agent">worsening dyspnoea and purulent sputum for three days</V>
 
 </Doc>
 </Example>
@@ -31,7 +31,7 @@ sidebar:
 {% info "name" type="number" unit="mg/l" /%}
 ```
 
-`info` shows the value of its variable. Analysis turns it into a text, number or date input. A text or date value renders as stored; the host decides the date format. An empty value shows as a blank chip. With `renderUnit=true` the chip holds just the unit, so a missing number is never mistaken for zero.
+`info` shows the value of its variable. Analysis turns it into a text, number or date input. An empty value shows as a blank chip; with `renderUnit=true` the chip holds just the unit, so a missing number is never mistaken for zero.
 
 ## Examples
 
@@ -47,7 +47,7 @@ Temperature {% info "temp" type="number" unit="°C" round=1 renderUnit=true /%}.
 </Source>
 <Doc>
 
-Temperature <V>37.9 °C</V>.
+Temperature <V origin="manual">37.9 °C</V>.
 
 </Doc>
 </Example>
@@ -64,7 +64,26 @@ Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true sou
 </Source>
 <Doc>
 
-Heart rate <V>104 /min</V>
+Heart rate <V origin="source">104 /min</V>
+
+</Doc>
+</Example>
+
+### Suggested options
+
+`options` turns free text into a choice, so a filler only has to choose, and a person can still type something else.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Arrival: {% info "arrival" options=["ambulance", "walk-in", "referral"] /%}
+```
+
+</Source>
+<Doc>
+
+Arrival: <V kind="info" origin="agent">ambulance</V>
 
 </Doc>
 </Example>
@@ -104,7 +123,9 @@ Shared by every mention of the variable; mentions must agree.
 | `unit` | string | – | Unit of the value |
 | `label` | string | – | Short name for input titles and display tags, such as `"FEV1"` or `"09/26"` |
 | `description` | string | – | What belongs in the field, for people and agents |
-| `source` | string | – | Where the value can be read, such as a `fhir://` expression. The renderer does not fetch it. See [Sources](/concepts/sources) |
+| `source` | source URI | – | Where the value can be read. See [Sources](/concepts/sources) |
+| `options` | string[] | – | Suggested values |
+| `optional` | boolean | `false` | The field may stay empty; a [`checklist`](/tags/checklist) does not flag it |
 
 ### Presentation attributes
 
@@ -112,13 +133,10 @@ Local to this mention.
 
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
-| `round` | 0–100 · `false` | – | Decimal places for numbers. An `info` that shows a `calc` rounds to 2 places unless set |
+| `round` | number · `false` | – | Decimal places for numbers |
 | `renderUnit` | boolean | `false` | Print `unit` after the value |
 
-## Rules
+## Notes
 
-- Mentions of one variable that disagree on `type` are `variable-domain-conflict`. Mentions that disagree on `unit`, `label`, `description` or `source` are `variable-settings-conflict`.
-- A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
-- A text or date field read by a formula is `calc-variable-not-numeric`. Use `type="number"` for any field a formula reads.
-
-Names are case-sensitive and read best without spaces: `bp_sys`.
+- Use `type="number"` for any field a formula reads. A text field in a formula is `calc-variable-not-numeric`.
+- Names are case-sensitive and read best without spaces: `bp_sys`.

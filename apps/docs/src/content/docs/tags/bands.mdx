@@ -1,0 +1,86 @@
+---
+title: bands
+description: Places a value on a graded scale such as the GOLD grade or the CAT impact level, with the previous grade outlined.
+sidebar:
+  order: 21
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="gold_view" type="aside" title="COPD severity" %}
+{% bands "fev1_pct" compare=["fev1_pct_2024"] %}
+{% band from=80 %}GOLD 1{% /band %}
+{% band from=50 to=80 %}GOLD 2{% /band %}
+{% band from=30 to=50 %}GOLD 3{% /band %}
+{% band to=30 %}GOLD 4{% /band %}
+{% /bands %}
+{% bands "cat" compare=["cat_2025"] %}
+{% band to=10 %}low{% /band %}
+{% band from=10 to=21 %}medium{% /band %}
+{% band from=21 to=31 %}high{% /band %}
+{% band from=31 %}very high{% /band %}
+{% /bands %}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="COPD severity">
+<div class="grid gap-5">
+<Bands label="FEV1 % pred." bands={["GOLD 1", "GOLD 2", "GOLD 3", "GOLD 4"]} grade={3} compareGrade={2} display="45 %" caption="2024 50 % · grade 2 → 3" />
+<Bands label="CAT" bands={["low", "medium", "high", "very high"]} grade={3} compareGrade={2} display="22" caption="2025 14 · grade 2 → 3" />
+</div>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% bands "value" %}
+{% band to=10 %}low{% /band %}
+{% band from=10 %}high{% /band %}
+{% /bands %}
+```
+
+Each `band` is one segment, left to right in the order written. The current value's band is filled; the band of the newest comparison is outlined. The scale may run in either direction: the first two bands decide it.
+
+The letter's classification stays a [`condition`](/tags/condition) in a text section. `bands` shows the same thresholds; it does not publish a grade.
+
+## Switches on a scale
+
+A [`switch`](/tags/switch) whose cases all have a numeric `value` can be shown on bands, such as an mMRC dyspnoea grade with cases valued 0 to 4. The band is chosen by the number; the row shows the chosen option. Booleans count as 0 and 1.
+
+## API reference
+
+### bands
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | number variable · valued switch | required | The value to place |
+| `compare` | variables of the same kind | – | Earlier values, oldest first |
+
+Children: `band` only, at least two.
+
+### band
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `from` | number · field reference | Lower bound, inclusive. Omit on the first band for an open end |
+| `to` | number · field reference | Upper bound, exclusive. Omit on the last band for an open end |
+| content | inline text | The band's label. Required |
+
+## Rules
+
+All reported as `bands-invalid` with a reason:
+
+| Reason | Meaning |
+| --- | --- |
+| `gap`, `overlap` | Every value must land in exactly one band |
+| `open-inside` | Only the first and last band may be open |
+| `empty-range` | `from` is not below `to` |
+| `too-few` | Fewer than two bands |
+| `foreign-child` | A tag other than `band` inside |
+| `empty-label` | A band without text |
+
+For a bound such as "above 30", write the next value at the field's resolution into `from`: `from=31` for the CAT score, or `from=0.71` for a value with `round=2`.

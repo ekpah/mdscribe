@@ -35,13 +35,13 @@ Blood pressure 142/86 mmHg, mean arterial pressure 105 mmHg, heart rate 104/min,
 </Example>
   </Step>
   <Step title="Turn values into fields">
-    Replace each value with an [`info`](/tags/info) tag. The name is the field; `type`, `unit` and `description` describe it. The same note now works for the next patient.
+    Replace each number with an [`info`](/tags/info) tag. The name is the field; `type` and `unit` describe it. The same note now works for the next patient.
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-The patient presented to the emergency department by {% info "arrival" description="Ambulance, walk-in or referral" /%}.
+The patient presented to the emergency department by {% info "arrival" options=["ambulance", "walk-in", "referral"] /%}.
 
 Vital signs:
 Blood pressure {% info "bp_sys" type="number" unit="mmHg" /%}/{% info "bp_dia" type="number" unit="mmHg" /%} mmHg,
@@ -54,10 +54,10 @@ oxygen saturation {% info "spo2" type="number" unit="%" /%} % on room air.
 </Source>
 <Doc title="Admission">
 
-The patient presented to the emergency department by <V>ambulance</V>.
+The patient presented to the emergency department by <V origin="manual">ambulance</V>.
 
 Vital signs:<br />
-Blood pressure <V>142</V>/<V>86</V> mmHg, heart rate <V>104</V>/min, respiratory rate <V>24</V>/min, temperature <V>37.9</V> °C, oxygen saturation <V>86</V> % on room air.
+Blood pressure <V origin="manual">142</V>/<V origin="manual">86</V> mmHg, heart rate <V origin="manual">104</V>/min, respiratory rate <V origin="manual">24</V>/min, temperature <V origin="manual">37.9</V> °C, oxygen saturation <V origin="manual">86</V> % on room air.
 
 </Doc>
 </Example>
@@ -76,7 +76,7 @@ mean arterial pressure {% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" uni
 </Source>
 <Doc>
 
-Blood pressure <V>142</V>/<V>86</V> mmHg, mean arterial pressure <V kind="calc">105 mmHg</V>
+Blood pressure <V origin="manual">142</V>/<V origin="manual">86</V> mmHg, mean arterial pressure <V kind="calc">105 mmHg</V>
 
 </Doc>
 </Example>
@@ -99,13 +99,13 @@ Temperature {% info "temp" type="number" unit="°C" round=1 /%} °C.
 </Source>
 <Doc>
 
-Temperature <V>37.9</V> °C. <V kind="condition">Subfebrile.</V>
+Temperature <V origin="manual">37.9</V> °C. <V kind="condition">Subfebrile.</V>
 
 </Doc>
 </Example>
   </Step>
   <Step title="Say where values come from">
-    Add a `source` to record where the value can be read, here the latest heart rate in the patient record. The source is part of the field's description; the renderer never fetches it. A host that has the record as a FHIR Bundle evaluates it with `resolveMarkdocSources` and passes the result in as the value. See [Sources](/concepts/sources).
+    Add a `source` so the monitor or the patient record fills the field before anyone is asked. See [Sources](/concepts/sources).
 
 <Example>
 <Source slot="code">
@@ -117,7 +117,7 @@ Heart rate {% info "hr" type="number" unit="/min" label="Heart rate" source="fhi
 </Source>
 <Doc>
 
-Heart rate <V>104</V>/min
+Heart rate <V origin="source">104</V>/min
 
 </Doc>
 </Example>
@@ -126,21 +126,23 @@ Heart rate <V>104</V>/min
 
 ## The result
 
-The same template also describes its fields. A host reads them with `analyzeMarkdocTemplate` to build a form, a list of questions, or a schema for the AI:
+The same template also describes its fields. A host reads them to build a form, a list of questions, or a schema for an agent:
 
-| Input | Type | Unit | Filled by |
-| --- | --- | --- | --- |
-| `arrival` | text | | Whoever fills the note |
-| `bp_sys` | number | mmHg | Whoever fills the note |
-| `bp_dia` | number | mmHg | Whoever fills the note |
-| `map` | number | mmHg | The formula |
-| `hr` | number | /min | Whoever fills the note, or the source |
-| `rr` | number | /min | Whoever fills the note |
-| `temp` | number | °C | Whoever fills the note |
-| `spo2` | number | % | Whoever fills the note |
+<Fields
+  items={[
+    { name: "arrival", type: "text", value: "ambulance", origin: "agent" },
+    { name: "bp_sys", type: "number", value: "142 mmHg", origin: "source" },
+    { name: "bp_dia", type: "number", value: "86 mmHg", origin: "source" },
+    { name: "map", type: "number", value: "105 mmHg", origin: "computed" },
+    { name: "hr", type: "number", value: "104 /min", origin: "source" },
+    { name: "rr", type: "number", value: "24 /min", origin: "source" },
+    { name: "temp", type: "number", value: "37.9 °C", origin: "source" },
+    { name: "spo2", type: "number", value: "86 %", origin: "source" },
+  ]}
+/>
 
 ## Next
 
 - [Sections](/concepts/sections): split the note into parts and add working views.
 - [Values](/concepts/values): why `temp` in the text and in the condition is one value.
-- [Fillable by design](/concepts/filling): what a person or the AI gets when it fills a template.
+- [Fillable by design](/concepts/filling): what a person or an agent gets when it fills a template.

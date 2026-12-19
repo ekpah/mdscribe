@@ -1,0 +1,65 @@
+---
+title: pathway
+description: A guideline decision tree. Its questions are the template's own fields, so answering them in the letter walks the tree.
+sidebar:
+  order: 28
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="guideline" type="aside" title="Guideline" %}
+{% pathway title="COPD follow-up: exacerbations" cite="https://goldcopd.org/2025-gold-report/" %}
+{% switch "maintenance" description="Current maintenance therapy" %}
+{% case "LAMA or LABA" %}Escalate to LAMA + LABA, or to LAMA + LABA + ICS if eosinophils ≥ 300 /µl{% /case %}
+{% case "LAMA + LABA" %}
+{% condition "eos" description="Blood eosinophils" unit="/µl" %}
+{% case gte=100 %}Escalate to LAMA + LABA + ICS{% /case %}
+{% case lt=100 %}Add roflumilast (FEV1 < 50 % and chronic bronchitis) or azithromycin (preferably in former smokers){% /case %}
+{% /condition %}
+{% /case %}
+{% case "LAMA + LABA + ICS" %}Add roflumilast (FEV1 < 50 % and chronic bronchitis) or azithromycin (preferably in former smokers){% /case %}
+{% /switch %}
+{% /pathway %}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="COPD follow-up: exacerbations">
+<Rows
+  rows={[
+    { mark: "step", text: "Current maintenance therapy", value: "LAMA + LABA" },
+    { mark: "step", text: "Blood eosinophils", value: "340 /µl" },
+    { mark: "ok", text: "Escalate to LAMA + LABA + ICS" },
+    { mark: "open", text: "Below 100 /µl: add roflumilast (FEV1 < 50 % and chronic bronchitis) or azithromycin (preferably in former smokers)", muted: true },
+  ]}
+  footer="Step 2 of 2 · GOLD 2025 follow-up"
+/>
+</Doc>
+</Example>
+
+## Usage
+
+A pathway is a tree of ordinary [`switch`](/tags/switch) and [`condition`](/tags/condition) questions. A case that holds another question continues the tree; a case that holds only text is a leaf, and its text is the recommendation.
+
+The pathway's fields are the template's fields. `eos` in the pathway and `eos` in the letter are one value: typing it in the letter advances the tree, and clicking an answer in the tree fills the letter. Any filler fills them like any other field.
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string | required | Name of the pathway |
+| `cite` | source URI | – | The guideline it follows |
+
+Children: exactly one root `switch` or `condition`. The question text is the field's `description`.
+
+## Rules
+
+| Code | Meaning |
+| --- | --- |
+| `pathway-root` | Exactly one root question |
+| `pathway-tag` | Only `switch`, `condition` and `case` inside |
+| `pathway-default` | No `default=true` cases, so a missing answer never picks a route |
+| `pathway-fork` | Each case leads to text or to exactly one further question |
+| `pathway-boolean` | No boolean switches, because unset would read as "no"; write `"yes"`/`"no"` cases |

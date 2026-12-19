@@ -1,6 +1,6 @@
 ---
 title: cite
-description: Links text to the sources that support it, with a quote from each.
+description: Links text to the sources that support it, with a verbatim quote from each.
 sidebar:
   order: 12
 ---
@@ -9,13 +9,15 @@ sidebar:
 <Source slot="code">
 
 ```markdoc-md
-{% cite source="mdscribe://input/ed-notes" quote="green sputum for 3 days" %}Purulent sputum for three days{% /cite %} before admission.
+{% cite source="audio://admission#t=42,47" quote="for three days now I can hardly breathe and I'm coughing up green phlegm" %}Purulent sputum for three days{% /cite %} before admission.
 ```
 
 </Source>
 <Doc>
 
-<mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">Purulent sputum for three days</mark> before admission.
+<span class="underline decoration-dotted decoration-orange-500 underline-offset-4">Purulent sputum for three days</span> before admission.
+
+<span class="mt-3 block rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">▶ Admission conversation · 0:42: “for three days now I can hardly breathe and I'm coughing up green phlegm”</span>
 
 </Doc>
 </Example>
@@ -27,65 +29,49 @@ sidebar:
 {% cite citations=[{source: "…", quote: "…"}, …] %}text{% /cite %}
 ```
 
-A cite reads like ordinary text. Hovering highlights it; holding Command on macOS or Control elsewhere highlights every cite in the document. Clicking it calls the renderer's `onCitationSelect` with the list of `{ source, quote }` entries, and the host opens them. Copying the document keeps the words.
+A cite reads like ordinary text. It is highlighted on hover, and clicking opens each source in the view its host registered: the recording at that second, the scan with the box highlighted, the FHIR resource. Copying the document drops the markup.
 
 ## Examples
 
 ### Several sources
 
-Use `citations` when more than one passage supports the same text.
-
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-{% cite citations=[{source: "mdscribe://file/spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "mdscribe://file/spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
+{% cite citations=[{source: "ocr://spirometry-2026-09.pdf#page=1", quote: "FEV1/FVC 0.52"}, {source: "ocr://spirometry-2026-09.pdf#page=2", quote: "Post-BD FEV1 1.31 l (+60 ml, +5 %)"}] %}airflow obstruction without significant reversibility{% /cite %}
 ```
 
 </Source>
 <Doc>
 
-<mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">airflow obstruction without significant reversibility</mark>
+<span class="underline decoration-dotted decoration-orange-500 underline-offset-4">airflow obstruction without significant reversibility</span> <span class="text-xs text-muted-foreground">2 sources</span>
 
 </Doc>
 </Example>
 
 ### A guideline
 
-<Example>
-<Source slot="code">
-
 ```markdoc-md
 Escalated to triple therapy per {% cite source="https://goldcopd.org/2025-gold-report/" %}GOLD 2025{% /cite %}.
 ```
 
-</Source>
-<Doc>
+## Produced, not filled
 
-Escalated to triple therapy per <mark class="cursor-pointer rounded-sm bg-transparent text-inherit transition-colors hover:bg-sky-500/20">GOLD 2025</mark>.
-
-</Doc>
-</Example>
-
-## Who writes cites
-
-Cites can be written by hand. In MDScribe, the app adds them to the letter its model wrote: it looks up the passages behind each statement and wraps the supported text in a `cite` with a `citations` list.
+Cites are produced, not filled: a filler can wrap the text it wrote into an [`ai`](/tags/ai) field, and a host can wrap a sentence whose values all share a source. Values themselves carry citations without any `cite` markup.
 
 ## API reference
 
 Use either `source` with an optional `quote`, or `citations`.
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `source` | source URI | none | Where the text comes from. See [source schemes](/concepts/sources#source-schemes) |
-| `quote` | string | none | A phrase to find and highlight in the source, at most 4,000 characters |
-| `citations` | `{source, quote?}[]` | none | Several passages that support the same text |
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `source` | source URI | Where the text comes from. See [source schemes](/concepts/sources#source-schemes) |
+| `quote` | string | A verbatim passage to find and highlight in the source |
+| `citations` | `{source, quote?}[]` | Several pieces of evidence for the same text |
 
 ## Rules
 
-- `citation-source-invalid`: a source is not one of the [accepted forms](/concepts/sources#source-schemes).
-- `citation-malformed`: the tag has neither `source` nor `citations`, has both, or `citations` is empty or holds an entry that is not `{source, quote}`.
-- `citation-quote-too-long`: a quote is longer than 4,000 characters.
-- The cited text may contain plain text, bold, italics and inline code. Links, tags and blocks inside it are reported as the warning `child-invalid`.
-
-An invalid cite still renders its text, but clicking it does nothing. A quote that cannot be found in its source does not block anything: the source opens without a highlight.
+- The cited text may contain plain text, bold, italics and inline code. Links, tags, nested cites and blocks are rejected.
+- A source with an unregistered scheme is `citation-source-invalid`.
+- A quote that cannot be found in its source is reported to the host, which hides the citation rather than showing false evidence.

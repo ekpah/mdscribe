@@ -30,12 +30,12 @@ group {% condition ["exac_count", "exac_hosp", "cat"] %}{% case gte=[2, null, nu
 <div class="grid gap-3 sm:grid-cols-2">
 <Doc title="Patient A">
 
-FEV1 <V>1.25 l</V>, <V kind="calc">45 %</V> of predicted: <V kind="condition">GOLD 3</V>. CAT <V kind="calc">22</V> points, <V>2</V> exacerbations in the last 12 months, <V>1</V> hospitalised: group <V kind="condition">E</V>.
+FEV1 <V origin="source">1.25 l</V>, <V kind="calc">45 %</V> of predicted: <V kind="condition">GOLD 3</V>. CAT <V kind="calc">22</V> points, <V origin="manual">2</V> exacerbations in the last 12 months, <V origin="manual">1</V> hospitalised: group <V kind="condition">E</V>.
 
 </Doc>
 <Doc title="Patient B">
 
-FEV1 <V>2.10 l</V>, <V kind="calc">66 %</V> of predicted: <V kind="condition">GOLD 2</V>. CAT <V kind="calc">7</V> points, <V>0</V> exacerbations in the last 12 months, <V>0</V> hospitalised: group <V kind="condition">A</V>.
+FEV1 <V origin="source">2.10 l</V>, <V kind="calc">66 %</V> of predicted: <V kind="condition">GOLD 2</V>. CAT <V kind="calc">7</V> points, <V origin="manual">0</V> exacerbations in the last 12 months, <V origin="manual">0</V> hospitalised: group <V kind="condition">A</V>.
 
 </Doc>
 </div>
@@ -43,13 +43,13 @@ FEV1 <V>2.10 l</V>, <V kind="calc">66 %</V> of predicted: <V kind="condition">GO
 
 ## Who fills a template
 
-A template does not care who fills it. The same values can be typed by a clinician, chosen from a few options, read from the patient record through a declared source, or filled by the AI from the notes or a transcript of the visit. markdoc-md makes each open value clear enough that anyone can fill it quickly: it has a type, a unit, choices or a description. See [Fillable by design](/concepts/filling).
+A template does not care who fills it. The same values can come from the patient record, from a clinician clicking through a few choices, or from an agent reading the notes or listening to the visit. markdoc-md makes each open value clear enough that anyone can fill it quickly, and every value shows where it came from. See [Fillable by design](/concepts/filling).
 
 ## What a template is made of
 
 <CardGrid>
   <Card title="Sections" icon="ph:rows">
-    The parts of the letter, and working views above them that are never copied. See [Sections](/concepts/sections).
+    The parts of the letter, and working views beside them that are never copied. See [Sections](/concepts/sections).
   </Card>
   <Card title="Tags" icon="ph:tag">
     The places where something is filled, chosen or calculated, written as `{% … %}`. See [Tags](/concepts/tags).
@@ -64,6 +64,6 @@ A template does not care who fills it. The same values can be typed by a clinici
 
 ## What stays fixed
 
-- The wording is the template's. Nobody, human or AI, rewrites it while filling.
+- The wording is the template's. Nobody, human or agent, rewrites it while filling.
 - Scores and classifications are calculated, never typed or generated.
 - A template that contradicts itself cannot be saved. See [Validation](/concepts/validation).

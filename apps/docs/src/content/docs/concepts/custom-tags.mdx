@@ -1,82 +1,63 @@
 ---
 title: Custom tags
-description: Hosts add tags with defineTag. One definition gives the schema, placement rules, the render name and the guidance for models.
+description: Hosts add tags with defineTag. One definition gives the schema, placement rules, the renderer and the guidance for models.
 sidebar:
   order: 8
 ---
 
-The built-in tags of markdoc-md (`info`, `switch`, `condition`, `case`, `calc`, `cite`, `details`) are part of its default config. A host adds its own tags with `defineTag` and collects them into a **catalog** with `createTagCatalog`. A definition is the single place for everything a tag needs: its attributes, where it may stand, how it is validated, which component renders it, and what a model is told about it.
+Every tag in markdoc-md, built-in or not, is declared once with `defineTag`. A definition is the single source for everything a tag needs: its attributes, where it may stand, how it is validated and rendered, and what a model is told about it. Hosts collect definitions into a **catalog**.
 
-```ts title="A tag that shows a value in an aside"
-import { createTagCatalog, defineTag, markdocConfig, variable } from "markdoc-md/config";
-import { validateMarkdocTemplate } from "markdoc-md/parse";
+```ts title="A display tag"
+import { createTagCatalog, defineTag, variable } from "markdoc-md/config";
+import { z } from "zod";
 
-const gauge = defineTag({
-  name: "gauge",
-  description: "Shows a measured value against its range.",
+export const normbar = defineTag({
+  name: "normbar",
+  description: "A value on a bar with its normal range.",
   asideOnly: true,
   selfClosing: true,
   attributes: {
-    value: variable({ domain: "number" }),
-    min: { type: Number },
-    max: { type: Number },
+    primary: variable({ domain: "number" }),
+    compare: variable({ domain: "number" }).array().optional(),
+    lln: bound().optional(),
+    uln: bound().optional(),
+    predicted: bound().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
   },
-  render: "Gauge", // the host's component map supplies the component
-  prompt: "{% gauge /%}: display only; never output.",
+  validate: validateNormbar,
+  render: "NormBar",
+  prompt: "{% normbar %}: working view only; never output.",
 });
 
-const catalog = createTagCatalog([gauge], {
-  // Which container counts as an aside is the host's decision.
-  aside: (node) => node.type === "tag" && node.tag === "section" && node.attributes.type === "aside",
+export const catalog = createTagCatalog([normbar, normtable], {
+  aside: (node) => node.tag === "section" && node.attributes.type === "aside",
 });
-
-const config = { ...markdocConfig, tags: { ...markdocConfig.tags, ...catalog.tags } };
-const diagnostics = validateMarkdocTemplate(template, config); // includes placement errors
 ```
-
-Pass the same merged config to validation and rendering, and add the components to the renderer's component map. MDScribe registers its [`ai`](/tags/ai) and [`section`](/tags/section) tags this way.
 
 ## Definition fields
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `name` | string | Markdoc tag name, unique within a catalog |
-| `description` | string | One line; becomes the schema's `description` |
-| `attributes` | Markdoc attribute schemas | Such as `{ type: Number }`. `variable({ domain })` marks an attribute that names a variable the tag only reads |
-| `asideOnly` | boolean | The tag may only stand inside a node the catalog's `aside` option accepts, at any depth |
-| `children` | string array | Tags allowed directly inside this one; unset allows any. A tag listed in some definition's `children` may only stand directly inside a tag that lists it |
-| `content` | Markdoc node types | Node types allowed as children, Markdoc's schema `children`, such as `["inline", "text"]` |
-| `selfClosing`, `inline` | boolean | Passed to the Markdoc schema |
-| `transform` | function | Passed to the Markdoc schema |
-| `validate` | function | Rules for the whole node, such as rules across its children. Runs before the placement rules |
+| `name` | string | Tag name, unique within a catalog |
+| `description` | string | One line, used in docs, the editor and generated references |
+| `attributes` | schema map | Attribute schemas. `variable({ domain })` marks one that names a variable the tag reads; `bound()` accepts a number or a field reference |
+| `asideOnly` | boolean | The tag may only stand inside an aside section |
+| `children` | string array | Tags allowed directly inside. A tag listed as someone's child may only stand inside that parent |
+| `content` | node types | Markdown content allowed inside, such as `"inline"` for labels |
+| `selfClosing`, `inline` | boolean | Markdoc syntax rules |
+| `validate` | function | Rules across the whole node, such as gaps between bands |
 | `render` | string | Component name, resolved through the host's component map |
-| `prompt` | string | Guidance line for a model; tags without one are not described |
-
-`variable({ domain, description, required })` returns an attribute schema of type `String`. `domain` is one of `text`, `enum`, `number`, `boolean` and `date`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
-
-## Placement
-
-The generated schemas check where a tag stands, as part of Markdoc validation. `validateMarkdocTemplate` with the merged config reports them as `markdoc-schema` errors:
-
-| `id` | When |
-| --- | --- |
-| `tag-aside-only` | An `asideOnly` tag stands outside every aside |
-| `tag-parent-invalid` | A tag listed in another tag's `children` is not directly inside such a tag. Paragraphs and list items in between do not count |
-| `tag-child-invalid` | A tag with `children` contains another tag, such as `info`, that the list does not allow |
-
-Without an `aside` option, no node is an aside, so an `asideOnly` tag is always an error.
+| `prompt` | string | Guidance for models; tags without one are not described to models |
 
 ## Who may add tags
 
-Only the **host** registers tags. A template cannot bring its own tags or code. A template that uses a tag the host has not registered fails validation with `tag-undefined`.
+Only the **host** registers tags: the application, an organisation's workspace, or a plugin the host trusts. A template cannot bring its own tags or code. A shared template therefore runs the same everywhere the same catalog is installed, and fails validation with a clear error everywhere else.
 
 ## What a catalog gives you
 
 | Output | Used for |
 | --- | --- |
-| `tags` | The Markdoc `Config["tags"]` entries, with the placement rules |
-| `guidance` | Every definition's `prompt`, in catalog order, for models that write or fill templates |
-| `variableReferences(template)` | Each variable a `variable()` attribute names, with its tag, attribute, domain and location |
-| `definitions` | The definitions, as given |
-
-Variables named by `variable()` attributes do not take part in the variable contracts or in input extraction yet. A host that needs them as inputs reads them from `variableReferences`. Two definitions with the same name make `createTagCatalog` throw.
+| `tags` | The Markdoc schema, with placement rules generated from `asideOnly` and `children` |
+| `guidance` | Every tag's `prompt`, in order, for models that write or edit templates |
+| `variableReferences(template)` | Every variable a `variable()` attribute names, with its tag and domain, so display tags join the variable contract |

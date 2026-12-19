@@ -11,13 +11,12 @@ sidebar:
 ```markdoc-md
 CAT {% calc "cat" label="CAT" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points.
 Exacerbations in the last 12 months: {% info "exac_count" type="number" /%}, with hospital admission: {% info "exac_hosp" type="number" /%}.
-
-{% condition ["exac_count", "exac_hosp", "cat"] %}
-{% case gte=[2, null, null] %}GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.{% /case %}
-{% case gte=[null, 1, null] %}GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.{% /case %}
-{% case gte=[null, null, 10] %}GOLD group B, more symptoms, low exacerbation risk: start with LABA + LAMA.{% /case %}
-{% case default=true %}GOLD group A, fewer symptoms, low exacerbation risk: start with a bronchodilator.{% /case %}
-{% /condition %}
+GOLD group {% condition ["exac_count", "exac_hosp", "cat"] %}
+{% case gte=[2, null, null] %}E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more{% /case %}
+{% case gte=[null, 1, null] %}E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more{% /case %}
+{% case gte=[null, null, 10] %}B, more symptoms, low exacerbation risk: start with LABA + LAMA{% /case %}
+{% case default=true %}A, fewer symptoms, low exacerbation risk: start with a bronchodilator{% /case %}
+{% /condition %}.
 ```
 
 </Source>
@@ -25,17 +24,15 @@ Exacerbations in the last 12 months: {% info "exac_count" type="number" /%}, wit
 <Doc caption="Discharge, 13 Dec 2026">
 
 CAT <V kind="calc">22</V> points.
-Exacerbations in the last 12 months: <V>2</V>, with hospital admission: <V>1</V>.
-
-<V kind="condition">GOLD group E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more.</V>
+Exacerbations in the last 12 months: <V origin="agent">2</V>, with hospital admission: <V origin="agent">1</V>.
+GOLD group <V kind="condition">E, high exacerbation risk: start with LABA + LAMA, and add an inhaled corticosteroid if eosinophils are 300/µl or more</V>.
 
 </Doc>
 <Doc caption="Review 2025: CAT 14, one exacerbation without hospital">
 
 CAT <V kind="calc">14</V> points.
-Exacerbations in the last 12 months: <V>1</V>, with hospital admission: <V>0</V>.
-
-<V kind="condition">GOLD group B, more symptoms, low exacerbation risk: start with LABA + LAMA.</V>
+Exacerbations in the last 12 months: <V origin="manual">1</V>, with hospital admission: <V origin="manual">0</V>.
+GOLD group <V kind="condition">B, more symptoms, low exacerbation risk: start with LABA + LAMA</V>.
 
 </Doc>
 </div>
@@ -50,7 +47,7 @@ Exacerbations in the last 12 months: <V>1</V>, with hospital admission: <V>0</V>
 {% /condition %}
 ```
 
-A `condition` reads a number and renders the first case whose comparisons all hold. The number can come from an `info`, a `calc`, or an input that only the condition declares. Limits are number literals. Write a condition that spans several lines on its own lines, after a blank line; inside a sentence, write it on one line. When the value is empty, a case that compares it does not match, so the condition falls through to `default=true` or renders nothing.
+A `condition` reads a number and renders the first case whose comparisons all hold. The number can come from an `info`, a `calc`, a source, or an input that only the condition declares.
 
 The GOLD group above reads three numbers at once. Comparisons within a case are ANDed, so "two or more exacerbations, or one with hospital admission" takes two cases with the same text. The first matching case wins, so CAT only decides between B and A.
 
@@ -64,77 +61,81 @@ Cases are checked from the top, so each lower threshold only catches what the on
 <Source slot="code">
 
 ```markdoc-md
-Eosinophils {% info "eos" type="number" unit="/µl" renderUnit=true /%}.
-
+Eosinophils {% info "eos" type="number" unit="/µl" renderUnit=true /%}:
 {% condition "eos" unit="/µl" %}
-{% case gte=300 %}An inhaled corticosteroid is recommended.{% /case %}
-{% case gte=100 %}Consider an inhaled corticosteroid.{% /case %}
-{% case default=true %}An inhaled corticosteroid is not recommended.{% /case %}
-{% /condition %}
+{% case gte=300 %}an inhaled corticosteroid is recommended{% /case %}
+{% case gte=100 %}consider an inhaled corticosteroid{% /case %}
+{% case default=true %}an inhaled corticosteroid is not recommended{% /case %}
+{% /condition %}.
 ```
 
 </Source>
 <Doc>
 
-Eosinophils <V>340 /µl</V>.
-
-<V kind="condition">An inhaled corticosteroid is recommended.</V>
+Eosinophils <V origin="source">340 /µl</V>: <V kind="condition">an inhaled corticosteroid is recommended</V>.
 
 </Doc>
 </Example>
 
 ### Several values at once
 
-Give an array of names; each case compares member by member. `null` skips a member, and a skipped member may be empty. Each member is its own number input.
+Give an array of names; each case compares element by element. `null` skips a value.
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
 FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%},
-FEV1 {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
-
+FEV1 {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted:
 {% condition ["fev1_fvc", "fev1_pct"] %}
-{% case gte=[0.70, null] %}No airflow obstruction.{% /case %}
-{% case lt=[0.70, null] gte=[null, 80] %}Airflow obstruction, GOLD 1 (mild).{% /case %}
-{% case lt=[0.70, 80] gte=[null, 50] %}Airflow obstruction, GOLD 2 (moderate).{% /case %}
-{% case lt=[0.70, 50] gte=[null, 30] %}Airflow obstruction, GOLD 3 (severe).{% /case %}
-{% case lt=[0.70, 30] %}Airflow obstruction, GOLD 4 (very severe).{% /case %}
-{% /condition %}
+{% case gte=[0.70, null] %}no airflow obstruction{% /case %}
+{% case lt=[0.70, null] gte=[null, 80] %}airflow obstruction, GOLD 1 (mild){% /case %}
+{% case lt=[0.70, 80] gte=[null, 50] %}airflow obstruction, GOLD 2 (moderate){% /case %}
+{% case lt=[0.70, 50] gte=[null, 30] %}airflow obstruction, GOLD 3 (severe){% /case %}
+{% case lt=[0.70, 30] %}airflow obstruction, GOLD 4 (very severe){% /case %}
+{% /condition %}.
 ```
 
 </Source>
 <Doc>
 
-FEV1/FVC <V kind="calc">0.52</V>, FEV1 <V kind="calc">45 %</V> of predicted.
-
-<V kind="condition">Airflow obstruction, GOLD 3 (severe).</V>
+FEV1/FVC <V kind="calc">0.52</V>, FEV1 <V kind="calc">45 %</V> of predicted: <V kind="condition">airflow obstruction, GOLD 3 (severe)</V>.
 
 </Doc>
 </Example>
+
+### Patient-specific limits
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%},
+{% condition "fev1" %}{% case lt="[fev1_lln]" %}below the lower limit of normal{% /case %}{% case default=true %}within normal limits{% /case %}{% /condition %}.
+```
+
+</Source>
+<Doc>
+
+FEV1 <V origin="source">1.25 l</V>, <V kind="condition">below the lower limit of normal</V>.
+
+</Doc>
+</Example>
+
 
 ## API reference
 
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
 | `primary` | string · string[] | required | One numeric variable, or several for an array condition |
+| `label` | string | – | Short name of the value |
 | `unit` | string | – | Unit of the value |
 | `description` | string | – | What the value means |
-| `source` | string | – | Where the value can be read. Scalar conditions only |
 
-Children: [`case`](/tags/case) tags with `eq`, `gt`, `gte`, `lt`, `lte` or `default`. In an array condition, `unit` and `description` describe this occurrence only. Put member metadata and sources on the individual `info` tags.
+Children: [`case`](/tags/case) tags with `eq`, `gt`, `gte`, `lt`, `lte` and `default`.
 
 ## Rules
 
-Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
-
-- An empty, blank or repeated member name is `case-condition-invalid` (`invalid-members`).
-- `source` on an array condition is `case-condition-invalid` (`group-source-unsupported`).
-- A case without comparisons that is not `default=true`, including a case whose arrays are all `null`, is `case-condition-invalid` (`missing-condition`).
-- A string limit, or an array whose length differs from the primary, is `case-condition-invalid` (`invalid-literal`).
-- `eq` together with a bound, `gt` with `gte`, `lt` with `lte`, or comparisons on a default case are `case-condition-invalid` (`conflicting-operators`).
-- A range no value can satisfy, such as `gte=50 lt=30`, is `case-condition-invalid` (`empty-range`).
-- Two sibling cases with identical comparisons are `case-condition-invalid` (`duplicate-predicate`). Overlapping but different comparisons are allowed.
-- A case with a key is `case-condition-invalid` (`primary-and-condition`). A case with `value` is `case-condition-invalid` (`condition-case-value`).
-- A case after the default case is `case-unreachable`.
-- A condition that shares its name with a text, date or switch variable is `variable-domain-conflict`.
+- Comparisons within a case are ANDed; the first matching case wins.
+- An empty value, or an empty field reference, falls through to `default=true` or renders nothing.
+- In an array condition, `unit` and `description` are local, `source` belongs on the individual fields, and case `value` is not allowed.

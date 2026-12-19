@@ -1,0 +1,88 @@
+<Example title="Many bands with long labels" note="Seven strata, each label longer than its segment.">
+<Source slot="code">
+
+```markdoc-md
+{% bands "kdigo_g" %}
+{% band from=90 %}G1 normal or high{% /band %}
+{% band from=60 to=90 %}G2 mildly decreased{% /band %}
+{% band from=45 to=60 %}G3a mildly to moderately decreased{% /band %}
+{% band from=30 to=45 %}G3b moderately to severely decreased{% /band %}
+{% band from=15 to=30 %}G4 severely decreased{% /band %}
+{% band from=5 to=15 %}G5 kidney failure{% /band %}
+{% band to=5 %}G5D on dialysis{% /band %}
+{% /bands %}
+```
+
+</Source>
+<Doc variant="aside">
+<Bands label="eGFR" bands={["G1 normal or high", "G2 mildly decreased", "G3a mildly to moderately decreased", "G3b moderately to severely decreased", "G4 severely decreased", "G5 kidney failure", "G5D on dialysis"]} grade={4} compareGrade={3} display="38 ml/min" caption="01/26 47 · grade 3 → 4" />
+</Doc>
+</Example>
+
+<Example title="Two bands, one-character labels" note="The smallest valid scale.">
+<Source slot="code">
+
+```markdoc-md
+{% bands "lvh" %}
+{% band to=1 %}–{% /band %}
+{% band from=1 %}+{% /band %}
+{% /bands %}
+```
+
+</Source>
+<Doc variant="aside">
+<Bands label="LVH" bands={["–", "+"]} grade={2} display="+" />
+</Doc>
+</Example>
+
+<Example title="Value outside a closed scale" note="Both outer bands are closed and the value lies beyond them.">
+<Source slot="code">
+
+```markdoc-md
+{% bands "potassium" %}
+{% band from=3.5 to=5.1 %}normal{% /band %}
+{% band from=5.1 to=6 %}mild{% /band %}
+{% band from=6 to=7 %}severe{% /band %}
+{% /bands %}
+```
+
+</Source>
+<Doc variant="aside">
+<Bands label="Potassium" bands={["normal", "mild", "severe"]} display="8.4 mmol/l" caption="outside the scale" />
+</Doc>
+</Example>
+
+<Example title="Unchanged grade, very high number" note="Today and the comparison land in the same band.">
+<Source slot="code">
+
+```markdoc-md
+{% bands "ntprobnp" compare=["ntprobnp_0626"] %}
+{% band to=300 %}below 300{% /band %}
+{% band from=300 to=650 %}300–649{% /band %}
+{% band from=650 to=1101 %}650–1100{% /band %}
+{% band from=1101 %}above 1100{% /band %}
+{% /bands %}
+```
+
+</Source>
+<Doc variant="aside">
+<Bands label="NT-proBNP" bands={["below 300", "300–649", "650–1100", "above 1100"]} grade={4} compareGrade={4} display="48,350 ng/l" caption="06/26 31,200 · grade 4 → 4" />
+</Doc>
+</Example>
+
+<Example title="No value yet" note="An empty field highlights nothing.">
+<Source slot="code">
+
+```markdoc-md
+{% bands "who_fc" compare=["who_fc_0626"] %}
+{% band to=3 %}I–II{% /band %}
+{% band from=3 to=4 %}III{% /band %}
+{% band from=4 %}IV{% /band %}
+{% /bands %}
+```
+
+</Source>
+<Doc variant="aside">
+<Bands label="WHO-FC" bands={["I–II", "III", "IV"]} compareGrade={2} />
+</Doc>
+</Example>

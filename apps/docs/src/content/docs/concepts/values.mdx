@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Every value tag ([`info`](/tags/info), [`switch`](/tags/switch), [`condition`](/tags/condition) and [`calc`](/tags/calc)) names a **variable** with its first, unnamed attribute, the `primary`. Using the same name twice does not create two inputs. Both places read and show the same value.
+Every value tag ([`info`](/tags/info), [`switch`](/tags/switch), [`condition`](/tags/condition), [`calc`](/tags/calc), [`list`](/tags/list)) names a **variable** with its first, unnamed attribute, the `primary`. Using the same name twice does not create two inputs. Both places read and show the same value.
 
 <Example>
 <Source slot="code">
@@ -20,9 +20,9 @@ On arrival the oxygen saturation was {% info "spo2" type="number" /%} % on room 
 </Source>
 <Doc>
 
-**SpO2:** <V>86 %</V>
+**SpO2:** <V origin="manual">86 %</V>
 
-On arrival the oxygen saturation was <V>86</V> % on room air, <V kind="condition">below the COPD target of 88–92 %, so controlled oxygen at 2 l/min was started</V>.
+On arrival the oxygen saturation was <V origin="manual">86</V> % on room air, <V kind="condition">below the COPD target of 88–92 %, so controlled oxygen at 2 l/min was started</V>.
 
 </Doc>
 </Example>
@@ -31,13 +31,13 @@ The input list shows one field, `spo2`. Each mention only decides how the value 
 
 ## One contract per variable
 
-All mentions of a name merge into one **contract**. `buildVariableContracts` and `analyzeMarkdocTemplate` return it, and it is what a filler sees: one value domain, one set of identity attributes, and the roles the variable plays.
+All mentions of a name merge into one **contract**. The contract is what agents see: one value domain, one set of identity attributes, and the roles the variable plays.
 
 | Part | Meaning |
 | --- | --- |
-| Domain | The kind of value: `text`, `number`, `date`, `boolean` or `enum`. See [Types](/concepts/values#types) |
+| Domain | The kind of value: `text`, `number`, `date`, `boolean`, `enum` or `list`. See [Types](/concepts/values#types) |
 | Identity | `unit`, `label`, `description`, `source`, `formula`, `round` on a calc. They describe the value itself, so all mentions must agree |
-| Roles | `field` (an `info` shows it), `selector` (a `switch` or `condition` chooses text with it), `computed` (a `calc` calculates it) |
+| Roles | `field` (shown as a value), `selector` (chooses text), `computed` (calculated), `display` (read by a working view) |
 
 A mention may leave an identity attribute out and inherit it from another mention. Two mentions that disagree block the save:
 
@@ -63,12 +63,13 @@ Numeric `info`, `condition` and `calc` share the `number` domain, so you can sho
 ## Naming
 
 - Names are case-sensitive: `FEV1` and `fev1` are two variables.
-- Use letters, digits and `_`: `bp_sys`, `fev1_2025`. Names without spaces read well in formulas.
-- **Earlier values are ordinary fields.** The FEV1 from the 2025 spirometry is `fev1_2025`, with `label="FEV1 2025"` if the form should show a readable title. There is no special syntax for it.
+- Use letters, digits, `_` and `.`: `bp_sys`, `fev1_2025`. Names without spaces read well in formulas.
+- **Comparison values are ordinary fields.** The FEV1 from the 2025 spirometry is `fev1_2025` with `label="2025"`, not a special syntax. Display tags compare them through `compare`.
+- **List entries are scoped.** Inside `{% list "exacerbations" %}`, the field `severity` is `exacerbations.severity`, and each entry has its own value.
 
 ## Variables nobody declared
 
-A formula may name a variable that no value tag declares. It becomes a `number` input of its own, so the template still lists everything it needs:
+A formula, a limit or a display tag may name a variable that no value tag declares. It becomes a `number` input of its own, so the template still lists everything it needs:
 
 ```markdoc-md
 {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" round=0 /%}
@@ -82,31 +83,32 @@ A named `calc` is always evaluated, even inside a case that is not selected, and
 
 ## Types
 
-Every variable has exactly one **domain**. The domain decides which input a filler gets, which tags can read the variable, and how the value takes part in formulas.
+Every variable has exactly one **domain**. The domain decides which input an agent fills, which tags can read the variable, and how the value takes part in formulas.
 
 | Domain | Declared by | Example value | Input | In formulas |
 | --- | --- | --- | --- | --- |
 | `text` | `info` (default `type`) | `"Beclometasone/formoterol/glycopyrronium 2 puffs twice daily"` | Free text | Not allowed |
 | `number` | `info type="number"`, `condition`, `calc` | `1.25` | Number with unit | The number |
-| `date` | `info type="date"` | `"14.09.2026"` | Date picker | Not allowed |
-| `boolean` | `switch type="boolean"` or `type="checkbox"` | `true` | Yes / no | `1` or `0` |
+| `date` | `info type="date"` | `"2026-09-14"` | Date picker | Not allowed (yet) |
+| `boolean` | `switch type="boolean"` | `true` | Yes / no | `1` or `0` |
 | `enum` | `switch` | `"former"` | Single choice from the cases | The chosen case's `value` |
+| `list` | `list` | `[{ date: "2026-03-02", severity: "moderate" }, …]` | Repeated group of fields | Not yet |
 
 ### text
 
-Free text, the default for `info`. It is the only domain with nothing to choose from, so it is the slowest to fill and the hardest to check. Text fields are typed by a person, read from a [source](/concepts/sources), or filled by the AI.
+Free text, the default for `info`. It is the only domain with nothing to choose from, so it is the slowest to fill and the hardest to check. Text fields are typed by a person, read from a [source](/concepts/sources), or written by an agent with a citation.
 
 <Aside type="tip" title="Prefer a choice over text">
-  Many text fields are really categories: an inhaler class, a smoking status, an exacerbation severity. Write them as a [`switch`](/tags/switch). Each one you convert can then be filled with one tap.
+  Many text fields are really categories: an inhaler class, a smoking status, an exacerbation severity. Write them as a [`switch`](/tags/switch), or give the `info` an `options` list. Each one you convert can then be filled with one tap.
 </Aside>
 
 ### number
 
-A finite number. Units live on the variable (`unit="l"`), never in the value. Decimal commas are accepted on input. Rounding is a presentation choice on `info` and part of the result on `calc`; see [`calc`](/tags/calc).
+A finite number. Units live on the variable (`unit="l"`), never in the value, and every display tag takes the unit from the variable. Decimal commas are accepted on input. Rounding is a presentation choice on `info` and a publication rule on `calc`; see [`calc`](/tags/calc#rounding).
 
 ### date
 
-A calendar date. MDScribe's date picker accepts `2026-09-14` or `14.09.2026` and stores the date as `14.09.2026`, which `info` shows as it is. Dates cannot be used in formulas.
+An ISO calendar date, `YYYY-MM-DD`. Dates render in the reader's locale and drive [`timeline`](/tags/timeline) axes. Day differences between dates are planned as a formula function.
 
 ### boolean
 
@@ -117,12 +119,18 @@ A yes/no `switch`. Its cases are `"true"` and `"false"`. An unset boolean counts
 The options of a `switch`, one per `case`. Options from several switches with the same name merge into one choice. A case can carry a numeric `value`, which turns the choice into a number for scores:
 
 ```markdoc-md
-{% switch "exac_severity" description="Severity of the last exacerbation" %}
+{% switch "exac_severity" label="Exacerbation severity" %}
 {% case "mild" value=1 %}treated with short-acting bronchodilators only{% /case %}
 {% case "moderate" value=2 %}treated with oral corticosteroids or antibiotics{% /case %}
 {% case "severe" value=3 %}requiring hospital admission or an emergency visit{% /case %}
 {% /switch %}
 ```
+
+An enum whose options all have a `value` can also be shown on a scale with [`bands`](/tags/bands).
+
+### list
+
+A variable whose value is several entries of the same shape: exacerbations, therapy lines, vaccinations. Each entry has its own fields, values and citations. See [`list`](/tags/list).
 
 ### Empty values
 
@@ -130,8 +138,10 @@ An empty value is never guessed.
 
 | Where | Empty means |
 | --- | --- |
-| `info` | Nothing; the text around it stays |
+| `info` | A blank chip; copying leaves the gap visible |
 | `calc` | `…` until every input of the formula has a value; dependent calcs stay empty too |
 | `condition` | The `default=true` case, or nothing |
 | `switch` (enum) | The `default=true` case, or nothing |
 | `switch` (boolean) | `false` |
+| Display tags | `–` or "no value yet"; the row stays |
+| Open variables | The variable stays listed as open for the next filler |

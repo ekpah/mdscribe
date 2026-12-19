@@ -1,0 +1,71 @@
+---
+import { cn } from "@/lib/cn";
+/** A `timeline`: periods as bars and events as diamonds on a shared time axis. */
+interface Item {
+	from: number;
+	to?: number;
+	text: string;
+}
+
+interface Track {
+	label: string;
+	kind: "period" | "event";
+	items: Item[];
+}
+
+interface Props {
+	min: number;
+	max: number;
+	/** Axis tick labels at evenly spaced positions. */
+	ticks: string[];
+	tracks: Track[];
+}
+
+const { min, max, ticks, tracks } = Astro.props;
+const at = (n: number) => `${((n - min) / (max - min)) * 100}%`;
+/** An event's label goes left of its marker when the next event would cover it. */
+const crowded = (items: Item[], i: number) => {
+	const next = items[i + 1];
+	return next !== undefined && (next.from - items[i].from) / (max - min) < 0.2;
+};
+---
+
+<div class="text-sm" data-slot="markdoc-md-timeline">
+	<div class="space-y-3">
+		{
+			tracks.map((track) => (
+				<div class="grid grid-cols-[6rem_1fr] items-center gap-3">
+					<span class="truncate text-xs font-medium">{track.label}</span>
+					<div class="relative h-6 rounded-sm bg-muted">
+						{track.items.map((item, i) =>
+							track.kind === "period" ? (
+								<div
+									class="absolute top-0.5 flex h-5 items-center overflow-hidden rounded-sm bg-cyan-500/20 px-1.5 text-[0.6875rem] whitespace-nowrap ring-1 ring-inset ring-cyan-600/30"
+									style={{ left: at(item.from), right: `calc(100% - ${at(item.to ?? max)})` }}
+									title={item.text}
+								>
+									{item.text}
+								</div>
+							) : (
+								<div
+									class={cn(
+										"absolute top-0 flex h-6 items-center gap-1",
+										crowded(track.items, i) ? "-translate-x-[calc(100%-0.375rem)] flex-row-reverse" : "-translate-x-1.5",
+									)}
+									style={{ left: at(item.from) }}
+									title={item.text}
+								>
+									<span class="size-3 rotate-45 bg-violet-600" />
+									<span class="text-[0.6875rem] whitespace-nowrap">{item.text}</span>
+								</div>
+							),
+						)}
+					</div>
+				</div>
+			))
+		}
+	</div>
+	<div class="mt-2 ms-[6.75rem] flex justify-between text-[0.6875rem] text-muted-foreground">
+		{ticks.map((tick) => <span>{tick}</span>)}
+	</div>
+</div>

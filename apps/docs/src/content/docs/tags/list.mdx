@@ -1,0 +1,127 @@
+---
+title: list
+description: "Repeats a block for every entry of a list: exacerbations, lab values, therapy lines. Each entry has its own fields and citations."
+sidebar:
+  order: 6
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Exacerbations in the last 12 months:
+
+{% list "exacerbations" label="Exacerbation" description="Every moderate or severe COPD exacerbation in the last 12 months with date, severity and treatment" %}
+- {% info "date" type="date" /%}:
+  {% switch "severity" %}{% case "moderate" %}moderate{% /case %}{% case "severe" %}severe{% /case %}{% /switch %},
+  {% switch "hospitalised" type="boolean" %}{% case "true" %}hospitalised{% /case %}{% case "false" %}treated as an outpatient{% /case %}{% /switch %},
+  {% info "treatment" /%}
+{% /list %}
+```
+
+</Source>
+<Doc>
+
+Exacerbations in the last 12 months:
+
+- <V origin="agent">2 Mar 2026</V>: <V kind="switch" origin="agent">moderate</V>, <V kind="switch" origin="agent">treated as an outpatient</V>, <V origin="agent">prednisolone and amoxicillin</V>
+- <V origin="source">8 Dec 2026</V>: <V kind="switch" origin="source">severe</V>, <V kind="switch" origin="source">hospitalised</V>, <V origin="source">prednisolone 40 mg for 5 days and controlled oxygen</V>
+
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% list "name" label="Entry" %}
+…the format of one entry…
+{% /list %}
+```
+
+The body is the template for one entry. It repeats once per entry, in order. Fields inside the body belong to the entry: `hospitalised` in the example is `exacerbations.hospitalised`, and the `switch` on it reads that exacerbation's answer. Fields from outside the list can still be read inside it.
+
+## Examples
+
+### Inline in a sentence
+
+There is no separator attribute; write the separator into the body.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Exacerbations: {% list "exacerbations" label="Exacerbation" %}{% info "date" type="date" /%} ({% info "severity" /%}); {% /list %}
+```
+
+</Source>
+<Doc>
+
+Exacerbations: <V origin="manual">2 Mar 2026</V> (<V origin="manual">moderate</V>); <V origin="manual">8 Dec 2026</V> (<V origin="manual">severe</V>);
+
+</Doc>
+</Example>
+
+### Filled from a source collection
+
+The list's `source` returns a collection; each entry's fields are read relative to its item.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% list "fev1_history" label="FEV1 value" source="fhir://Observation.where(code.coding.code = '20150-9').sort(effectiveDateTime)" %}
+- {% info "date" type="date" source="fhir://effectiveDateTime" /%}: FEV1 {% info "value" type="number" unit="l" source="fhir://value.value" /%} l
+{% /list %}
+```
+
+</Source>
+<Doc>
+
+- <V origin="source">12 Sep 2022</V>: FEV1 <V origin="source">1.55</V> l
+- <V origin="source">19 Sep 2023</V>: FEV1 <V origin="source">1.48</V> l
+- <V origin="source">10 Sep 2024</V>: FEV1 <V origin="source">1.41</V> l
+- <V origin="source">16 Sep 2025</V>: FEV1 <V origin="source">1.32</V> l
+- <V origin="source">14 Sep 2026</V>: FEV1 <V origin="source">1.25</V> l
+
+</Doc>
+</Example>
+
+## Filled value
+
+A list's value is an array of entries. A collection source creates one entry per item; a person adds an empty entry with "+ Exacerbation" and can remove any entry. Each entry carries its own citations:
+
+```json title="A filled list"
+{
+  "exacerbations": [
+    {
+      "date": "2026-03-02", "severity": "moderate", "hospitalised": false,
+      "treatment": "prednisolone and amoxicillin",
+      "citations": [
+        { "source": "audio://admission", "quote": "in March my GP gave me prednisolone and amoxicillin" }
+      ]
+    },
+    {
+      "date": "2026-12-08", "severity": "severe", "hospitalised": true,
+      "treatment": "prednisolone 40 mg for 5 days and controlled oxygen",
+      "citations": [
+        { "source": "input://ed-notes", "quote": "AECOPD, SpO2 86 % RA, admitted, prednisolone 40 mg" }
+      ]
+    }
+  ]
+}
+```
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required | The list name; entry fields are `name.field` |
+| `label` | string | – | The name of one entry, used for "+ Exacerbation" and in menus |
+| `description` | string | – | Which entries belong in the list |
+| `source` | source URI | – | A collection; one entry per item |
+
+## Rules
+
+- Lists do not nest, and a list cannot contain a `section`.
+- An entry field cannot reuse the name of a field outside the list.
+- Aggregates over entries (`count`, `sum`, `max`, …) are planned for formulas.

@@ -1,0 +1,45 @@
+---
+/** One `bands` row: a scale of equal segments, the current band filled, an earlier one outlined. */
+import { cn } from "@/lib/cn";
+
+interface Props {
+	label: string;
+	/** Band labels, left to right. */
+	bands: string[];
+	/** 1-based band of the current value; omit when empty. */
+	grade?: number;
+	/** 1-based band of the newest comparison. */
+	compareGrade?: number;
+	/** The current value as shown, such as "610 ng/l" or "III". */
+	display?: string;
+	caption?: string;
+}
+
+const { label, bands, grade, compareGrade, display, caption } = Astro.props;
+---
+
+<div class="grid grid-cols-[6rem_1fr_10rem] items-center gap-x-4 text-sm" data-slot="markdoc-md-bands">
+	<span class="font-medium">{label}</span>
+	<div class="min-w-0">
+		<div class="flex gap-1">
+			{
+				bands.map((_, index) => (
+					<div
+						class={cn(
+							"h-3 min-w-0 flex-1 rounded-sm bg-border",
+							grade === index + 1 && "bg-violet-500",
+							compareGrade === index + 1 && grade !== index + 1 && "ring-2 ring-inset ring-violet-500/60",
+						)}
+					/>
+				))
+			}
+		</div>
+		<div class="mt-1 flex gap-1 text-[0.6875rem] text-muted-foreground">
+			{bands.map((band) => <span class="min-w-0 flex-1 truncate text-center" title={band}>{band}</span>)}
+		</div>
+	</div>
+	<div class="text-right leading-tight">
+		<div class="font-medium tabular-nums">{display ?? "no value yet"}</div>
+		{caption && <div class="text-xs text-muted-foreground">{caption}</div>}
+	</div>
+</div>

@@ -1,0 +1,61 @@
+---
+title: chart
+description: Draws trends over the comparison dates, one line per value, with normal bands. A second unit gets the right axis.
+sidebar:
+  order: 22
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="trend_view" type="aside" title="Trend" %}
+{% chart %}
+{% line "fev1" compare=["fev1_2022", "fev1_2023", "fev1_2024", "fev1_2025"] lln="[fev1_lln]" /%}
+{% line "cat" compare=["cat_2022", "cat_2023", "cat_2024", "cat_2025"] /%}
+{% /chart %}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="Trend">
+<Chart
+  labels={["2022", "2023", "2024", "2025", "today"]}
+  lines={[
+    { label: "FEV1", unit: "l", values: [1.55, 1.48, 1.41, 1.32, 1.25], lln: 2.1 },
+    { label: "CAT", unit: "points", values: [null, null, null, 14, 22] },
+  ]}
+/>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% chart %}
+{% line "fev1" compare=["fev1_2024", "fev1_2025"] /%}
+{% /chart %}
+```
+
+The x-axis takes the `label`s of the comparison fields, oldest first, and ends at today. Each `line` is one series. Missing values leave a gap; the line does not invent a point. Above, the CAT was first recorded in 2025, so its line starts there.
+
+## API reference
+
+### chart
+
+No attributes. Children: `line` only.
+
+### line
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | number variable | required | Today's value |
+| `compare` | number variables | – | Earlier values, oldest first |
+| `lln`, `uln` | number · field reference | – | Shade the normal band |
+| `min`, `max` | number | automatic | Fixed axis |
+
+## Rules
+
+- Lines with the first unit use the left axis; a second unit uses the right axis. A third unit is an error.
+- All lines in a chart must have the same number of comparisons, so the dates line up.
+- Use [`list`](/tags/list) with a source collection and [`timeline`](/tags/timeline) for values at irregular dates.

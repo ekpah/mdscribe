@@ -1,0 +1,112 @@
+---
+title: normbar
+description: Shows a value on a bar with its normal range, its predicted value, and earlier values. normtable lines rows up.
+sidebar:
+  order: 20
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="spirometry_view" type="aside" title="Spirometry" %}
+{% normtable %}
+{% normbar "fev1" compare=["fev1_2024", "fev1_2025"] lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+{% normbar "fvc" lln="[fvc_lln]" predicted="[fvc_pred]" /%}
+{% normbar "fev1_fvc" lln=0.66 /%}
+{% /normtable %}
+Limits: GLI 2012 reference equations.
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="Spirometry">
+<NormTable>
+<NormBar label="FEV1" value={1.25} unit="l" lln={2.1} predicted={2.8} compare={[{ label: "2024", value: 1.41 }, { label: "2025", value: 1.32 }]} />
+<NormBar label="FVC" value={2.4} unit="l" lln={2.85} predicted={3.65} />
+<NormBar label="FEV1/FVC" value={0.52} lln={0.66} />
+</NormTable>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% normtable %}
+{% normbar "fev1" compare=["fev1_2025"] lln="[fev1_lln]" /%}
+{% /normtable %}
+```
+
+`normbar` draws the current value as a tick on a bar. The normal range is green; a value outside it is red. Earlier values sit as lighter ticks, the newest one stronger, and the caption shows the change since the newest. `normtable` aligns several rows into label, bar and value columns. Both stand only in an [aside](/concepts/sections).
+
+## Examples
+
+### With earlier values
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "fev1" compare=["fev1_2022", "fev1_2023", "fev1_2024", "fev1_2025"] lln="[fev1_lln]" /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="FEV1" value={1.25} unit="l" lln={2.1} compare={[{ label: "2022", value: 1.55 }, { label: "2023", value: 1.48 }, { label: "2024", value: 1.41 }, { label: "2025", value: 1.32 }]} />
+</NormTable>
+</Doc>
+</Example>
+
+The labels "2022" to "2025" are the `label`s of the comparison fields, declared once with `{% info "fev1_2025" type="number" unit="l" label="2025" /%}`.
+
+### Predicted values
+
+`predicted` draws a predicted tick and shows the value as a percentage of it. Here the FEV1 before and after the bronchodilator.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% normtable %}
+{% normbar "fev1" lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+{% normbar "fev1_post" lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+{% /normtable %}
+```
+
+</Source>
+<Doc variant="aside">
+<NormTable>
+<NormBar label="FEV1" value={1.25} unit="l" lln={2.1} predicted={2.8} />
+<NormBar label="FEV1 post-BD" value={1.31} unit="l" lln={2.1} predicted={2.8} />
+</NormTable>
+</Doc>
+</Example>
+
+## API reference
+
+### normbar
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | number variable | required | The current value |
+| `compare` | number variables | – | Earlier values, oldest first |
+| `lln` | number · field reference | – | Lower limit of normal; the limit itself is normal |
+| `uln` | number · field reference | – | Upper limit of normal |
+| `predicted` | number · field reference | – | Target value; shows "x % predicted" |
+| `min`, `max` | number | automatic | Fixed axis. Otherwise every known number plus 15 % margin, never below 0 for non-negative values |
+
+The unit and the row label come from the primary variable's `unit` and `label`.
+
+### normtable
+
+No attributes. Children: `normbar` only.
+
+## Rules
+
+- Only inside an aside (`tag-aside-only`). `normbar` may stand alone or inside `normtable`.
+- All compared variables must share the primary's unit (`normbar-unit-mismatch`).
+- `lln` above `uln`, or `min` at or above `max`, is `normbar-range-invalid`.
+- Empty values keep their row: "–" for the value, no tick, no change.

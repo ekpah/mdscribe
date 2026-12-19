@@ -1,0 +1,49 @@
+---
+/**
+ * The input list a template produces: one row per variable with its type,
+ * value and who filled it.
+ */
+import { cn } from "@/lib/cn";
+
+interface Field {
+	name: string;
+	type: string;
+	value?: string;
+	origin?: "manual" | "source" | "agent" | "computed";
+	note?: string;
+}
+
+interface Props {
+	items: Field[];
+}
+
+const { items } = Astro.props;
+const originStyle = {
+	manual: ["Person", "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"],
+	source: ["Source", "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"],
+	agent: ["Agent", "bg-orange-500/10 text-orange-700 dark:text-orange-300"],
+	computed: ["Computed", "bg-amber-500/12 text-amber-800 dark:text-amber-200"],
+} as const;
+---
+
+<div class="overflow-hidden rounded-(--nb-radius) border border-border bg-card text-sm shadow-xs" data-slot="markdoc-md-fields">
+	{
+		items.map((item) => (
+			<div class="grid grid-cols-[1fr_auto] items-center gap-x-3 border-b border-border px-4 py-2.5 last:border-b-0 sm:grid-cols-[10rem_5rem_1fr_auto]">
+				<span class="font-mono text-[0.8125rem]">{item.name}</span>
+				<span class="hidden text-xs text-muted-foreground sm:block">{item.type}</span>
+				<span class={cn("hidden sm:block", !item.value && "text-muted-foreground")}>
+					{item.value ?? "empty"}
+					{item.note && <span class="ms-2 text-xs text-muted-foreground">{item.note}</span>}
+				</span>
+				{item.origin ? (
+					<span class={cn("rounded-full px-2 py-0.5 text-xs font-medium", originStyle[item.origin][1])}>
+						{originStyle[item.origin][0]}
+					</span>
+				) : (
+					<span class="text-xs text-muted-foreground">open</span>
+				)}
+			</div>
+		))
+	}
+</div>

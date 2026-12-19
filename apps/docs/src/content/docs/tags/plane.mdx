@@ -1,0 +1,80 @@
+---
+title: plane
+description: Shows two values as a point among named regions, such as the GOLD ABE group from CAT and exacerbations, with the path from earlier visits.
+sidebar:
+  order: 23
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="gold_group_view" type="aside" title="GOLD ABE" %}
+{% plane ["cat", "exac_count"] min=[0, 0] max=[40, 4] compare=[["cat_2025", "exac_count_2025"]] %}
+{% region from=[null, 2] %}E{% /region %}
+{% region from=[10, null] to=[null, 2] %}B{% /region %}
+{% region to=[10, 2] %}A{% /region %}
+{% /plane %}
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="GOLD ABE">
+<Plane
+  x="CAT"
+  y="Exac."
+  min={[0, 0]}
+  max={[40, 4]}
+  regions={[
+    { from: [null, 2], label: "E" },
+    { from: [10, null], to: [null, 2], label: "B" },
+    { to: [10, 2], label: "A" },
+  ]}
+  point={[22, 2]}
+  compare={[{ label: "2025", at: [14, 1] }]}
+/>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% plane ["x", "y"] %}
+{% region from=[x0, y0] to=[x1, y1] %}name{% /region %}
+{% /plane %}
+```
+
+Each `region` is a rectangle; `null` or a missing value leaves a side open. Regions may overlap; the first matching region wins, as in a [`condition`](/tags/condition), and is drawn on top. Gaps show "no region".
+
+As with `bands`, the binding classification in the letter is a `condition`. The editor warns when a plane and a condition on the same fields use different thresholds. Here the plane cannot show one hospitalised exacerbation, which alone means group E; the `gold_group` condition also reads `exac_hosp`.
+
+## More examples
+
+| Use | Axes | Regions |
+| --- | --- | --- |
+| Respiratory failure | pO₂ × pCO₂ | Split at pO₂ 60 and pCO₂ 45 mmHg: none, type 1, type 2 |
+| Spirometry pattern | FEV1/FVC z-score × FVC z-score | Split at −1.645: normal, obstruction, restriction, mixed |
+
+## API reference
+
+### plane
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | `[x, y]` number variables | required | Two different numeric fields |
+| `compare` | `[x, y]` pairs | – | Earlier points, oldest first, joined by a dashed path |
+| `min`, `max` | `[x, y]` | automatic | Axis ranges |
+| `boundary` | `"upper"` or `"lower"` per axis, as a pair | `["upper", "upper"]` | `"upper"`: `from` inclusive, `to` exclusive. `"lower"`: the reverse, for guidelines written as "≤ 15" |
+
+### region
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `from`, `to` | `[x, y]` with `null` for open | The rectangle |
+| content | inline text | The region's name |
+
+## Rules
+
+- Exactly two numeric fields; every comparison must be a pair.
+- A region needs at least one bound, `from` below `to` on each axis, and a name.
+- Warnings: a region fully covered by earlier ones, a region outside the axes, thresholds that differ from a condition on the same fields.

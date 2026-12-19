@@ -5,16 +5,17 @@ sidebar:
   order: 1
 ---
 
-A clinical letter is what leaves the building. While writing it, a clinician wants more: the raw numbers next to their limits, the earlier results, the values a classification was based on. markdoc-md keeps both in one template and keeps them apart.
+A clinical letter is what leaves the building. While writing it, a clinician wants more: the trend of a lab value, where a measurement sits in its normal range, which guideline branch applies, what is still missing. markdoc-md keeps both in one template and keeps them apart.
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-{% section id="pft_check" type="aside" title="Lung function check" %}
-FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%}, LLN {% info "fev1_lln" type="number" unit="l" renderUnit=true /%}, predicted {% info "fev1_pred" type="number" unit="l" renderUnit=true /%}: {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%}
-Earlier: 2024 {% info "fev1_2024" type="number" unit="l" renderUnit=true /%}, 2025 {% info "fev1_2025" type="number" unit="l" renderUnit=true /%}
-FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}, LLN {% info "fev1_fvc_lln" type="number" /%}
+{% section id="pft_check" type="aside" title="Lung function trends" %}
+{% normtable %}
+{% normbar "fev1" compare=["fev1_2024", "fev1_2025"] lln="[fev1_lln]" predicted="[fev1_pred]" /%}
+{% normbar "fev1_fvc" lln="[fev1_fvc_lln]" /%}
+{% /normtable %}
 Limits: [GLI 2012](https://doi.org/10.1183/09031936.00080312)
 {% /section %}
 
@@ -22,30 +23,19 @@ Limits: [GLI 2012](https://doi.org/10.1183/09031936.00080312)
 FEV1 {% info "fev1" type="number" unit="l" renderUnit=true /%}, FEV1/FVC {% calc "fev1_fvc" formula="[fev1] / [fvc]" round=2 /%}:
 {% condition "fev1_fvc" %}{% case lt=0.7 %}airflow obstruction confirmed{% /case %}{% case default=true %}no airflow obstruction{% /case %}{% /condition %}.
 {% /section %}
-
-{% section id="assessment" title="Assessment" %}
-COPD {% condition "fev1_pct" %}{% case gte=80 %}GOLD 1{% /case %}{% case gte=50 %}GOLD 2{% /case %}{% case gte=30 %}GOLD 3{% /case %}{% case default=true %}GOLD 4{% /case %}{% /condition %}.
-{% /section %}
 ```
 
 </Source>
 <div class="grid gap-3">
-<Doc variant="aside" title="Lung function check">
-
-FEV1 <V>1.25 l</V>, LLN <V>2.10 l</V>, predicted <V>2.80 l</V>: <V kind="calc">45 %</V><br />
-Earlier: 2024 <V>1.41 l</V>, 2025 <V>1.32 l</V><br />
-FEV1/FVC <V kind="calc">0.52</V>, LLN <V>0.66</V><br />
-Limits: [GLI 2012](https://doi.org/10.1183/09031936.00080312)
-
+<Doc variant="aside" title="Lung function trends">
+<NormTable>
+<NormBar label="FEV1" value={1.25} unit="l" lln={2.1} predicted={2.8} compare={[{ label: "2024", value: 1.41 }, { label: "2025", value: 1.32 }]} />
+<NormBar label="FEV1/FVC" value={0.52} lln={0.66} />
+</NormTable>
 </Doc>
 <Doc title="Lung function">
 
-FEV1 <V>1.25 l</V>, FEV1/FVC <V kind="calc">0.52</V>: <V kind="condition">airflow obstruction confirmed</V>.
-
-</Doc>
-<Doc title="Assessment">
-
-COPD <V kind="condition">GOLD 3</V>.
+FEV1 <V origin="manual">1.25 l</V>, FEV1/FVC <V kind="calc">0.52</V>: <V kind="condition">airflow obstruction confirmed</V>.
 
 </Doc>
 </div>
@@ -53,20 +43,20 @@ COPD <V kind="condition">GOLD 3</V>.
 
 ## Section types
 
-| `type` | Is | Copied | Sent to the AI | Written by the AI |
+| `type` | Is | Copied | Sent to an agent | Written by an agent |
 | --- | --- | --- | --- | --- |
-| `text` (default) | A part of the document | Yes | Yes, as structure | Yes, following the template |
+| `text` (default) | A part of the document | Yes | Yes, as structure | Only `ai`-instructed parts |
 | `aside` | A working view above the next text section | Never | Never | Never |
 
-Both kinds share one set of values. A field that only appears in an aside, such as `fev1_lln` above, is still an input and is filled like any other, so an aside can show values that never appear in the letter.
+Both kinds share one set of values. A field that only appears in an aside is still an input and is filled by the same run, so a trend can show values that never appear in the letter.
 
 ## Asides
 
-- **An aside never changes the letter.** Deleting every aside leaves the document identical. The binding classification stays a `condition` in a text section; the aside only shows the numbers behind it.
-- **An aside holds ordinary content.** Text, links, lists, tables and value tags such as `info` and `calc` work as they do in a text section.
-- **An aside sits above the next text section.** An aside after the last text section is shown after it.
-- **Sources of limits are text.** Name the guideline behind a normal range with a link or a [`cite`](/tags/cite) in the aside itself.
+- **An aside never changes the letter.** Deleting every aside leaves the document identical. The binding classification stays a `condition` in the text; a `plane` or `bands` in the aside only shows it.
+- **Display tags live only in asides.** Tags such as [`normbar`](/tags/normbar), [`chart`](/tags/chart), [`plane`](/tags/plane) and [`checklist`](/tags/checklist) are declared `asideOnly`; anywhere else they fail validation with `tag-aside-only`.
+- **Display tags only read.** They never declare values of their own. A name they read that nothing declares becomes a number input.
+- **Sources of limits are text.** Cite the guideline behind a normal range with a link or `cite` in the aside itself.
 
 ## Sections in general
 
-Every part of a template lives in a top-level [`section`](/tags/section) with a unique `id` made of letters, digits, `-` and `_`. Sections cannot be nested, and once a template has a section, all of its content must be inside one. Sections give the AI a stable key for each part, let MDScribe split its output into those parts as it streams in, and give the editor its outline. A template opens as a letter when it has at least two text sections; with fewer, its asides are not shown.
+Every part of a template lives in a top-level [`section`](/tags/section) with a unique `id`. Sections give an agent a stable key for each part, let a host fill or regenerate one part at a time, and give the editor its outline. A template opens as a letter when it has at least two text sections.

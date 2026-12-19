@@ -1,0 +1,61 @@
+---
+title: checklist
+description: Lists what is still missing or implausible in the part of the document below it, before anyone copies it.
+sidebar:
+  order: 25
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% section id="discharge_check" type="aside" title="Before copying" %}
+{% checklist %}
+{% condition "exac_hosp" %}{% case gte=1 %}Hospitalised exacerbation: offer pulmonary rehabilitation within 4 weeks{% /case %}{% /condition %}
+{% condition "pack_years" %}{% case gte=20 %}20 pack-years or more: consider low-dose CT lung cancer screening{% /case %}{% /condition %}
+{% /checklist %}
+{% /section %}
+
+{% section id="vaccinations" title="Vaccinations" %}
+Influenza {% info "vacc_flu" type="date" label="Influenza vaccination" /%},
+pneumococcal {% info "vacc_pneumo" type="date" label="Pneumococcal vaccination" /%},
+RSV {% info "vacc_rsv" type="date" label="RSV vaccination" /%}.
+{% /section %}
+```
+
+</Source>
+<Doc variant="aside" title="Before copying">
+<Rows
+  rows={[
+    { mark: "missing", text: "Pneumococcal vaccination is empty", value: "go to field" },
+    { mark: "missing", text: "RSV vaccination is empty", value: "go to field" },
+    { mark: "warn", text: "Hospitalised exacerbation: offer pulmonary rehabilitation within 4 weeks" },
+    { mark: "warn", text: "20 pack-years or more: consider low-dose CT lung cancer screening" },
+    { mark: "ok", text: "Influenza vaccination filled", muted: true },
+  ]}
+  footer="4 open points · copying still works"
+/>
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% checklist /%}
+```
+
+The minimal form checks completeness: every visible field in the next text section that is empty, and every calculation still waiting for an input. Fields in hidden branches do not count. Add `condition` children for plausibility hints; a hint shows when its case matches.
+
+The copy button shows the number of open points across all checklists. It does not block copying.
+
+
+## API reference
+
+No attributes.
+
+Children: `condition` tags only. Each matching case is one hint, shown with the case's text.
+
+## Rules
+
+- Only inside an aside.
+- A field with `optional=true` does not count as missing.
