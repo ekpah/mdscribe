@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ---- Base ----
-FROM oven/bun:1.4.5-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 
 # ---- Pruner ----
 FROM base AS pruner

@@ -6,7 +6,7 @@ Thank you for your interest in contributing to MDScribe! This guide will help yo
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) 1.4.5 (the pinned package manager)
+- [Bun](https://bun.sh/) 1.5.0 (the pinned package manager)
 - Node.js 24.23.0 recommended (also supported: 22.23.4+ on Node 22, 24.22.3+ on Node 24, or 26.13.1+)
 - Git
 
