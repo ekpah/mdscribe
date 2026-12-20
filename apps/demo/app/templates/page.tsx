@@ -1,12 +1,12 @@
 import { serializeCollection } from "@mdscribe/core";
+import { ImportTemplates, TemplateLibraryActions } from "@mdscribe/ui";
 import Link from "next/link";
 
 import { Shell } from "@/app/_components/shell";
 import { getServer } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
-import { ImportTemplates } from "./import-templates";
-import { TemplateLibraryActions } from "./library-actions";
+import { importTemplates } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function TemplatesPage() {
 		<Shell session={session}>
 			<div className="mb-5 flex flex-wrap items-center gap-2">
 				<h1 className="mr-auto font-semibold text-lg">Vorlagen</h1>
-				<TemplateLibraryActions admin={admin} count={list.length} exportText={exportText} />
+				<TemplateLibraryActions canEdit={admin} count={list.length} exportText={exportText} />
 			</div>
 			{list.length === 0 ? (
 				<p className="text-muted-foreground text-sm">
@@ -51,7 +51,7 @@ export default async function TemplatesPage() {
 					))}
 				</ul>
 			)}
-			{admin ? <ImportTemplates /> : null}
+			{admin ? <ImportTemplates onImport={importTemplates} /> : null}
 		</Shell>
 	);
 }

@@ -90,14 +90,12 @@
       "dependencies": {
         "@mdscribe/core": "workspace:*",
         "@mdscribe/plugin-documents": "workspace:*",
-        "@mdscribe/template-inputs": "workspace:*",
+        "@mdscribe/ui": "workspace:*",
         "@repo/design-system": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "better-auth": "^1.7.27",
         "kysely": "^0.29.9",
         "lucide-react": "catalog:",
-        "markdoc-md": "workspace:*",
-        "markdoc-md-editor": "workspace:*",
         "next": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
@@ -285,14 +283,16 @@
         "typescript": "catalog:",
       },
     },
-    "packages/template-inputs": {
-      "name": "@mdscribe/template-inputs",
+    "packages/ui": {
+      "name": "@mdscribe/ui",
       "version": "0.0.0",
       "dependencies": {
         "@internationalized/date": "^3.12.4",
+        "@mdscribe/core": "workspace:*",
         "@repo/design-system": "workspace:*",
         "lucide-react": "catalog:",
         "markdoc-md": "workspace:*",
+        "markdoc-md-editor": "workspace:*",
         "react": "catalog:",
         "react-aria-components": "^1.22.1",
         "react-dom": "catalog:",
@@ -303,8 +303,15 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "next": "catalog:",
         "typescript": "catalog:",
       },
+      "peerDependencies": {
+        "next": ">=16",
+      },
+      "optionalPeers": [
+        "next",
+      ],
     },
   },
   "overrides": {
@@ -661,7 +668,7 @@
 
     "@mdscribe/plugin-documents": ["@mdscribe/plugin-documents@workspace:packages/plugin-documents"],
 
-    "@mdscribe/template-inputs": ["@mdscribe/template-inputs@workspace:packages/template-inputs"],
+    "@mdscribe/ui": ["@mdscribe/ui@workspace:packages/ui"],
 
     "@napi-rs/canvas": ["@napi-rs/canvas@1.2.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.2.1", "@napi-rs/canvas-darwin-arm64": "1.2.1", "@napi-rs/canvas-darwin-x64": "1.2.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.2.1", "@napi-rs/canvas-linux-arm64-gnu": "1.2.1", "@napi-rs/canvas-linux-arm64-musl": "1.2.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-musl": "1.2.1", "@napi-rs/canvas-win32-arm64-msvc": "1.2.1", "@napi-rs/canvas-win32-x64-msvc": "1.2.1" } }, "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="],
 

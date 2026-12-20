@@ -6,10 +6,18 @@ import { UploadIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { importTemplates } from "./actions";
+export interface ImportResult {
+	imported: number;
+	problems: string[];
+}
 
 /** Pastes or loads a template or collection that another MDScribe installation copied. */
-export const ImportTemplates = () => {
+export const ImportTemplates = ({
+	onImport,
+}: {
+	/** Imports the pasted text, such as with Core's `parseExchange`. */
+	onImport: (text: string) => Promise<ImportResult>;
+}) => {
 	const [text, setText] = useState("");
 	const [problems, setProblems] = useState<string[]>([]);
 	const [pending, startTransition] = useTransition();
@@ -32,7 +40,7 @@ export const ImportTemplates = () => {
 					disabled={!text.trim() || pending}
 					onClick={() =>
 						startTransition(async () => {
-							const result = await importTemplates(text);
+							const result = await onImport(text);
 							setProblems(result.problems);
 							if (result.imported > 0) {
 								toast.success(

@@ -1,3 +1,4 @@
+import { NextNavigation } from "@mdscribe/ui/next";
 import { DesignSystemProvider } from "@repo/design-system/providers";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -19,7 +20,8 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
 		<html className={inter.variable} lang="de" suppressHydrationWarning>
 			<body className="min-h-dvh bg-background font-sans text-foreground">
 				<DesignSystemProvider attribute="class" defaultTheme="light" enableSystem={false}>
-					{children}
+					{/* Links between the screens of @mdscribe/ui go through Next's router. */}
+					<NextNavigation>{children}</NextNavigation>
 				</DesignSystemProvider>
 			</body>
 		</html>

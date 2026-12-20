@@ -6,7 +6,7 @@ import { Shell } from "@/app/_components/shell";
 import { getServer } from "@/lib/server";
 import { requireUser } from "@/lib/session";
 
-import { AiscribeEditor } from "./aiscribe-editor";
+import { AiscribeCase } from "./aiscribe-case";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function AiscribeTemplatePage({
 	const list = await templates.list();
 	return (
 		<Shell full session={session}>
-			<AiscribeEditor
+			<AiscribeCase
 				sections={templateSections(template.content)}
 				maxFileMegabytes={pluginSettings(config, documentsPlugin).maxFileMegabytes}
 				template={{ content: template.content, id: template.id, title: template.title }}

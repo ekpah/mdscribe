@@ -2,4 +2,4 @@
 
 @source "../**/*.{ts,tsx}";
 @source "../../../packages/plugin-documents/**/*.{ts,tsx}";
-@source "../../../packages/template-inputs/**/*.{ts,tsx}";
+@source "../../../packages/ui/**/*.{ts,tsx}";

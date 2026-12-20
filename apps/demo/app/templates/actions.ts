@@ -1,6 +1,7 @@
 "use server";
 
 import { looksLikeExchange, parseExchange } from "@mdscribe/core";
+import type { TemplateFields } from "@mdscribe/ui";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -14,10 +15,8 @@ const templateSchema = z.object({
 	title: z.string().trim().min(1, "Die Vorlage braucht einen Titel.").max(200),
 });
 
-export type TemplateFormValues = z.input<typeof templateSchema>;
-
 /** Creates a template, or changes it when `id` is set. Returns its id. */
-export const saveTemplate = async (id: string | null, values: TemplateFormValues) => {
+export const saveTemplate = async (id: string | null, values: TemplateFields) => {
 	await requireAdmin();
 	const input = templateSchema.parse(values);
 	const { templates } = await getServer();

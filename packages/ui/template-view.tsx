@@ -1,6 +1,20 @@
 "use client";
 
-import type { InlineFields } from "@mdscribe/template-inputs";
+import { Button } from "@repo/design-system/components/ui/button";
+import { Card } from "@repo/design-system/components/ui/card";
+import { cn } from "@repo/design-system/lib/utils";
+import { Check, Copy, Eraser, FileText, Info, ListChecks, Pencil, Sparkles } from "lucide-react";
+import { parseMarkdocToInputs } from "markdoc-md/parse";
+import { DynamicMarkdocRenderer } from "markdoc-md/react";
+import type { VariableValue } from "markdoc-md/react";
+import type { ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { useNavigation } from "./navigation";
+import { TemplateBreadcrumb } from "./template-breadcrumb";
+import type { TemplateLink } from "./template-breadcrumb";
+import type { InlineFields } from "./template-inputs";
 import {
 	copyInlineSelection,
 	copyToClipboard,
@@ -9,21 +23,7 @@ import {
 	InlineFieldsProvider,
 	InlineKeyboardBar,
 	inlineInputComponents,
-} from "@mdscribe/template-inputs";
-import { Button } from "@repo/design-system/components/ui/button";
-import { Card } from "@repo/design-system/components/ui/card";
-import { cn } from "@repo/design-system/lib/utils";
-import { Check, Copy, Eraser, FileText, Info, ListChecks, Pencil, Sparkles } from "lucide-react";
-import { parseMarkdocToInputs } from "markdoc-md/parse";
-import { DynamicMarkdocRenderer } from "markdoc-md/react";
-import type { VariableValue } from "markdoc-md/react";
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
-
-import { TemplateBreadcrumb } from "@/app/_components/template-breadcrumb";
-import type { TemplateLink } from "@/app/_components/template-breadcrumb";
+} from "./template-inputs";
 
 type View = "template" | "examples" | "information";
 
@@ -122,16 +122,18 @@ const InformationPreview = ({ information }: { information: string }) =>
  * with the entered values. The values live only in this page.
  */
 export const TemplateView = ({
-	admin,
+	canEdit,
 	exportText,
 	template,
 	templates,
 }: {
-	admin: boolean;
+	/** Shows the link to the template's editor at `/templates/<id>/edit`. */
+	canEdit: boolean;
 	exportText: string;
 	template: TemplateLink & { content: string; examples: string[]; information: string };
 	templates: TemplateLink[];
 }) => {
+	const { Link } = useNavigation();
 	const [view, setView] = useState<View>("template");
 	const [values, setValues] = useState<Record<string, VariableValue>>({});
 	const [activeInput, setActiveInput] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export const TemplateView = ({
 						<Sparkles aria-hidden className="size-4" />
 						<span className="max-sm:sr-only">Mit KI ausfüllen</span>
 					</Button>
-					{admin ? (
+					{canEdit ? (
 						<Button
 							aria-label="Vorlage bearbeiten"
 							render={<Link href={`/templates/${template.id}/edit`} />}

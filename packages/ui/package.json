@@ -1,11 +1,12 @@
 {
-	"name": "@mdscribe/template-inputs",
+	"name": "@mdscribe/ui",
 	"version": "0.0.0",
 	"private": true,
 	"license": "Apache-2.0",
 	"type": "module",
 	"exports": {
-		".": "./index.ts"
+		".": "./index.ts",
+		"./next": "./next.tsx"
 	},
 	"scripts": {
 		"lint": "oxlint .",
@@ -13,9 +14,11 @@
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
+		"@mdscribe/core": "workspace:*",
 		"@repo/design-system": "workspace:*",
 		"lucide-react": "catalog:",
 		"markdoc-md": "workspace:*",
+		"markdoc-md-editor": "workspace:*",
 		"react": "catalog:",
 		"react-aria-components": "^1.22.1",
 		"react-dom": "catalog:",
@@ -26,6 +29,15 @@
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"next": "catalog:",
 		"typescript": "catalog:"
+	},
+	"peerDependencies": {
+		"next": ">=16"
+	},
+	"peerDependenciesMeta": {
+		"next": {
+			"optional": true
+		}
 	}
 }

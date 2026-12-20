@@ -4,7 +4,7 @@
  * The inline inputs of a template page: fields, choices, conditions and calculations
  * edited where they stand in the text. The host keeps the values and passes them through
  * `InlineFieldsProvider`. Copied from `apps/app/app/_components/markdoc-inline-inputs`;
- * `apps/app` keeps its own copy until MDScribe Cloud switches to this package.
+ * `apps/app` keeps its own copy until MDScribe Cloud switches to `@mdscribe/ui`.
  */
 
 import type { MarkdocComponentMap } from "markdoc-md/react";

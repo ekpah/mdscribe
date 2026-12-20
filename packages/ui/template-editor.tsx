@@ -6,33 +6,42 @@ import { Label } from "@repo/design-system/components/ui/label";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { Textarea } from "@repo/design-system/components/ui/textarea";
 import { CopyIcon, PlusIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
-import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { deleteTemplate, saveTemplate } from "./actions";
-import type { TemplateFormValues } from "./actions";
+import { browserOnly, useNavigation } from "./navigation";
 
 // The editor ships TipTap and Markdoc; load it only on this page, in the browser.
-const TipTap = dynamic(() => import("markdoc-md-editor/tip-tap"), {
-	loading: () => <Skeleton className="h-64 w-full" />,
-	ssr: false,
-});
+const TipTap = browserOnly(
+	() => import("markdoc-md-editor/tip-tap"),
+	<Skeleton className="h-64 w-full" />,
+);
 
-interface TemplateEditorProps {
-	exportText: string | null;
-	id: string | null;
-	initial: Required<TemplateFormValues>;
+/** What a template holds besides its id. */
+export interface TemplateFields {
+	content: string;
+	examples: string[];
+	information: string;
+	title: string;
 }
 
-/** Admins edit a template here; everyone else fills it in on its page. */
-export const TemplateEditor = ({ exportText, id, initial }: TemplateEditorProps) => {
-	const router = useRouter();
+interface TemplateEditorProps {
+	/** The template in the exchange format, for a template that exists. */
+	exportText: string | null;
+	initial: TemplateFields;
+	/** Deletes the template; without it, there is nothing to delete yet. */
+	onDelete?: () => Promise<void>;
+	/** Saves the template and returns its id; the editor then opens its page. */
+	onSave: (values: TemplateFields) => Promise<string>;
+}
+
+/** A template's text, instructions and examples, as the person who maintains it edits them. */
+export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: TemplateEditorProps) => {
+	const { navigate } = useNavigation();
 	const [values, setValues] = useState(initial);
 	const [pending, startTransition] = useTransition();
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	const set = (change: Partial<TemplateFormValues>) =>
+	const set = (change: Partial<TemplateFields>) =>
 		setValues((current) => ({ ...current, ...change }));
 
 	const copy = exportText ? (
@@ -55,9 +64,9 @@ export const TemplateEditor = ({ exportText, id, initial }: TemplateEditorProps)
 				event.preventDefault();
 				startTransition(async () => {
 					try {
-						const savedId = await saveTemplate(id, values);
+						const savedId = await onSave(values);
 						toast.success("Gespeichert.");
-						router.push(`/templates/${savedId}`);
+						navigate(`/templates/${savedId}`);
 					} catch (error) {
 						toast.error((error as Error).message || "Speichern fehlgeschlagen.");
 					}
@@ -75,7 +84,7 @@ export const TemplateEditor = ({ exportText, id, initial }: TemplateEditorProps)
 					/>
 				</div>
 				{copy}
-				{id ? (
+				{onDelete ? (
 					<Button
 						disabled={pending}
 						onBlur={() => setConfirmDelete(false)}
@@ -86,8 +95,8 @@ export const TemplateEditor = ({ exportText, id, initial }: TemplateEditorProps)
 								return;
 							}
 							startTransition(async () => {
-								await deleteTemplate(id);
-								router.replace("/templates");
+								await onDelete();
+								navigate("/templates");
 							});
 						}}
 						size="sm"
