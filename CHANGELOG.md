@@ -139,6 +139,7 @@
 
 ### Fixed
 
+- Orb setup builds `markdoc-md` before seeding the development database. The seed imports the package from its built `dist/`, so setup stopped at the seed step and left the orb without the seeded test account.
 - Datalab OCR citations show their box for every passage, including list items and table rows with inline formatting such as bold values or superscript units. The adapter now reads Datalab's flat block list with each block's Markdown: the page text stays Datalab's clean Markdown, and each box's text is its block's Markdown read the way citations read the page text. Lists, which Datalab returns as one group block without children, are no longer dropped.
 - The landing page no longer re-renders itself completely right after loading. The admission date in its demo was fixed when the server started, so from the next day on the server sent an older date than the browser computed, React rejected the server-rendered page (hydration error #418), and the demo showed yesterday's date. The date is now read on every render.
 - Opening the sign-in page while already signed in now goes straight to the dashboard instead of showing the login form again.
