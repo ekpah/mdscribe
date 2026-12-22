@@ -120,7 +120,7 @@ FEV1/FVC <V kind="calc">0.52</V>, FEV1 <V kind="calc">45 %</V> of predicted.
 | `primary` | string · string[] | required | One numeric variable, or several for an array condition |
 | `unit` | string | – | Unit of the value |
 | `description` | string | – | What the value means |
-| `source` | string | – | Where the value can be read. Scalar conditions only |
+| `source` | URL | – | Where the value can be read. Scalar conditions only. See [Sources](/concepts/sources) |
 
 Children: [`case`](/tags/case) tags with `eq`, `gt`, `gte`, `lt`, `lte` or `default`. In an array condition, `unit` and `description` describe this occurrence only. Put member metadata and sources on the individual `info` tags.
 
@@ -128,6 +128,7 @@ Children: [`case`](/tags/case) tags with `eq`, `gt`, `gte`, `lt`, `lte` or `defa
 
 Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
 
+- A `source` that is not an [absolute URL](/concepts/sources#any-absolute-url-is-a-source), is longer than 8,192 characters or has a raw `+` in its query is `source-invalid`.
 - An empty, blank or repeated member name is `case-condition-invalid` (`invalid-members`).
 - `source` on an array condition is `case-condition-invalid` (`group-source-unsupported`).
 - A case without comparisons that is not `default=true`, including a case whose arrays are all `null`, is `case-condition-invalid` (`missing-condition`).

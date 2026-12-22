@@ -13,7 +13,7 @@ A markdoc-md template is a clinical document written once: its fixed text, the v
 ```markdoc-md
 {% section id="assessment" title="Assessment" %}
 COPD {% condition "fev1_pct" %}{% case gte=80 %}GOLD 1{% /case %}{% case gte=50 %}GOLD 2{% /case %}{% case gte=30 %}GOLD 3{% /case %}{% case default=true %}GOLD 4{% /case %}{% /condition %},
-FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="fhir://Observation.where(code.coding.code = '20150-9').sort(effectiveDateTime).last().value.value" /%}, {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="mdscribe://patient/background?regex=FEV1 ([0-9.]%2B) l" /%}, {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
 CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points,
 {% info "exac_count" type="number" /%} exacerbations in the last 12 months, {% info "exac_hosp" type="number" /%} of them hospitalised:
 GOLD group {% condition ["exac_count", "exac_hosp", "cat"] %}{% case gte=[2, null, null] %}E{% /case %}{% case gte=[null, 1, null] %}E{% /case %}{% case gte=[null, null, 10] %}B{% /case %}{% case default=true %}A{% /case %}{% /condition %}.
@@ -42,7 +42,7 @@ An AI model can write a discharge letter from scratch, but then every sentence i
 | Part of the document | Written by | Why |
 | --- | --- | --- |
 | Wording, structure, guideline text | The template author, once | Reviewed text stays reviewed text |
-| Values already in the record | Read from a declared [source](/concepts/sources), such as FHIR | The expression is written once, in the template |
+| Values already in the record | Read from a declared [source](/concepts/sources), a URL the host resolves | The address is written once, in the template |
 | Scores, derived values, classifications | [`calc`](/tags/calc) and [`condition`](/tags/condition) | Code calculates; nobody types or generates a score |
 | Choices, numbers, findings | Whoever fills the template | Typed, so each one is quick to fill and to check |
 | Free text where it is wanted | The AI, following an [`ai`](/tags/ai) instruction | The instruction guides the wording and is never part of the letter |

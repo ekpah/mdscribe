@@ -1,4 +1,4 @@
-import { parseCitationSource } from "../render/utils/citation-source";
+import { parseSourceUrl } from "../sources/source-url";
 import { MAX_CITATION_QUOTE_LENGTH } from "./resolvers/types";
 import type { CitationRequest } from "./resolvers/types";
 
@@ -41,15 +41,15 @@ export const readCiteCitations = ({
 			continue;
 		}
 		const { quote: entryQuote, source: entrySource } = entry as CiteAttributes;
-		const reference = parseCitationSource(entrySource);
-		if (reference.kind === "invalid") {
+		const reference = parseSourceUrl(entrySource);
+		if ("problem" in reference) {
 			problems.push({ kind: "source-invalid", source: reference.source });
 		}
 		if (entryQuote !== undefined && typeof entryQuote !== "string") {
 			problems.push({ kind: "malformed" });
 		} else if (entryQuote && entryQuote.length > MAX_CITATION_QUOTE_LENGTH) {
 			problems.push({ kind: "quote-too-long" });
-		} else if (reference.kind !== "invalid") {
+		} else if (!("problem" in reference)) {
 			valid.push({ quote: entryQuote?.trim() || undefined, source: reference.source });
 		}
 	}

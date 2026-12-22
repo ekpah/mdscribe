@@ -9,6 +9,7 @@ export {
 export type { ConfigurablePlugin, MdscribeConfig } from "./config";
 export { composeDraftPrompt, draft } from "./draft";
 export { splitSectionOutput, templateSections } from "./sections";
+export { mdscribeSource } from "./sources";
 export type { TemplateSection } from "./sections";
 export type { DraftInput, DraftOptions, PatientContext, PromptPart } from "./draft";
 export {

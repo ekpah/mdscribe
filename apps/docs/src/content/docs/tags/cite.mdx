@@ -77,13 +77,13 @@ Use either `source` with an optional `quote`, or `citations`.
 
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
-| `source` | source URI | none | Where the text comes from. See [source schemes](/concepts/sources#source-schemes) |
+| `source` | URL | none | Where the text comes from. Any absolute URL; the host resolves it. See [Sources](/concepts/sources) |
 | `quote` | string | none | A phrase to find and highlight in the source, at most 4,000 characters |
 | `citations` | `{source, quote?}[]` | none | Several passages that support the same text |
 
 ## Rules
 
-- `citation-source-invalid`: a source is not one of the [accepted forms](/concepts/sources#source-schemes).
+- `citation-source-invalid`: a source is not an [absolute URL](/concepts/sources#any-absolute-url-is-a-source), is longer than 8,192 characters or has a raw `+` in its query.
 - `citation-malformed`: the tag has neither `source` nor `citations`, has both, or `citations` is empty or holds an entry that is not `{source, quote}`.
 - `citation-quote-too-long`: a quote is longer than 4,000 characters.
 - The cited text may contain plain text, bold, italics and inline code. Links, tags and blocks inside it are reported as the warning `child-invalid`.

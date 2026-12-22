@@ -117,6 +117,9 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 		case "markdoc-schema": {
 			return formatMarkdocSchemaDiagnostic(diagnostic.id, diagnostic.message);
 		}
+		case "source-invalid": {
+			return `Die Quelle „${diagnostic.source}“ ist keine gültige URL. Ein „+“ in der Abfrage bitte als %2B schreiben.`;
+		}
 		case "citation-source-invalid": {
 			return `Die Zitatquelle „${diagnostic.source}“ ist ungültig.`;
 		}

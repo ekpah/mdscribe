@@ -4,8 +4,11 @@ import type { Config, Location, Node } from "@markdoc/markdoc";
 import { defineTag } from "../../markdoc-config/define-tag";
 import type { TagVariable } from "../../markdoc-config/define-tag";
 import { toOptionalString } from "../../parse/variables";
+import { checkSources } from "../../sources/check-sources";
+import type { SourceInvalidDiagnostic } from "../../sources/check-sources";
 
 export type ListDiagnostic =
+	| SourceInvalidDiagnostic
 	| {
 			code: "list-nested";
 			list: string;
@@ -35,7 +38,7 @@ export default defineTag({
 		source: { required: false, type: String },
 	},
 	check: ({ all, contracts, nodes, variablesOf }) => {
-		const diagnostics: ListDiagnostic[] = [];
+		const diagnostics: ListDiagnostic[] = checkSources(nodes);
 		for (const { node, scope } of nodes) {
 			if (scope) {
 				diagnostics.push({

@@ -253,7 +253,7 @@ patient-data completeness. Parsing and validation do not require React.
   [calculations](docs/reference.md#calc), and [shared variable contracts](docs/reference.md#shared-input-contracts).
 - **Structure:** [tables and merged cells](docs/reference.md#tables-and-merged-cells) and
   [collapsible sections](docs/reference.md#details).
-- **Sources:** [citations and source formats](docs/reference.md#cite), including FHIR and locator behavior.
+- **Sources:** [field sources](docs/reference.md#sources) and [citation source formats](docs/reference.md#cite).
 - **Developers:** [public entry points](docs/reference.md#public-entry-points),
   [schema extensions](docs/reference.md#extending-the-schema), and
   [rendering, validation, and editor integration](docs/reference.md#rendering-and-validation).

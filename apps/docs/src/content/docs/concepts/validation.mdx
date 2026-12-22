@@ -25,6 +25,7 @@ markdoc-md has two boundaries with different rules.
 | Lists | `list-nested`, `list-field-shadows-variable` |
 | Formulas | `calc-variable-not-numeric`, `calc-case-values-missing`, `calc-cycle` |
 | Cases | `case-condition-invalid` (with a `reason`), `case-unreachable`, `orphan-case` |
+| Sources | `source-invalid` |
 | Citations | `citation-source-invalid`, `citation-malformed`, `citation-quote-too-long` |
 
 `case-condition-invalid` names what is wrong in `reason`: `invalid-literal`, `duplicate-predicate`, `invalid-members`, `group-source-unsupported`, `invalid-case-value`, `condition-case-value`, `conflicting-operators`, `empty-range`, `missing-condition`, `primary-and-condition`, `comparison-in-switch`, `missing-option`, `number-switch-unsupported` or `array-switch-unsupported`.

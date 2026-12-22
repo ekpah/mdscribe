@@ -105,13 +105,13 @@ Temperature <V>37.9</V> °C. <V kind="condition">Subfebrile.</V>
 </Example>
   </Step>
   <Step title="Say where values come from">
-    Add a `source` to record where the value can be read, here the latest heart rate in the patient record. The source is part of the field's description; the renderer never fetches it. A host that has the record as a FHIR Bundle evaluates it with `resolveMarkdocSources` and passes the result in as the value. See [Sources](/concepts/sources).
+    Add a `source` to record where the value can be read, here the heart rate wherever the clinician wrote "HR" in the patient context. The source is a URL that is part of the field's description; the renderer never fetches it. The host reads it with `resolveSources` through the source registered for its scheme, here MDScribe's `mdscribe://`, and passes the result in as the value. See [Sources](/concepts/sources).
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-Heart rate {% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').sort(effectiveDateTime).last().value.value" /%}/min
+Heart rate {% info "hr" type="number" unit="/min" label="Heart rate" source="mdscribe://patient?regex=HR ([0-9]%2B)" /%}/min
 ```
 
 </Source>

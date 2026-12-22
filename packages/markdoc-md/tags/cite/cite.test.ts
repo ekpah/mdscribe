@@ -55,7 +55,7 @@ describe("tolerant cite rendering", () => {
 
 	test("one invalid entry, both forms, or no source make the mark inert", () => {
 		for (const content of [
-			`{% cite citations=[{source: "mdscribe://input/notes"}, {source: "javascript:alert(1)"}] %}K{% /cite %}`,
+			`{% cite citations=[{source: "mdscribe://input/notes"}, {source: "notes"}] %}K{% /cite %}`,
 			`{% cite citations=[{source: "mdscribe://file/lab", quote: "${"x".repeat(4001)}"}] %}K{% /cite %}`,
 			`{% cite citations=[] %}K{% /cite %}`,
 			`{% cite source="mdscribe://input/notes" citations=[{source: "mdscribe://file/lab"}] %}K{% /cite %}`,

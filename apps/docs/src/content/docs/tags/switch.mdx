@@ -50,7 +50,7 @@ Write a switch that spans several lines on its own lines, after a blank line. In
 <Source slot="code">
 
 ```markdoc-md
-{% switch "current_smoker" type="boolean" source="fhir://Observation.where(code.coding.code = '72166-2').value.coding.code = '77176002'" %}
+{% switch "current_smoker" type="boolean" %}
 {% case "true" %}Smokes at present: smoking cessation advised.{% /case %}
 {% case "false" %}Does not smoke at present.{% /case %}
 {% /switch %}
@@ -126,7 +126,7 @@ The patient was treated as an <V kind="switch">inpatient</V>.
 | `type` | `"boolean"` | – | Unset: a choice among the cases (type `enum`). `"boolean"`: a yes/no choice with cases `"true"` and `"false"` |
 | `label` | string | – | Short name, the choice's title in input forms and menus, such as `"Smoking"`. Shared |
 | `description` | string | – | The question for people and agents |
-| `source` | string | – | Where the choice can be read. The renderer does not fetch it |
+| `source` | URL | – | Where the choice can be read. The host reads it; the renderer does not. See [Sources](/concepts/sources) |
 | `unit` | string | – | Unit metadata of the variable |
 
 Children: [`case`](/tags/case) tags. Other direct children are dropped when the switch renders.
@@ -138,6 +138,7 @@ Each rule is a diagnostic id. `case-condition-invalid` carries the reason in bra
 - A switch that shares its name with a number or a string field is `variable-type-conflict`. Use [`condition`](/tags/condition) for numbers.
 - Switches with the same name that disagree on `label`, `description`, `source` or `unit` are `variable-settings-conflict`.
 - Older templates wrote `type="checkbox"` for `"boolean"` and `type="string"` for no type. They still work as before and get the warning `switch-type-legacy`; the editor writes the current form once the template is edited and saved. Any other `type` is `attribute-value-invalid`.
+- A `source` that is not an [absolute URL](/concepts/sources#any-absolute-url-is-a-source), is longer than 8,192 characters or has a raw `+` in its query is `source-invalid`.
 - `type="number"` is `case-condition-invalid` (`number-switch-unsupported`). An array primary is `case-condition-invalid` (`array-switch-unsupported`).
 - A case with `eq`, `gt`, `gte`, `lt` or `lte` is `case-condition-invalid` (`comparison-in-switch`).
 - A case without a key that is not `default=true` is `case-condition-invalid` (`missing-option`). A default case with a key is `case-condition-invalid` (`primary-and-condition`).

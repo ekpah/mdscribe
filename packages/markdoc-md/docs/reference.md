@@ -22,7 +22,7 @@ React for parsing, validation, citation resolution, or FHIR source evaluation.
 | `markdoc-md/config` | Default Markdoc schema and the `defineTag` tag catalog | Node or browser |
 | `markdoc-md/parse` | Input analysis, validation, and boolean coercion | Node or browser |
 | `markdoc-md/citations` | Source parsing and injectable citation resolvers | Browser-oriented; HTTPS/FHIR work in Node |
-| `markdoc-md/sources` | FHIRPath-backed input source evaluation | Node or browser |
+| `markdoc-md/sources` | The `Source` contract, `resolveSources` and `parseSourceUrl`; deprecated FHIRPath evaluation | Node or browser |
 | `markdoc-md/react` | React renderer, providers, hooks, and default components | React client/SSR |
 
 Only these entry points are public. Imports into package-internal directories are intentionally not
@@ -273,7 +273,7 @@ macOS or Control on other platforms highlights all citations.
 
 | Attribute | Required | Meaning |
 | --- | --- | --- |
-| `source` | Yes | URI-like source reference described below. |
+| `source` | Yes | Any absolute URL, at most 8,192 characters, with `+` in the query written as `%2B`. |
 | `quote` | No | Phrase to find and highlight in the resolved source. Matching is case-insensitive and whitespace-normalized for MDScribe input and file sources. |
 
 The body is the visible citation mark and may contain text, emphasis, strong text, and inline code.
@@ -284,6 +284,10 @@ opens without a text highlight or document bounding box.
 
 ### Citation source forms
 
+markdoc-md validates a citation source only as a URL and defines no schemes; the host resolves it
+through the source or plugin that owns the scheme. The deprecated `resolveCitation` still resolves
+the forms below, which MDScribe's hosted app uses; it will move into that app.
+
 | Source | Meaning |
 | --- | --- |
 | `mdscribe://file/<id>` | A file in the current MDScribe file context. Encode the ID as one URI path segment. |
@@ -292,10 +296,9 @@ opens without a text highlight or document bounding box.
 | `fhir://<FHIRPath>` | A non-empty FHIRPath expression evaluated against the configured FHIR Bundle, or handled by a custom FHIR resolver. |
 
 `source` is an application-resolved URI: its scheme selects a resolver and does not by itself
-authorize browser navigation. The built-in `mdscribe` scheme is an opaque registry format that a
-host may map to any storage system. Only credential-free HTTPS URLs are accepted as external
-sources; `http://` URLs and HTTPS URLs containing a username or password are rejected. Custom
-schemes are never passed to browser navigation. Bare file IDs and the legacy `file` and `url`
+authorize browser navigation. `resolveCitation` only resolves credential-free HTTPS URLs as
+external sources; it reports `http://` URLs and HTTPS URLs containing a username or password as
+invalid. Custom schemes are never passed to browser navigation. Bare file IDs and the legacy `file` and `url`
 attributes are not supported; use `source` and construct internal references with
 `createMdscribeSource`.
 
@@ -306,7 +309,7 @@ Examples:
 
 {% cite source="https://example.org/report#results" %}published report{% /cite %}
 
-{% cite source="fhir://Observation.where(code.coding.code = '718-7').last().value" %}latest value{% /cite %}
+{% cite source="fhir://Observation/hb-718" %}latest value{% /cite %}
 ```
 
 ### Citation fragments
@@ -639,3 +642,31 @@ with `createMdscribeSource` or the documented URI syntax.
 `components` maps. `renderTipTapHTML` from `markdoc-md-editor/conversion` produces editor HTML without requiring a DOM.
 `htmlToMarkdoc` performs the reverse conversion and deliberately throws outside an environment with
 `DOMParser`; use `isHtmlToMarkdocSupported()` before offering that editor action.
+
+## Sources
+
+A `source` on `info`, `switch` or a scalar `condition` is a URL that says where the value can be
+read. markdoc-md defines no sources: the host registers one per URL scheme and reads every sourced
+variable with `resolveSources`.
+
+```ts
+import { resolveSources, type Source } from "markdoc-md/sources";
+
+const deviceSource: Source = {
+  scheme: "device",
+  read: (url) => [{ value: "86", citation: { source: url.href } }],
+};
+const { values, citations, diagnostics } = await resolveSources(template, {
+  sources: [deviceSource],
+});
+```
+
+A variable gets a value only when its source finds exactly one value that fits the variable's type;
+numbers and booleans are converted with the same rules as manual input. Every place it was found is
+kept in `citations`. Misses leave the variable out. `multiple-results`, `unsupported-result`,
+`read-error`, `unsupported-source`, `invalid-source` and `invalid-template` diagnostics explain the
+rest; none of them makes the template invalid. Validation reports a source that is not an absolute
+URL, is longer than 8,192 characters or has a raw `+` in its query as `source-invalid`.
+
+`resolveMarkdocSources`, `inspectMarkdocSources` and `evaluateFhirSource` still evaluate the old
+`fhir://<FHIRPath>` form and are deprecated; FHIR moves into a source outside this package.

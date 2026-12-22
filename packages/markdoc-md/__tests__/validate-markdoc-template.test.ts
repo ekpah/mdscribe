@@ -26,9 +26,36 @@ describe("complete Markdoc template validation", () => {
 	test("reports missing and semantically invalid sources", () => {
 		expect(codes("{% cite %}missing{% /cite %}")).toContain("citation-malformed");
 		expect(codes(`{% cite source="" %}empty{% /cite %}`)).toContain("citation-source-invalid");
-		expect(codes(`{% cite source="http://example.test" %}unsafe{% /cite %}`)).toContain(
+		expect(codes(`{% cite source="ed-notes" %}no scheme{% /cite %}`)).toContain(
 			"citation-source-invalid",
 		);
+		// markdoc-md knows no schemes: any absolute URL is a valid citation source.
+		expect(codes(`{% cite source="audio://rec-1" %}plugin{% /cite %}`)).toEqual([]);
+	});
+
+	test("checks field sources as URLs without knowing their schemes", () => {
+		expect(
+			codes(
+				`{% info "crp" type="number" source="mdscribe://patient/background?regex=CRP ([0-9]%2B)" /%}`,
+			),
+		).toEqual([]);
+		expect(
+			codes(`{% switch "copd" type="boolean" source="documents://?regex=COPD" %}{% /switch %}`),
+		).toEqual([]);
+		// A raw "+" would silently become a space in URLSearchParams.
+		expect(codes(`{% info "crp" source="mdscribe://patient?regex=([0-9]+)" /%}`)).toEqual([
+			"source-invalid",
+		]);
+		expect(codes(`{% list "stays" source="fhir" %}{% info "ward" /%}{% /list %}`)).toEqual([
+			"source-invalid",
+		]);
+		// FHIRPath with spaces is not a URL.
+		expect(codes(`{% info "hr" source="fhir://Observation.where(code = '8867-4')" /%}`)).toEqual([
+			"source-invalid",
+		]);
+		expect(
+			codes(`{% condition "temp" source="" %}{% case gte=38 %}febrile{% /case %}{% /condition %}`),
+		).toEqual(["source-invalid"]);
 	});
 
 	test("rejects cross-tag, link, nested, and block-spanning citation bodies", () => {

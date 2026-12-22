@@ -1,73 +1,113 @@
 ---
 title: Sources
-description: Where information lives. A source URI on a field says where its value can be read; the same kind of URI on a cite says where text came from.
+description: A source is a URL that says where a value can be read or where text came from. markdoc-md defines no sources; the host registers one per URL scheme.
 sidebar:
   order: 4
 ---
 
-A **source** is a URI that names where information lives: a FHIR expression over the patient's record, an uploaded file, a text input, a web page. markdoc-md uses source URIs in two places.
+A **source** is a URL that names where information lives. markdoc-md checks that it is a URL and hands it to the host, but defines no sources of its own: the host registers one source per URL scheme, and that source decides what the rest of the URL means. MDScribe registers `mdscribe://` for the patient context; plugins add their own schemes.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+CRP {% info "crp" type="number" unit="mg/l" source="mdscribe://patient/background?regex=CRP:? ([0-9]%2B)" /%} mg/l on admission.
+```
+
+</Source>
+<Doc>
+
+CRP <V>48</V> mg/l on admission.
+
+</Doc>
+</Example>
+
+The background holds "Labs on admission: CRP 48 mg/l". MDScribe's source finds the match, fills `crp` with 48 and cites the passage "CRP 48" in `mdscribe://patient/background`.
+
+markdoc-md uses source URLs in two places:
 
 | Use | Attribute | Meaning |
 | --- | --- | --- |
-| **Field source** | `source` on `info` and `switch` | "This value can be read from here." Metadata for the host; the renderer does not fetch it |
+| **Field source** | `source` on `info`, `switch` and `condition` | "This value can be read here." The host reads it; the renderer does not |
 | **Citation** | `source` or `citations` on [`cite`](/tags/cite) | "This text came from here." Clicking the text hands the source to the host |
 
-## Source schemes
+## Any absolute URL is a source
 
-A citation source must use one of these forms. Anything else is reported as `citation-source-invalid`.
+A source is valid when it parses as an absolute URL, such as `scheme://path?query#fragment`, and is at most 8,192 characters long. markdoc-md does not check the scheme: `audio://rec-1` is as valid as `mdscribe://patient/background`. Everything after the scheme belongs to the source that reads it.
 
-| Form | Points to |
-| --- | --- |
-| `mdscribe://file/<id>` | A file in the host's file context, such as an uploaded spirometry report. The id is one URI path segment |
-| `mdscribe://input/<id>` | A text input or an immutable text snapshot, such as the clinician's notes |
-| `fhir://<FHIRPath>` | The result of a non-empty FHIRPath expression on the patient's FHIR Bundle |
-| `https://…` | An external page such as a guideline. `http:` URLs and URLs with a user name or password are rejected |
+Write a source the way a URL parser reads it:
 
-A citation source must parse as a URI and is at most 8,192 characters long. For a `fhir://` citation, write the expression without spaces: `fhir://Observation.where(code.coding.code='20150-9').last()` is valid, the same expression with spaces around `=` is not.
+- **No spaces outside the query.** `fhir://Observation.where(code = '8867-4')` is not a URL.
+- **Encode `+` as `%2B` in the query.** A URL parser reads a raw `+` as a space, so `regex=[0-9]+` would silently search for `[0-9] `. Validation rejects a raw `+` in the query.
+- **Encode `&` as `%26`, `#` as `%23` and `%` as `%25`** inside a query value. Unencoded, they end the value. Validation cannot tell these apart from a second parameter or a fragment.
 
-**Locators go in the fragment** (`#…`). The part before it is the identity of the source; the fragment narrows it. These fragments are reserved:
+A field source that breaks these rules is reported as `source-invalid`, a citation source as `citation-source-invalid`. All mentions of a variable must agree on `source`, like on `unit` or `description`; a conflict is `variable-settings-conflict`. An array `condition` cannot carry a `source`: put it on each member's `info`.
 
-| Fragment | For | Meaning |
-| --- | --- | --- |
-| `#page=<page>&bbox=<x>,<y>,<width>,<height>` | `mdscribe://file/…` | A box on a page; pages start at 1 |
-| `#char=<start>,<end>` | `mdscribe://input/…` | A character range, end exclusive |
-| `#path=<path>` | `fhir://…` | A subpath for a custom FHIR resolver |
-| any fragment | `https://…` | Passed on to the page |
+## The host registers sources
 
-The built-in file and input resolvers locate a cite's `quote` and do not apply `page`, `bbox` or `char` yet. Store a fragment when the host has a resolver that reads it, and add a `quote` when the built-in resolvers should find the passage.
+A source is an object with a `scheme` and a `read` function. `read` gets the parsed URL and returns every match: a value and, optionally, the citation that shows where it was found.
 
-The scheme picks a resolver; it never makes the browser navigate. How a host stores files and inputs behind `mdscribe://` is up to the host.
+```ts
+import { resolveSources, type Source } from "markdoc-md/sources";
 
-## FHIR field sources
+const deviceSource: Source = {
+  scheme: "device",
+  read: async (url) => {
+    const reading = await monitor.latest(url.pathname.slice(1)); // device://spo2
+    return reading ? [{ value: reading.value }] : [];
+  },
+};
 
-A `fhir://` field source holds one FHIRPath expression. The host evaluates it over every resource in the patient's Bundle, nested Bundles included. Start from a resource type and end at a single value:
-
-```markdoc-md
-{% info "sex" source="fhir://Patient.gender" /%}
-{% info "fev1" type="number" unit="l" label="FEV1" source="fhir://Observation.where(code.coding.code = '20150-9').last().value.value" /%}
-{% info "eos" type="number" unit="/µl" label="Eosinophils" source="fhir://Observation.where(code.coding.code = '711-2').last().value.value" /%}
-{% info "spo2" type="number" unit="%" label="SpO2" source="fhir://Observation.where(code.coding.code = '59408-5').last().value.value" /%}
-{% info "hr" type="number" unit="/min" label="Heart rate" source="fhir://Observation.where(code.coding.code = '8867-4').last().value.value" /%}
-{% switch "copd" type="boolean" source="fhir://Condition.where(code.coding.code = '13645005').exists()" %}
-{% case "true" %}Known COPD.{% /case %}
-{% case "false" %}No COPD on record.{% /case %}
-{% /switch %}
+const { values, citations, diagnostics } = await resolveSources(template, {
+  sources: [deviceSource],
+});
 ```
 
-The renderer never reads these expressions. A host that has the Bundle calls `resolveMarkdocSources(template, { fhir: bundle })` from `markdoc-md/sources` and passes the returned `values` to the renderer like any other values. Each sourced `info` and `switch` gives one of these results:
+`resolveSources` reads each variable that has a `source` once, through the source registered for its scheme, and checks what it finds against the variable's type: a number for `type="number"`, `true` or `false` for a boolean switch. The host passes `values` to the renderer like any other values and keeps `citations`, one list per variable, to show where each value came from.
 
-| Result | What happens |
+| What the source finds | Result |
 | --- | --- |
-| Exactly one string, number or boolean | It becomes the variable's value in `values` |
-| Nothing | The variable is left out of `values` |
-| Several values | Left out, with the diagnostic `multiple-results` |
-| An object, such as a whole resource | Left out, with `unsupported-result` |
-| An expression that fails | Left out, with `evaluation-error` |
-| `fhir://` with no expression | Left out, with `invalid-source` |
-| No Bundle given | Left out, with `missing-context` |
-| A scheme other than `fhir://` | Left out, with `unsupported-source` |
+| One value, even in several places | The variable gets it in `values`, with every place in `citations` |
+| Nothing | The variable is left out |
+| Several different values | Left out, with `multiple-results` |
+| A value that does not fit the type, such as `low` for a number | Left out, with `unsupported-result` |
+| `read` throws, for example on an invalid pattern | Left out, with `read-error` and the error's message |
+| No source registered for the scheme | Left out, with `unsupported-source` |
+| A source that is not a valid URL | Left out, with `invalid-source` |
 | The variable's mentions conflict | Left out, with `invalid-template` |
 
-These diagnostics come back from `resolveMarkdocSources` next to `values`. They do not block saving a template.
+These diagnostics come back next to `values`. None of them makes the template invalid: a template written for a plugin the host lacks still opens, with those fields left to fill by hand. Which fillers run, and in which order, is up to the host; see [Filling](/concepts/filling).
 
-All mentions of a variable must agree on `source`, like on `unit` or `description`; a conflict is `variable-settings-conflict`. An array `condition` cannot carry a `source`: put it on each member's `info`.
+## Example: MDScribe's `mdscribe://`
+
+MDScribe Core registers one source, `mdscribeSource(patient)` from `@mdscribe/core/sources`, over the patient context of the current document: the background from the Quellen box and the text of each section.
+
+| Address | Reads |
+| --- | --- |
+| `mdscribe://patient/background` | The background |
+| `mdscribe://patient/sections/<id>` | The text of one section |
+| `mdscribe://patient` | The background and every section |
+
+Without a query, an address yields its whole text. With `?regex=<pattern>`, each part yields the first capture group of its first match, or the whole match when the pattern has no group, and cites the matched passage in that part. A search over `mdscribe://patient` finds the heart rate wherever the clinician wrote it:
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Heart rate {% info "hr" type="number" unit="/min" source="mdscribe://patient?regex=HR ([0-9]%2B)" /%}/min,
+SpO2 {% info "spo2" type="number" unit="%" source="mdscribe://patient/sections/admission?regex=SpO2 ([0-9]%2B)" /%} % on room air.
+```
+
+</Source>
+<Doc>
+
+Heart rate <V>104</V>/min, SpO2 <V>86</V> % on room air.
+
+</Doc>
+</Example>
+
+If the background said "HR 88" and the admission section "HR 104", the two values would differ and `hr` would stay open with `multiple-results`.
+
+## Citations use the same addresses
+
+A cite points to a source with the same kind of URL, plus the quoted passage: `{% cite source="mdscribe://patient/background" quote="CRP 48 mg/l" %}`. Clicking it calls the renderer's `onCitationSelect` with the `{ source, quote }` entries. The scheme tells the host which plugin shows the passage, such as a page of an uploaded report or a moment in a recording. See [Citations](/concepts/citations).

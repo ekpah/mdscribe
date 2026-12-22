@@ -52,13 +52,13 @@ Temperature <V>37.9 °C</V>.
 </Doc>
 </Example>
 
-### Read from the patient record
+### Read from the patient context
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true source="fhir://Observation.where(code.coding.code = '8867-4').sort(effectiveDateTime).last().value.value" /%}
+Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true source="mdscribe://patient?regex=HR ([0-9]%2B)" /%}
 ```
 
 </Source>
@@ -104,7 +104,7 @@ Shared by every mention of the variable; mentions must agree.
 | `unit` | string | – | Unit of the value |
 | `label` | string | – | Short name for input titles and display tags, such as `"FEV1"` or `"09/26"` |
 | `description` | string | – | What belongs in the field, for people and agents |
-| `source` | string | – | Where the value can be read, such as a `fhir://` expression. The renderer does not fetch it. See [Sources](/concepts/sources) |
+| `source` | URL | – | Where the value can be read, such as `mdscribe://patient?regex=HR ([0-9]%2B)`. The host reads it through the source it registered for the scheme; the renderer does not. See [Sources](/concepts/sources) |
 
 ### Presentation attributes
 
@@ -118,6 +118,7 @@ Local to this mention.
 ## Rules
 
 - Mentions of one variable that disagree on `type` are `variable-type-conflict`. Mentions that disagree on `unit`, `label`, `description` or `source` are `variable-settings-conflict`.
+- A `source` that is not an [absolute URL](/concepts/sources#any-absolute-url-is-a-source), is longer than 8,192 characters or has a raw `+` in its query is `source-invalid`.
 - A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
 - A text or date field read by a formula is `calc-variable-not-numeric`. Use `type="number"` for any field a formula reads.
 

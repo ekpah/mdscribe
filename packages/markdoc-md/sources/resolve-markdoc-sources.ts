@@ -157,6 +157,8 @@ const inspectFhirSource = (
 };
 
 /**
+ * @deprecated Register a `Source` and call `resolveSources`; FHIR moves out of markdoc-md.
+ *
  * Evaluates supported Markdoc sources once and retains their raw FHIRPath results for tooling.
  * Renderer-safe primitive values remain available separately in `values`.
  */
@@ -218,7 +220,10 @@ export const inspectMarkdocSources = (
 	};
 };
 
-/** Resolves supported Markdoc `source` attributes into renderer variables. */
+/**
+ * Resolves `fhir://<FHIRPath>` sources into renderer variables.
+ * @deprecated Register a `Source` and call `resolveSources`; FHIR moves out of markdoc-md.
+ */
 export const resolveMarkdocSources = (
 	markdocContent: string,
 	contexts: MarkdocSourceContexts,

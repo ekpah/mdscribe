@@ -5,6 +5,7 @@ import { defineTag } from "../../markdoc-config/define-tag";
 import type { TagVariable } from "../../markdoc-config/define-tag";
 import type { VariableType } from "../../parse/validate-markdoc-tag-contracts";
 import { identitySettings, toOptionalString } from "../../parse/variables";
+import { checkSources } from "../../sources/check-sources";
 import {
 	branchingMessage,
 	checkConditions,
@@ -89,7 +90,7 @@ const switchTag = defineTag({
 	},
 	authoring:
 		'{% switch "smoking" %}{% case "current" %}Smoker{% /case %}{% case "never" %}Non-smoker{% /case %}{% /switch %} shows the case of the selected option. A switch chooses one of its options; for a yes/no choice write {% switch "smoker" type="boolean" %} with {% case "true" %} and {% case "false" %}. type is "boolean" or left out. A keyed case may carry a numeric value for calculations, e.g. {% case "severe" value=3 %}; when a formula uses a switch with options, every option needs a value (on at least one occurrence of that switch). Boolean cases count as 1 and 0 unless a case sets its own value. A {% case default=true %} case is only a text fallback and has no value. Never use type="number" or several fields in a switch; use condition instead.',
-	check: ({ nodes }) => checkSwitches(nodes),
+	check: ({ nodes }) => [...checkSwitches(nodes), ...checkSources(nodes)],
 	content: [...BRANCH_CONTENT],
 	description: "Shows the case of the selected option of a categorical variable.",
 	message: branchingMessage,
@@ -133,7 +134,7 @@ const conditionTag = defineTag({
 	},
 	authoring:
 		'{% condition "age" %}{% case gte=18 %}Adult{% /case %}{% case default=true %}Minor{% /case %}{% /condition %} chooses content by numeric comparison: eq, gt, gte, lt, lte. All comparisons of a case must match (AND); the first matching case is shown, so write OR as separate cases; default=true is last and has no comparisons. For several fields use an array primary and one value per field, with null to skip a field: {% condition ["ivsd", "lvpwd"] %}{% case gt=[11,null] %}hypertrophiert{% /case %}{% case gt=[null,11] %}hypertrophiert{% /case %}{% case default=true %}normal{% /case %}{% /condition %}. Condition cases never have a value or a key. Fields a condition compares may be declared elsewhere or not at all (they become number inputs).',
-	check: ({ nodes }) => checkConditions(nodes),
+	check: ({ nodes }) => [...checkConditions(nodes), ...checkSources(nodes)],
 	content: [...BRANCH_CONTENT],
 	description: "Shows the first case whose numeric comparisons all match.",
 	message: branchingMessage,

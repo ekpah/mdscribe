@@ -20,7 +20,7 @@ Take this part of the discharge letter:
 {% case "former" %}Former smoker, {% info "pack_years" type="number" unit="pack-years" /%}{% /case %}
 {% case "never" %}Never smoked{% /case %}
 {% /switch %}
-FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the last stable spirometry" source="fhir://Observation.where(code.coding.code = '20150-9').last().value.value" /%}
+FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the last stable spirometry" source="mdscribe://patient/background?regex=FEV1 ([0-9.]%2B) l" /%}
 {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" round=0 /%}
 ```
 
@@ -47,7 +47,7 @@ FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the
     "unit": "l",
     "label": "FEV1",
     "description": "FEV1 of the last stable spirometry",
-    "source": "fhir://Observation.where(code.coding.code = '20150-9').last().value.value",
+    "source": "mdscribe://patient/background?regex=FEV1 ([0-9.]%2B) l",
     "roles": { "field": true, "selector": false, "computed": false }
   },
   {
@@ -71,7 +71,7 @@ FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the
     "unit": "l",
     "label": "FEV1",
     "description": "FEV1 of the last stable spirometry",
-    "source": "fhir://Observation.where(code.coding.code = '20150-9').last().value.value",
+    "source": "mdscribe://patient/background?regex=FEV1 ([0-9.]%2B) l",
     "renderUnit": false
   },
   "children": []
@@ -95,7 +95,7 @@ The renderer takes plain values, keyed by variable name:
 
 `fev1_pct` is not filled: the renderer calculates it as soon as `fev1` and `fev1_pred` are set. A value given for a named `calc` overrides its formula; an empty value resumes the calculation.
 
-Which fillers run, in which order and with which models is up to the host. In MDScribe, the AI suggests a value per field, checked against the field's type, and can attach citations to it: `{ "value": 1.25, "citations": [{ "source": "mdscribe://file/…", "quote": "…" }] }`. The clinician accepts or changes each suggestion.
+Which fillers run, in which order and with which models is up to the host. A host can first read every declared source with [`resolveSources`](/concepts/sources#the-host-registers-sources). In MDScribe, the AI suggests a value per field, checked against the field's type, and can attach citations to it: `{ "value": 1.25, "citations": [{ "source": "mdscribe://file/…", "quote": "…" }] }`. The clinician accepts or changes each suggestion.
 
 ## Free text
 

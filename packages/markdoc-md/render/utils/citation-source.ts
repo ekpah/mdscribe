@@ -1,4 +1,6 @@
-export const MAX_CITATION_SOURCE_LENGTH = 8192;
+import { MAX_SOURCE_LENGTH } from "../../sources/source-url";
+
+export const MAX_CITATION_SOURCE_LENGTH = MAX_SOURCE_LENGTH;
 
 export type CitationSourceReference =
 	| {

@@ -140,6 +140,7 @@
         "@ai-sdk/openai-compatible": "catalog:",
         "ai": "catalog:",
         "kysely": "^0.29.9",
+        "markdoc-md": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
