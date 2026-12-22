@@ -20,7 +20,7 @@
   - write a short summary of the proposal and its open decisions;
   - update the tag's docs page, which is committed together with the implementation;
   - write five stress cases for review only (never on the docs page), each with a Preview and a Code tab;
-  - show the user screenshots of the preview, the code and the stress cases;
+  - show the user the docs page (screenshots and portal link) and, embedded in the reply, a clickable visual artifact with Preview and Code tabs for the main example and each stress case;
   - update `apps/docs/TODO.md`.
 - This applies even when only `packages/markdoc-md` or app code changes.
 
