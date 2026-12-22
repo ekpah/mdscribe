@@ -263,7 +263,7 @@
         "typescript": "catalog:",
       },
     },
-    "packages/plugin-documents": {
+    "packages/plugins/documents": {
       "name": "@mdscribe/plugin-documents",
       "version": "0.0.0",
       "dependencies": {
@@ -667,7 +667,7 @@
 
     "@mdscribe/core": ["@mdscribe/core@workspace:packages/core"],
 
-    "@mdscribe/plugin-documents": ["@mdscribe/plugin-documents@workspace:packages/plugin-documents"],
+    "@mdscribe/plugin-documents": ["@mdscribe/plugin-documents@workspace:packages/plugins/documents"],
 
     "@mdscribe/ui": ["@mdscribe/ui@workspace:packages/ui"],
 
