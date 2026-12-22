@@ -1,6 +1,4 @@
-import { MAX_SOURCE_LENGTH } from "../../sources/source-url";
-
-export const MAX_CITATION_SOURCE_LENGTH = MAX_SOURCE_LENGTH;
+import { MAX_SOURCE_LENGTH } from "markdoc-md/sources";
 
 export type CitationSourceReference =
 	| {
@@ -17,11 +15,6 @@ export type CitationSourceReference =
 	  }
 	| {
 			kind: "external";
-			source: string;
-			url: URL;
-	  }
-	| {
-			kind: "fhir";
 			source: string;
 			url: URL;
 	  }
@@ -65,7 +58,6 @@ const parseInternalSource = (url: URL, source: string): CitationSourceReference 
  *
  * Supported canonical forms:
  * - https://example.test/report
- * - fhir://Patient/123#path=name
  * - mdscribe://file/<upload-id>#page=2&bbox=10,20,30,40
  * - mdscribe://input/<input-id>#char=120,182
  *
@@ -80,7 +72,7 @@ export const parseCitationSource = (rawSource: unknown): CitationSourceReference
 	if (!source) {
 		return { kind: "invalid", reason: "empty", source };
 	}
-	if (source.length > MAX_CITATION_SOURCE_LENGTH) {
+	if (source.length > MAX_SOURCE_LENGTH) {
 		return { kind: "invalid", reason: "too-long", source };
 	}
 
@@ -103,17 +95,6 @@ export const parseCitationSource = (rawSource: unknown): CitationSourceReference
 		return internalSource;
 	}
 
-	if (url.protocol === "fhir:") {
-		if (!source.toLowerCase().startsWith("fhir://")) {
-			return { kind: "invalid", reason: "unsupported", source };
-		}
-		const expression = source.slice("fhir:".length).replace(/^\/\//, "").split("#", 1)[0];
-		if (!expression?.trim()) {
-			return { kind: "invalid", reason: "unsupported", source };
-		}
-		return { kind: "fhir", source, url };
-	}
-
 	return {
 		kind: "invalid",
 		reason: url.protocol === "http:" ? "unsafe-external" : "unsupported",
@@ -123,9 +104,3 @@ export const parseCitationSource = (rawSource: unknown): CitationSourceReference
 
 export const createMdscribeSource = (kind: "file" | "input", id: string): string =>
 	`mdscribe://${kind}/${encodeURIComponent(id)}`;
-
-/** Parse a citation source when a caller only needs safe external previews. */
-export const parseExternalCitationUrl = (source: unknown): URL | null => {
-	const parsed = parseCitationSource(source);
-	return parsed.kind === "external" ? parsed.url : null;
-};

@@ -1,5 +1,4 @@
-import { createMdscribeSource } from "markdoc-md/citations";
-
+import { createMdscribeSource } from "@/lib/citations/source";
 import type { FillInputsContextFile, InputField, PromptMessage } from "@/orpc/scribe/types";
 
 export const FILL_INPUTS_PROMPT_NAME = "input_fill";

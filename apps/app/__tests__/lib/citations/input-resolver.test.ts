@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { findQuoteInInputText, resolveInputCitation } from "../citations/resolvers/input-resolver";
-import { parseCitationSource } from "../render/utils/citation-source";
+import {
+	findQuoteInInputText,
+	resolveInputCitation,
+} from "@/lib/citations/resolvers/input-resolver";
+import { parseCitationSource } from "@/lib/citations/source";
 
 describe("input citation quote lookup", () => {
 	test("finds a case-insensitive quote across whitespace", () => {

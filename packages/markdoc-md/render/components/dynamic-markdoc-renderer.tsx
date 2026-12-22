@@ -4,7 +4,7 @@ import type { Config } from "@markdoc/markdoc";
 import Markdoc from "@markdoc/markdoc";
 import { useMemo } from "react";
 
-import type { CitationRequest } from "../../citations/resolvers";
+import type { CitationRequest } from "../../citations/types";
 import { resolveCalculatedValues } from "../../parse/calculated-values";
 import { extractTemplateInputs } from "../../parse/parse-markdoc-to-inputs";
 import { MarkdocInteractionProvider } from "../context/markdoc-interaction-context";

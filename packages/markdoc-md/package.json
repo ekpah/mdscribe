@@ -1,10 +1,9 @@
 {
 	"name": "markdoc-md",
 	"version": "0.2.0",
-	"description": "Typed Markdoc schemas, validation, React rendering, dynamic inputs, FHIR sources, scores, and citations for medical documentation.",
+	"description": "Typed Markdoc schemas, validation, React rendering, dynamic inputs, sources, scores, and citations for medical documentation.",
 	"keywords": [
 		"citations",
-		"fhir",
 		"markdoc-md",
 		"markdown",
 		"react",
@@ -71,7 +70,6 @@
 	},
 	"dependencies": {
 		"@markdoc/markdoc": "^0.7.0",
-		"fhirpath": "^6.0.0",
 		"fparser": "^4.2.0"
 	},
 	"devDependencies": {

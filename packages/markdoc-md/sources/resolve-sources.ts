@@ -1,6 +1,6 @@
 import Markdoc from "@markdoc/markdoc";
 
-import type { CitationRequest } from "../citations/resolvers/types";
+import type { CitationRequest } from "../citations/types";
 import { toBooleanValue } from "../parse/boolean-coercion";
 import { toNumericValue } from "../parse/case-conditions";
 import type { VariableType } from "../parse/validate-markdoc-tag-contracts";

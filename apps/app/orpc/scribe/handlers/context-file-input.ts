@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@repo/database";
-import { createMdscribeSource } from "markdoc-md/citations";
 
+import { createMdscribeSource } from "@/lib/citations/source";
 import { getBase64Payload } from "@/lib/input-fill-limits";
 import { formatOcrTextForPrompt } from "@/lib/ocr-prompt-text";
 import type { OcrResult } from "@/lib/ocr-types";

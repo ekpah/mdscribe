@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-import type { CitationRequest } from "../../citations/resolvers/types";
+import type { CitationRequest } from "../../citations/types";
 import type { ListValue, VariableValue } from "./variable-context";
 
 export interface MarkdocInteractionContextType {

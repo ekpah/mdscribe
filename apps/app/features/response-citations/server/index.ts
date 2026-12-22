@@ -1,9 +1,9 @@
 import type { LanguageModel, streamText, UIMessageStreamWriter } from "ai";
-import { createMdscribeSource } from "markdoc-md/citations";
 import { validateMarkdocTemplate } from "markdoc-md/parse";
 
 import type { Citation, CitationSource } from "@/features/citation-engine";
 import { appMarkdocConfig } from "@/features/template-tags/config";
+import { createMdscribeSource } from "@/lib/citations/source";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { citeWithDecisionModel } from "@/orpc/scribe/decisions/cite";
 import type { DecisionResponse, DecisionTarget } from "@/orpc/scribe/decisions/client";

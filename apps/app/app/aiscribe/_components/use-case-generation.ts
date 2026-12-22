@@ -2,7 +2,6 @@
 
 import { useChat } from "@ai-sdk/react";
 import { eventIteratorToUnproxiedDataStream } from "@orpc/client";
-import { createMdscribeSource } from "markdoc-md/citations";
 import type { CitationRequest } from "markdoc-md/citations";
 import { splitSectionOutput } from "markdoc-md/parse";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +16,7 @@ import type {
 } from "@/app/_components/input-context/types";
 import type { ScribeCitation, ScribeCitationSource } from "@/features/response-citations/markup";
 import { getAiscribeErrorMessage } from "@/lib/aiscribe-errors";
+import { createMdscribeSource } from "@/lib/citations/source";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
 import { USER_MESSAGES } from "@/lib/user-messages";

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { parse } from "@markdoc/markdoc";
-import { parseCitationSource } from "markdoc-md/citations";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { collectPassages } from "@/features/citation-engine/passages";
 import { createResponseCitationSources } from "@/features/response-citations/server";
+import { parseCitationSource } from "@/lib/citations/source";
 import { formatTranscriptText } from "@/plugins/audio/transcript-format";
 import { locateTranscriptQuote } from "@/plugins/audio/transcript-quote";
 

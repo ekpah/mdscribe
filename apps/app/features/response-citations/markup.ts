@@ -1,5 +1,7 @@
 import { serializeCiteCitations } from "markdoc-md/citations";
-import type { CitationRequest, CitationTextSource } from "markdoc-md/citations";
+import type { CitationRequest } from "markdoc-md/citations";
+
+import type { CitationTextSource } from "@/lib/citations/resolvers/types";
 
 /** A marked span of the answer and every literal source excerpt supporting it. */
 export interface ScribeCitation {

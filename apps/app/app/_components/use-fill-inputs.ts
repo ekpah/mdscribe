@@ -1,7 +1,5 @@
 "use client";
 
-import { createMdscribeSource } from "markdoc-md/citations";
-import type { CitationTextSource } from "markdoc-md/citations";
 import { useCallback, useRef } from "react";
 
 import type {
@@ -11,6 +9,8 @@ import type {
 } from "@/app/_components/input-context/types";
 import { useCitationPreview } from "@/app/_components/use-citation-preview";
 import { trackEvent } from "@/lib/analytics";
+import type { CitationTextSource } from "@/lib/citations/resolvers/types";
+import { createMdscribeSource } from "@/lib/citations/source";
 import type { OcrResult } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
 import { inputName } from "@/orpc/scribe/prompts/template";

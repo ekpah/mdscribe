@@ -10,10 +10,10 @@ import {
 } from "@repo/design-system/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/design-system/components/ui/tabs";
 import { ExternalLink, FileText, Loader2, Play, Square, TriangleAlert } from "lucide-react";
-import type { CitationResolution, CitationTextMatch } from "markdoc-md/citations";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import type { CitationResolution, CitationTextMatch } from "@/lib/citations/resolvers/types";
 import { formatTranscriptTime } from "@/plugins/audio/transcript-format";
 import { playRecordingPassage } from "@/plugins/audio/ui";
 import type { RecordingPassage } from "@/plugins/audio/ui";

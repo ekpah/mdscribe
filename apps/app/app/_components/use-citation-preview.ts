@@ -1,11 +1,7 @@
 "use client";
 
-import {
-	MAX_CITATION_QUOTE_LENGTH,
-	parseCitationSource,
-	resolveCitation,
-} from "markdoc-md/citations";
-import type { CitationRequest, CitationTextSource } from "markdoc-md/citations";
+import { MAX_CITATION_QUOTE_LENGTH } from "markdoc-md/citations";
+import type { CitationRequest } from "markdoc-md/citations";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OcrQuoteMatch } from "@/lib/citations/ocr-quote-matcher";
@@ -13,6 +9,9 @@ import {
 	hasOcrBoxes,
 	resolveOcrDocumentCitation,
 } from "@/lib/citations/resolve-ocr-document-citation";
+import { resolveCitation } from "@/lib/citations/resolvers/resolve-citation";
+import type { CitationTextSource } from "@/lib/citations/resolvers/types";
+import { parseCitationSource } from "@/lib/citations/source";
 import type { OcrResult } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";
 import { findRecordingPassage } from "@/plugins/audio/ui";

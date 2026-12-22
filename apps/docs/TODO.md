@@ -6,7 +6,6 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 
 ## Proposals in flight
 
-- [ ] Sources, step 2: move the deprecated citation resolvers (`mdscribe://file`, `mdscribe://input`, `https://`) and the FHIR evaluation out of markdoc-md, and give FHIR a URL form such as `fhir://Observation?code=…&_sort=-date&_count=1&fhirpath=value.value`; waits on decisions F1 and F2 of the Source-Konzept (thread T-01a29f03-d7c2-760e-8d03-b9279dcfc328). Then the cite examples and `concepts/citations` drop the resolver table.
 - [ ] Sources: the editor could show a `?regex=` pattern readable and encode `+`, `&`, `#` and `%` on save.
 - [ ] `list` follow-ups, each its own proposal (`list` with `join` ships; thread T-01a24d52-6cc9-746b-86c8-c15f4681335f):
   - A list inside an entry (two levels, fields `outer.inner.field`); today `list-nested`.

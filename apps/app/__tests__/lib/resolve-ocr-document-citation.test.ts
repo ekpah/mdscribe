@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { resolveCitation } from "markdoc-md/citations";
-
 import { resolveOcrDocumentCitation } from "@/lib/citations/resolve-ocr-document-citation";
+import { resolveCitation } from "@/lib/citations/resolvers/resolve-citation";
 
 describe("OCR document citation adapter", () => {
 	test("uses supplied OCR geometry and renders only the cited page", async () => {

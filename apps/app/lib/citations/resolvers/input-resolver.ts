@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/complexity, eslint/no-nested-ternary, typescript/prefer-for-of, unicorn/consistent-existence-index-check, unicorn/escape-case, unicorn/prefer-code-point -- Moved unchanged from markdoc-md. Its indices are UTF-16 code units, which charCodeAt keeps aligned with string offsets. */
 import type {
 	CitationReference,
 	CitationRequest,

@@ -12,7 +12,7 @@ npm install markdoc-md
 `@markdoc/markdoc` is installed automatically as a production dependency. The React peer is
 optional; install `react` and `react-dom` when using `markdoc-md/react`. The package is ESM-only,
 supports Node.js 20 or newer, includes TypeScript declarations and source maps, and does not require
-React for parsing, validation, citation resolution, or FHIR source evaluation.
+React for parsing, validation, or source resolution.
 
 ## Public entry points
 
@@ -21,8 +21,8 @@ React for parsing, validation, citation resolution, or FHIR source evaluation.
 | `markdoc-md` | Headless config, validation, input analysis, source and citation helpers | Node or browser |
 | `markdoc-md/config` | Default Markdoc schema and the `defineTag` tag catalog | Node or browser |
 | `markdoc-md/parse` | Input analysis, validation, and boolean coercion | Node or browser |
-| `markdoc-md/citations` | Source parsing and injectable citation resolvers | Browser-oriented; HTTPS/FHIR work in Node |
-| `markdoc-md/sources` | The `Source` contract, `resolveSources` and `parseSourceUrl`; deprecated FHIRPath evaluation | Node or browser |
+| `markdoc-md/citations` | Reading and writing `cite` attributes | Node or browser |
+| `markdoc-md/sources` | The `Source` contract, `resolveSources` and `parseSourceUrl` | Node or browser |
 | `markdoc-md/react` | React renderer, providers, hooks, and default components | React client/SSR |
 
 Only these entry points are public. Imports into package-internal directories are intentionally not
@@ -266,7 +266,7 @@ host application decides how to resolve and display the source. Hovering highlig
 macOS or Control on other platforms highlights all citations.
 
 ```markdoc
-{% cite source="mdscribe://file/FILE_ID" quote="The phrase in the source" %}
+{% cite source="documents://report-123" quote="The phrase in the source" %}
   visible cited text
 {% /cite %}
 ```
@@ -274,7 +274,7 @@ macOS or Control on other platforms highlights all citations.
 | Attribute | Required | Meaning |
 | --- | --- | --- |
 | `source` | Yes | Any absolute URL, at most 8,192 characters, with `+` in the query written as `%2B`. |
-| `quote` | No | Phrase to find and highlight in the resolved source. Matching is case-insensitive and whitespace-normalized for MDScribe input and file sources. |
+| `quote` | No | Phrase to find and highlight in the resolved source. How it is matched is up to the host. |
 
 The body is the visible citation mark and may contain text, emphasis, strong text, and inline code.
 Links, nested citations, other Markdoc tags, and block content are rejected at validation
@@ -282,80 +282,19 @@ boundaries. Tolerant rendering keeps the visible body of malformed stored templa
 invalid citation inert. `quote` lookup is best-effort. If the phrase is not found, the source still
 opens without a text highlight or document bounding box.
 
-### Citation source forms
+### Citation sources
 
-markdoc-md validates a citation source only as a URL and defines no schemes; the host resolves it
-through the source or plugin that owns the scheme. The deprecated `resolveCitation` still resolves
-the forms below, which MDScribe's hosted app uses; it will move into that app.
-
-| Source | Meaning |
-| --- | --- |
-| `mdscribe://file/<id>` | A file in the current MDScribe file context. Encode the ID as one URI path segment. |
-| `mdscribe://input/<id>` | A text field or immutable text snapshot in the current MDScribe text context. |
-| `https://...` | An external page reference for the host to display; a preview should use a sandboxed, no-referrer iframe. |
-| `fhir://<FHIRPath>` | A non-empty FHIRPath expression evaluated against the configured FHIR Bundle, or handled by a custom FHIR resolver. |
-
-`source` is an application-resolved URI: its scheme selects a resolver and does not by itself
-authorize browser navigation. `resolveCitation` only resolves credential-free HTTPS URLs as
-external sources; it reports `http://` URLs and HTTPS URLs containing a username or password as
-invalid. Custom schemes are never passed to browser navigation. Bare file IDs and the legacy `file` and `url`
-attributes are not supported; use `source` and construct internal references with
-`createMdscribeSource`.
-
-Examples:
+markdoc-md validates a citation source only as a URL and defines no schemes. The host resolves it
+through whatever owns the scheme, and the scheme never by itself authorizes browser navigation.
+Everything after the scheme, the fragment included, belongs to that resolver.
 
 ```markdoc
-{% cite source="mdscribe://input/anamnese" quote="Keine bekannten Allergien" %}Allergies{% /cite %}
+{% cite source="text://ed-notes" quote="green sputum for 3 days" %}Purulent sputum{% /cite %}
 
 {% cite source="https://example.org/report#results" %}published report{% /cite %}
 
 {% cite source="fhir://Observation/hb-718" %}latest value{% /cite %}
 ```
-
-### Citation fragments
-
-Everything before `#` is the source identity. The fragment is a source-specific locator. The
-following locator conventions are reserved:
-
-| Fragment | Intended source | Meaning |
-| --- | --- | --- |
-| `#page=<page>&bbox=<x>,<y>,<width>,<height>` | `mdscribe://file/...` | A rectangular document region. Pages are 1-based; bounding-box values use document/page coordinates. |
-| `#char=<start>,<end>` | `mdscribe://input/...` | A half-open character range (`start` inclusive, `end` exclusive) in an immutable text snapshot. |
-| `#path=<path>` | `fhir://...` | A structured subpath interpreted by a custom FHIR resolver. |
-| Any remote-defined fragment, such as `#results` | `https://...` | Passed through to the external page and interpreted by that page. |
-
-Examples:
-
-```text
-mdscribe://file/report-123#page=2&bbox=10,20,300,80
-mdscribe://input/anamnese#char=120,182
-fhir://Patient.where(id='123')#path=name.family
-https://example.org/report#results
-```
-
-There is currently no fragment allowlist: parsable URI fragments are retained even when they do
-not use one of these conventions. Unknown fragments have no built-in MDScribe behavior; an HTTPS
-page or a custom resolver may give them meaning.
-
-Current built-in behavior:
-
-- The parser preserves file and input fragments separately from their IDs.
-- The built-in file and input resolvers currently locate `quote` dynamically and do not yet apply
-  `page`/`bbox` or `char` fragments.
-- The default FHIR resolver evaluates the expression before `#`; a custom FHIR resolver may
-  interpret `#path`.
-- HTTPS fragments are part of the iframe URL and behave according to the remote page.
-
-Use a `quote` when a citation should locate content with the current built-in resolvers. Use a
-fragment when the application has a resolver that understands it, or when storing a stable locator
-for future/persisted resolution. Character offsets only remain valid when the referenced input is
-immutable or revisioned. Citations that must survive source edits should resolve against an
-immutable snapshot, content hash, or revision. The host registry owns source content, labels, MIME
-types, revisions, and access policy while the Markdoc citation stays compact.
-
-Citation sources are limited to 8,192 characters and quotes to 4,000 characters. The built-in
-input resolver accepts up to 2 MiB of source text. Matching is Unicode-normalized,
-case/diacritic-insensitive, whitespace-tolerant, and handles words hyphenated across line breaks.
 
 ## `details`
 
@@ -449,7 +388,7 @@ If the key is absent, the tag renders an empty value.
 | `unit` | No | — | Unit metadata. |
 | `round` | No | — | For numeric inputs, rounds the rendered value to this many decimal places. `false` leaves it unrounded. |
 | `renderUnit` | No | `false` | Appends `unit` to the rendered value when true. |
-| `source` | No | — | Source metadata, for example a `fhir://...` expression used by an upstream value-population flow. The renderer itself does not fetch it. |
+| `source` | No | — | A URL that says where the value can be read; see [Sources](#sources). The renderer itself does not fetch it. |
 
 ## `switch`, `condition`, and `case`
 
@@ -594,31 +533,8 @@ writes runs of two or more empty lines that way.
 legacy `{% score %}` tags to canonical `{% calc %}` syntax.
 `analyzeMarkdocTemplate` returns the same complete diagnostics alongside discovered inputs.
 
-The package root and `markdoc-md/citations` export `parseCitationSource`, `createMdscribeSource`,
-`resolveCitation`, resolver types, limits, and quote-search helpers. `resolveCitation` always
-returns a resolution result, normalizes custom-resolver failures, and accepts an optional
-`AbortSignal` through its context. Context capabilities are optional: an HTTPS citation can be
-resolved with `{}`, while text, file, and FHIR sources only require their corresponding context.
-
-Document quote lookup can use the default HTTP endpoint or a host-provided resolver:
-
-```ts
-const result = await resolveCitation(citation, {
-  files,
-  createFileUrl: (file) => URL.createObjectURL(file),
-  documentResolver: async (file, quote, signal) => {
-    // Return a validated CitationDocumentLocation or null.
-    return locateQuoteInYourDocumentService(file, quote, signal);
-  },
-});
-```
-
-File persistence, authentication, extraction, caching, request limits, and object-URL revocation
-remain host-application responsibilities. Hosts should display external HTTPS previews in a sandboxed, no-referrer
-iframe; sites that deny embedding through CSP or `X-Frame-Options` may not display in the modal.
-
-Errors have a stable `code` discriminator suitable for localization; the bundled English message
-is a safe fallback. Host resolver exceptions are not exposed verbatim.
+`markdoc-md/citations` exports `readCiteCitations` and `serializeCiteCitations`, which read and
+write a cite's `source`/`quote` or `citations` attributes. Resolving a citation is up to the host.
 
 `DynamicMarkdocRenderer` is exported from `markdoc-md/react` and receives the template and its
 current variables:
@@ -634,9 +550,7 @@ current variables:
 
 `onCitationSelect` receives `{ source: string, quote?: string }`. Citation source resolution and the
 modal are host-application responsibilities; the renderer only emits the selection event. The
-library does not bundle a source picker or preview modal. A host can offer inputs for every built-in
-source form—file registry entry, text snapshot, HTTPS URL, or FHIRPath—and serialize the selection
-with `createMdscribeSource` or the documented URI syntax.
+library does not bundle a source picker or preview modal.
 
 `renderMarkdocAsReact` is the lower-level SSR-safe renderer. It accepts custom `config` and
 `components` maps. `renderTipTapHTML` from `markdoc-md-editor/conversion` produces editor HTML without requiring a DOM.
@@ -667,6 +581,3 @@ kept in `citations`. Misses leave the variable out. `multiple-results`, `unsuppo
 `read-error`, `unsupported-source`, `invalid-source` and `invalid-template` diagnostics explain the
 rest; none of them makes the template invalid. Validation reports a source that is not an absolute
 URL, is longer than 8,192 characters or has a raw `+` in its query as `source-invalid`.
-
-`resolveMarkdocSources`, `inspectMarkdocSources` and `evaluateFhirSource` still evaluate the old
-`fhir://<FHIRPath>` form and are deprecated; FHIR moves into a source outside this package.

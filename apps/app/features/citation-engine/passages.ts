@@ -1,6 +1,7 @@
 import { parse } from "@markdoc/markdoc";
 import type { Node } from "@markdoc/markdoc";
-import { parseCitationSource } from "markdoc-md/citations";
+
+import { parseCitationSource } from "@/lib/citations/source";
 
 import { formatOcrTextForPrompt } from "../../lib/ocr-prompt-text";
 import { splitSentences } from "./claims";

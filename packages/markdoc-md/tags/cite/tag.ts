@@ -1,7 +1,7 @@
 import type { Location } from "@markdoc/markdoc";
 
 import { readCiteCitations } from "../../citations/cite-attributes";
-import { MAX_CITATION_QUOTE_LENGTH } from "../../citations/resolvers/types";
+import { MAX_CITATION_QUOTE_LENGTH } from "../../citations/types";
 import { defineTag } from "../../markdoc-config/define-tag";
 import { sanitizeCiteTags } from "./sanitize";
 

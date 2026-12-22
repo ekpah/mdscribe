@@ -220,7 +220,6 @@
       "version": "0.2.0",
       "dependencies": {
         "@markdoc/markdoc": "^0.7.0",
-        "fhirpath": "^6.0.0",
         "fparser": "^4.2.0",
       },
       "devDependencies": {
@@ -281,6 +280,18 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "pdf-lib": "^1.17.1",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/plugins/fhir-source": {
+      "name": "@mdscribe/fhir-source",
+      "version": "0.0.0",
+      "dependencies": {
+        "fhirpath": "^6.0.0",
+        "markdoc-md": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -666,6 +677,8 @@
     "@markdoc/markdoc": ["@markdoc/markdoc@0.7.0", "", { "peerDependencies": { "@types/react": "*", "react": "*" }, "optionalPeers": ["react"] }, "sha512-ucOnEIfrIu6HePyZiWEDCXmDumXtxmvm6K/avyzurPqQD34VAYGAFnxz9Kxg5mXfPTMHcNxoWsmLyOZmYhWtiQ=="],
 
     "@mdscribe/core": ["@mdscribe/core@workspace:packages/core"],
+
+    "@mdscribe/fhir-source": ["@mdscribe/fhir-source@workspace:packages/plugins/fhir-source"],
 
     "@mdscribe/plugin-documents": ["@mdscribe/plugin-documents@workspace:packages/plugins/documents"],
 

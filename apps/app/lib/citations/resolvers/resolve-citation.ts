@@ -1,5 +1,4 @@
-import { parseCitationSource } from "../../render/utils/citation-source";
-import { resolveFhirCitation } from "./fhir-resolver";
+import { parseCitationSource } from "../source";
 import { resolveFileCitation } from "./file-resolver";
 import { resolveHttpsCitation } from "./https-resolver";
 import { resolveInputCitation } from "./input-resolver";
@@ -33,16 +32,18 @@ export const resolveCitation = async (
 		}
 		const reference = parseCitationSource(source);
 		switch (reference.kind) {
-			case "external":
+			case "external": {
 				return resolveHttpsCitation(normalizedRequest, reference);
-			case "fhir":
-				return await resolveFhirCitation(normalizedRequest, reference, context);
-			case "file":
+			}
+			case "file": {
 				return await resolveFileCitation(normalizedRequest, reference, context);
-			case "input":
+			}
+			case "input": {
 				return resolveInputCitation(normalizedRequest, reference, context);
-			case "invalid":
+			}
+			default: {
 				return resolveInvalidCitation(normalizedRequest, reference);
+			}
 		}
 	} catch (error) {
 		if (error instanceof Error && error.name === "AbortError") {

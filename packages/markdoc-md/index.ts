@@ -56,30 +56,8 @@ export type {
 } from "./parse/validate-markdoc-tag-contracts";
 export { validateMarkdocTemplate } from "./parse/validate-markdoc-template";
 export type { MarkdocTemplateDiagnostic } from "./parse/validate-markdoc-template";
-export {
-	findQuoteInInputText,
-	MAX_CITATION_QUOTE_LENGTH,
-	MAX_CITATION_TEXT_LENGTH,
-	normalizeCitationSearchText,
-	resolveCitation,
-} from "./citations/resolvers";
-export type {
-	CitationDocumentLocation,
-	CitationReference,
-	CitationRequest,
-	CitationResolution,
-	CitationResolutionErrorCode,
-	CitationResolverContext,
-	CitationTextMatch,
-	CitationTextSource,
-} from "./citations/resolvers";
-export {
-	createMdscribeSource,
-	MAX_CITATION_SOURCE_LENGTH,
-	parseCitationSource,
-	parseExternalCitationUrl,
-} from "./render/utils/citation-source";
-export type { CitationSourceReference } from "./render/utils/citation-source";
+export { MAX_CITATION_QUOTE_LENGTH } from "./citations/types";
+export type { CitationRequest } from "./citations/types";
 export { builtinTagCatalog, markdocConfig } from "./markdoc-config";
 export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
 export type {
@@ -97,13 +75,14 @@ export type {
 } from "./markdoc-config/define-tag";
 export * from "./tags/catalog";
 export { sanitizeMarkdocForRendering } from "./render/utils/sanitize-markdoc-for-rendering";
-export { inspectMarkdocSources, resolveMarkdocSources } from "./sources/resolve-markdoc-sources";
+export { resolveSources } from "./sources/resolve-sources";
 export type {
-	InspectedMarkdocSource,
-	InspectedMarkdocSources,
-	MarkdocSourceContexts,
-	MarkdocSourceDiagnostic,
-	MarkdocSourceDiagnosticCode,
-	MarkdocSourceValue,
-	ResolvedMarkdocSources,
-} from "./sources/resolve-markdoc-sources";
+	ResolvedSources,
+	Source,
+	SourceDiagnostic,
+	SourceDiagnosticCode,
+	SourceMatch,
+	SourceValue,
+} from "./sources/resolve-sources";
+export { MAX_SOURCE_LENGTH, parseSourceUrl } from "./sources/source-url";
+export type { SourceUrlProblem } from "./sources/source-url";

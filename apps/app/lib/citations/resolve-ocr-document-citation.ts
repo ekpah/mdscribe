@@ -1,5 +1,4 @@
-import type { CitationDocumentLocation } from "markdoc-md/citations";
-
+import type { CitationDocumentLocation } from "@/lib/citations/resolvers/types";
 import type { OcrResult } from "@/lib/ocr-types";
 
 import { matchOcrQuote } from "./ocr-quote-matcher";

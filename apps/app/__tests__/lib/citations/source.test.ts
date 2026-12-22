@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createMdscribeSource, parseCitationSource } from "../render/utils/citation-source";
+import { createMdscribeSource, parseCitationSource } from "@/lib/citations/source";
 
 describe("citation source references", () => {
 	test("round-trips an uploaded file ID", () => {
@@ -17,12 +17,6 @@ describe("citation source references", () => {
 			id: "anamnese",
 			kind: "input",
 			locator: "char=12,48",
-		});
-	});
-
-	test("accepts FHIR references without treating them as browser links", () => {
-		expect(parseCitationSource("fhir://Patient/123#path=name")).toMatchObject({
-			kind: "fhir",
 		});
 	});
 
@@ -56,12 +50,6 @@ describe("citation source references", () => {
 		expect(parseCitationSource({ source: "https://example.test" })).toMatchObject({
 			kind: "invalid",
 		});
-	});
-
-	test("requires canonical non-empty FHIR references", () => {
-		expect(parseCitationSource("fhir://")).toMatchObject({ kind: "invalid" });
-		expect(parseCitationSource("fhir:Patient.name")).toMatchObject({ kind: "invalid" });
-		expect(parseCitationSource("fhir://Patient.name")).toMatchObject({ kind: "fhir" });
 	});
 
 	test("requires internal IDs to occupy one encoded path segment", () => {

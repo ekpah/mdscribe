@@ -5,13 +5,13 @@ sidebar:
   order: 4
 ---
 
-A **source** is a URL that names where information lives. markdoc-md checks that it is a URL and hands it to the host, but defines no sources of its own: the host registers one source per URL scheme, and that source decides what the rest of the URL means. MDScribe registers `mdscribe://` for the patient context; plugins add their own schemes.
+A **source** is a URL that names where information lives. markdoc-md checks that it is a URL and hands it to the host, but defines no sources of its own: the host registers one source per URL scheme, and that source decides what the rest of the URL means. The examples on these pages use a `text://` source that searches the host's texts, as sketched [below](#example-a-text-source).
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-CRP {% info "crp" type="number" unit="mg/l" source="mdscribe://patient/background?regex=CRP:? ([0-9]%2B)" /%} mg/l on admission.
+CRP {% info "crp" type="number" unit="mg/l" source="text://background?regex=CRP:? ([0-9]%2B)" /%} mg/l on admission.
 ```
 
 </Source>
@@ -22,7 +22,7 @@ CRP <V>48</V> mg/l on admission.
 </Doc>
 </Example>
 
-The background holds "Labs on admission: CRP 48 mg/l". MDScribe's source finds the match, fills `crp` with 48 and cites the passage "CRP 48" in `mdscribe://patient/background`.
+The background text says "Labs on admission: CRP 48 mg/l". The `text` source finds the match, fills `crp` with 48 and cites the passage "CRP 48" in `text://background`.
 
 markdoc-md uses source URLs in two places:
 
@@ -33,7 +33,7 @@ markdoc-md uses source URLs in two places:
 
 ## Any absolute URL is a source
 
-A source is valid when it parses as an absolute URL, such as `scheme://path?query#fragment`, and is at most 8,192 characters long. markdoc-md does not check the scheme: `audio://rec-1` is as valid as `mdscribe://patient/background`. Everything after the scheme belongs to the source that reads it.
+A source is valid when it parses as an absolute URL, such as `scheme://path?query#fragment`, and is at most 8,192 characters long. markdoc-md does not check the scheme: `audio://rec-1` is as valid as `text://background`. Everything after the scheme belongs to the source that reads it.
 
 Write a source the way a URL parser reads it:
 
@@ -45,21 +45,13 @@ A field source that breaks these rules is reported as `source-invalid`, a citati
 
 ## The host registers sources
 
-A source is an object with a `scheme` and a `read` function. `read` gets the parsed URL and returns every match: a value and, optionally, the citation that shows where it was found.
+A source is an object with a `scheme` and a `read` function. `read` gets the parsed URL and returns every match: a value and, optionally, the citation that shows where it was found. `resolveSources` from `markdoc-md/sources` reads the template with the sources the host registered:
 
 ```ts
-import { resolveSources, type Source } from "markdoc-md/sources";
-
-const deviceSource: Source = {
-  scheme: "device",
-  read: async (url) => {
-    const reading = await monitor.latest(url.pathname.slice(1)); // device://spo2
-    return reading ? [{ value: reading.value }] : [];
-  },
-};
+import { resolveSources } from "markdoc-md/sources";
 
 const { values, citations, diagnostics } = await resolveSources(template, {
-  sources: [deviceSource],
+  sources: [textSource(texts), deviceSource],
 });
 ```
 
@@ -76,26 +68,41 @@ const { values, citations, diagnostics } = await resolveSources(template, {
 | A source that is not a valid URL | Left out, with `invalid-source` |
 | The variable's mentions conflict | Left out, with `invalid-template` |
 
-These diagnostics come back next to `values`. None of them makes the template invalid: a template written for a plugin the host lacks still opens, with those fields left to fill by hand. Which fillers run, and in which order, is up to the host; see [Filling](/concepts/filling).
+These diagnostics come back next to `values`. None of them makes the template invalid: a template written for a source the host lacks still opens, with those fields left to fill by hand. Which fillers run, and in which order, is up to the host; see [Filling](/concepts/filling).
 
-## Example: MDScribe's `mdscribe://`
+## Example: a text source
 
-MDScribe Core registers one source, `mdscribeSource(patient)` from `@mdscribe/core/sources`, over the patient context of the current document: the background from the Quellen box and the text of each section.
+A source can be a few lines. This one reads named texts, such as a referral letter or the clinician's admission notes, and finds values in them with a regular expression in the query:
 
-| Address | Reads |
-| --- | --- |
-| `mdscribe://patient/background` | The background |
-| `mdscribe://patient/sections/<id>` | The text of one section |
-| `mdscribe://patient` | The background and every section |
+```ts
+import type { Source } from "markdoc-md/sources";
 
-Without a query, an address yields its whole text. With `?regex=<pattern>`, each part yields the first capture group of its first match, or the whole match when the pattern has no group, and cites the matched passage in that part. A search over `mdscribe://patient` finds the heart rate wherever the clinician wrote it:
+// text://<name> yields the whole text, ?regex= its first capture group.
+const textSource = (texts: Record<string, string>): Source => ({
+  scheme: "text",
+  read: (url) => {
+    const source = `text://${url.host}`;
+    const text = texts[url.host] ?? "";
+    const pattern = url.searchParams.get("regex");
+    if (pattern === null) {
+      return text ? [{ value: text, citation: { source } }] : [];
+    }
+    const match = new RegExp(pattern).exec(text);
+    if (!match) return [];
+    const quote = match[0];
+    return [{ value: match[1] ?? quote, citation: { source, quote } }];
+  },
+});
+```
+
+`new URL()` and `searchParams` already decode the address, so the source never parses it by hand. With the admission notes "HR 104/min, RR 24/min, SpO2 86 % on room air":
 
 <Example>
 <Source slot="code">
 
 ```markdoc-md
-Heart rate {% info "hr" type="number" unit="/min" source="mdscribe://patient?regex=HR ([0-9]%2B)" /%}/min,
-SpO2 {% info "spo2" type="number" unit="%" source="mdscribe://patient/sections/admission?regex=SpO2 ([0-9]%2B)" /%} % on room air.
+Heart rate {% info "hr" type="number" unit="/min" source="text://admission?regex=HR ([0-9]%2B)" /%}/min,
+SpO2 {% info "spo2" type="number" unit="%" source="text://admission?regex=SpO2 ([0-9]%2B)" /%} % on room air.
 ```
 
 </Source>
@@ -106,8 +113,8 @@ Heart rate <V>104</V>/min, SpO2 <V>86</V> % on room air.
 </Doc>
 </Example>
 
-If the background said "HR 88" and the admission section "HR 104", the two values would differ and `hr` would stay open with `multiple-results`.
+A source for another system follows the same shape. A FHIR source, for example, could read [FHIR search](https://hl7.org/fhir/search.html) URLs plus a FHIRPath that picks the value, such as `fhir://Observation?code=http://loinc.org|8867-4&_sort=-date&_count=1&fhirpath=value.value` for the latest heart rate, and cite the resource it read.
 
 ## Citations use the same addresses
 
-A cite points to a source with the same kind of URL, plus the quoted passage: `{% cite source="mdscribe://patient/background" quote="CRP 48 mg/l" %}`. Clicking it calls the renderer's `onCitationSelect` with the `{ source, quote }` entries. The scheme tells the host which plugin shows the passage, such as a page of an uploaded report or a moment in a recording. See [Citations](/concepts/citations).
+A cite points to a source with the same kind of URL, plus the quoted passage: `{% cite source="text://background" quote="CRP 48 mg/l" %}`. Clicking it calls the renderer's `onCitationSelect` with the `{ source, quote }` entries, and the scheme tells the host what shows the passage, such as a page of an uploaded report or a moment in a recording. See [Citations](/concepts/citations).

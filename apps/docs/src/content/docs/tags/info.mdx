@@ -58,7 +58,7 @@ Temperature <V>37.9 °C</V>.
 <Source slot="code">
 
 ```markdoc-md
-Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true source="mdscribe://patient?regex=HR ([0-9]%2B)" /%}
+Heart rate {% info "hr" type="number" unit="/min" label="HR" renderUnit=true source="text://admission?regex=HR ([0-9]%2B)" /%}
 ```
 
 </Source>
@@ -104,7 +104,7 @@ Shared by every mention of the variable; mentions must agree.
 | `unit` | string | – | Unit of the value |
 | `label` | string | – | Short name for input titles and display tags, such as `"FEV1"` or `"09/26"` |
 | `description` | string | – | What belongs in the field, for people and agents |
-| `source` | URL | – | Where the value can be read, such as `mdscribe://patient?regex=HR ([0-9]%2B)`. The host reads it through the source it registered for the scheme; the renderer does not. See [Sources](/concepts/sources) |
+| `source` | URL | – | Where the value can be read, such as `text://admission?regex=HR ([0-9]%2B)`. The host reads it through the source it registered for the scheme; the renderer does not. See [Sources](/concepts/sources) |
 
 ### Presentation attributes
 

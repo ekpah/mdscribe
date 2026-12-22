@@ -1,7 +1,8 @@
+/* oxlint-disable eslint/require-await, promise/avoid-new -- Resolver mocks must be async functions, and one never settles until aborted. */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { resolveCitation } from "../citations/resolvers/resolve-citation";
-import type { CitationResolverContext } from "../citations/resolvers/types";
+import { resolveCitation } from "@/lib/citations/resolvers/resolve-citation";
+import type { CitationResolverContext } from "@/lib/citations/resolvers/types";
 
 const originalFetch = globalThis.fetch;
 
@@ -69,22 +70,6 @@ describe("citation resolver boundary", () => {
 	test("does not throw for a malformed runtime request", async () => {
 		const resolution = await resolveCitation({ source: undefined } as never, context());
 		expect(resolution.kind).toBe("error");
-	});
-
-	test("normalizes a rejecting custom FHIR resolver", async () => {
-		const resolution = await resolveCitation(
-			{ source: "fhir://Patient.name" },
-			context({
-				fhirResolver: async () => {
-					throw new Error("sensitive implementation detail");
-				},
-			}),
-		);
-		expect(resolution).toMatchObject({
-			code: "resolver-error",
-			kind: "error",
-			message: "The citation source could not be resolved.",
-		});
 	});
 
 	test("rejects malformed document resolver payloads", async () => {

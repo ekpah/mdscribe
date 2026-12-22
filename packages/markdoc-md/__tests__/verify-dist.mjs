@@ -105,7 +105,7 @@ for (const entry of publicJavaScriptEntries) {
 
 const core = await import(pathToFileURL(join(distDirectory, "index.js")).href);
 assert.deepEqual(core.validateMarkdocTemplate('{% info "name" /%}'), []);
-assert.equal(core.parseCitationSource("https://example.test/reference").kind, "external");
+assert.equal(core.parseSourceUrl("audio://rec-1").url.protocol, "audio:");
 
 const reactApi = await import(pathToFileURL(join(distDirectory, "react.js")).href);
 const html = renderToStaticMarkup(

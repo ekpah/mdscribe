@@ -1,6 +1,6 @@
 import { parseSourceUrl } from "../sources/source-url";
-import { MAX_CITATION_QUOTE_LENGTH } from "./resolvers/types";
-import type { CitationRequest } from "./resolvers/types";
+import { MAX_CITATION_QUOTE_LENGTH } from "./types";
+import type { CitationRequest } from "./types";
 
 export type CiteAttributeProblem =
 	| { kind: "malformed" }

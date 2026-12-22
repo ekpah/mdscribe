@@ -4,7 +4,7 @@ import { Children, isValidElement } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { readCiteCitations } from "../../citations/cite-attributes";
-import type { CitationRequest } from "../../citations/resolvers/types";
+import type { CitationRequest } from "../../citations/types";
 import { useMarkdocInteraction } from "../../render/context/markdoc-interaction-context";
 
 const getCitationClassName = (isHighlighted: boolean, canSelect: boolean): string =>

@@ -1,5 +1,4 @@
-import { normalizeCitationSearchText } from "markdoc-md/citations";
-
+import { normalizeCitationSearchText } from "@/lib/citations/resolvers/input-resolver";
 import type { OcrBlock, OcrPage, OcrResult } from "@/lib/ocr-types";
 
 export type OcrCitationBounds = OcrBlock["bbox"];

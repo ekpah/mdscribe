@@ -1,11 +1,9 @@
-import type { CitationSourceReference } from "../../render/utils/citation-source";
+import type { CitationRequest } from "markdoc-md/citations";
 
-export interface CitationRequest {
-	quote?: string;
-	source: string;
-}
+import type { CitationSourceReference } from "../source";
 
-export const MAX_CITATION_QUOTE_LENGTH = 4000;
+export type { CitationRequest };
+export { MAX_CITATION_QUOTE_LENGTH } from "markdoc-md/citations";
 export const MAX_CITATION_TEXT_LENGTH = 2 * 1024 * 1024;
 
 export interface CitationTextSource {
@@ -32,7 +30,7 @@ export interface CitationDocumentLocation {
 	quote: string;
 }
 
-export type CitationResolutionErrorCode =
+type CitationResolutionErrorCode =
 	| "cancelled"
 	| "invalid-response"
 	| "invalid-source"
@@ -80,12 +78,6 @@ export interface CitationResolverContext {
 	) => Promise<CitationDocumentLocation | null>;
 	documentResolverEndpoint?: string;
 	files?: ReadonlyMap<string, File>;
-	fhir?: unknown;
-	fhirResolver?: (
-		request: CitationRequest,
-		reference: Extract<CitationSourceReference, { kind: "fhir" }>,
-		signal?: AbortSignal,
-	) => CitationResolution | Promise<CitationResolution>;
 	signal?: AbortSignal;
 	texts?: ReadonlyMap<string, CitationTextSource>;
 }

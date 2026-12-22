@@ -1,0 +1,23 @@
+{
+	"name": "@mdscribe/fhir-source",
+	"version": "0.0.0",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"scripts": {
+		"lint": "oxlint .",
+		"test": "bun test",
+		"typecheck": "bun check --no-script"
+	},
+	"dependencies": {
+		"fhirpath": "^6.0.0",
+		"markdoc-md": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	}
+}

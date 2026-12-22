@@ -68,10 +68,6 @@ const sharedBuildArguments = [
 runBun([
 	...sharedBuildArguments,
 	"--splitting",
-	"--external",
-	"fhirpath",
-	"--external",
-	"fhirpath/*",
 	"index.ts",
 	"citations.ts",
 	"config.ts",

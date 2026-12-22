@@ -171,7 +171,7 @@ Wrap the score's label in a citation and set `source` to the page URL.
 
 You can also cite local standard operating procedures (SOPs), guidelines, or supporting
 documents. Your application decides how to open or preview a selected source. See the
-[citation reference](docs/reference.md#cite) for file, text, HTTPS, and FHIR sources.
+[citation reference](docs/reference.md#cite).
 
 ## Developer quick start
 

@@ -13,11 +13,11 @@ A markdoc-md template is a clinical document written once: its fixed text, the v
 ```markdoc-md
 {% section id="assessment" title="Assessment" %}
 COPD {% condition "fev1_pct" %}{% case gte=80 %}GOLD 1{% /case %}{% case gte=50 %}GOLD 2{% /case %}{% case gte=30 %}GOLD 3{% /case %}{% case default=true %}GOLD 4{% /case %}{% /condition %},
-FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="mdscribe://patient/background?regex=FEV1 ([0-9.]%2B) l" /%}, {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
+FEV1 {% info "fev1" type="number" unit="l" renderUnit=true source="text://background?regex=FEV1 ([0-9.]%2B) l" /%}, {% calc "fev1_pct" formula="[fev1] / [fev1_pred] * 100" unit="%" round=0 renderUnit=true /%} of predicted.
 CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%} points,
 {% info "exac_count" type="number" /%} exacerbations in the last 12 months, {% info "exac_hosp" type="number" /%} of them hospitalised:
 GOLD group {% condition ["exac_count", "exac_hosp", "cat"] %}{% case gte=[2, null, null] %}E{% /case %}{% case gte=[null, 1, null] %}E{% /case %}{% case gte=[null, null, 10] %}B{% /case %}{% case default=true %}A{% /case %}{% /condition %}.
-{% cite source="mdscribe://input/ed-notes" quote="purulent sputum for three days" %}Purulent sputum for three days before admission{% /cite %}.
+{% cite source="text://ed-notes" quote="purulent sputum for three days" %}Purulent sputum for three days before admission{% /cite %}.
 Maintenance therapy {% switch "therapy" %}{% case "continue" %}continued unchanged{% /case %}{% case "triple" %}escalated from LAMA + LABA to triple therapy{% /case %}{% /switch %}.
 {% /section %}
 ```

@@ -2,10 +2,10 @@ import { ORPCError, type } from "@orpc/server";
 import { usageEvent } from "@repo/database";
 import type { Database } from "@repo/database";
 import { extractJsonMiddleware, generateText, Output, wrapLanguageModel } from "ai";
-import { createMdscribeSource } from "markdoc-md/citations";
 import { z } from "zod";
 
 import type { CitationSource } from "@/features/citation-engine";
+import { createMdscribeSource } from "@/lib/citations/source";
 import { FILL_INPUT_PAYLOAD_LIMITS } from "@/lib/input-fill-limits";
 import type { OcrResult } from "@/lib/ocr-types";
 import { AI_INPUT_FILL_EVENT_NAME } from "@/lib/usage-event-names";

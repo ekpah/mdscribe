@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/complexity, eslint/no-nested-ternary, eslint/prefer-destructuring -- Moved unchanged from markdoc-md; the payload check reads one field per condition. */
 import type {
 	CitationDocumentLocation,
 	CitationReference,

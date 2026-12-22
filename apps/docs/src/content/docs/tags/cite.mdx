@@ -9,7 +9,7 @@ sidebar:
 <Source slot="code">
 
 ```markdoc-md
-{% cite source="mdscribe://input/ed-notes" quote="green sputum for 3 days" %}Purulent sputum for three days{% /cite %} before admission.
+{% cite source="text://ed-notes" quote="green sputum for 3 days" %}Purulent sputum for three days{% /cite %} before admission.
 ```
 
 </Source>
@@ -39,7 +39,7 @@ Use `citations` when more than one passage supports the same text.
 <Source slot="code">
 
 ```markdoc-md
-{% cite citations=[{source: "mdscribe://file/spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "mdscribe://file/spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
+{% cite citations=[{source: "documents://spirometry-2026-09.pdf", quote: "FEV1/FVC 0.52"}, {source: "documents://spirometry-2026-09.pdf", quote: "Post-BD FEV1 1.31 l"}] %}airflow obstruction without significant reversibility{% /cite %}
 ```
 
 </Source>
