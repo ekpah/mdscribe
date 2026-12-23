@@ -130,7 +130,7 @@ export const UsersAdmin = ({
 										const password = String(new FormData(event.currentTarget).get("password"));
 										const done = await run(
 											authClient.admin.setUserPassword({ newPassword: password, userId: user.id }),
-											"Passwort gesetzt. Geben Sie es persönlich weiter.",
+											"Passwort gesetzt, alle Sitzungen beendet. Geben Sie es persönlich weiter.",
 										);
 										if (done) {
 											setPasswordFor(null);
@@ -139,14 +139,14 @@ export const UsersAdmin = ({
 								>
 									<Input
 										aria-label={`Neues Passwort für ${user.username}`}
-										autoComplete="new-password"
+										autoComplete="off"
 										autoFocus
 										className="max-w-xs"
 										minLength={minPasswordLength}
 										name="password"
 										placeholder={`Mindestens ${minPasswordLength} Zeichen`}
 										required
-										type="password"
+										spellCheck={false}
 									/>
 									<Button size="sm" type="submit">
 										Speichern
@@ -198,13 +198,18 @@ export const UsersAdmin = ({
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="new-password">Startpasswort</Label>
 						<Input
-							autoComplete="new-password"
+							aria-describedby="new-password-hint"
+							autoComplete="off"
 							id="new-password"
 							minLength={minPasswordLength}
 							name="password"
 							required
-							type="password"
+							spellCheck={false}
 						/>
+						<p className="text-muted-foreground text-xs" id="new-password-hint">
+							Mindestens {minPasswordLength} Zeichen. Es bleibt sichtbar, damit Sie es weitergeben
+							können.
+						</p>
 					</div>
 					<label className="flex items-center gap-2 text-sm">
 						<input name="admin" type="checkbox" /> Admin (verwaltet Nutzer und Vorlagen)

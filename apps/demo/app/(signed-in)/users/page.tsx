@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { MIN_PASSWORD_LENGTH } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
@@ -14,8 +14,8 @@ export default async function UsersPage() {
 		notFound();
 	}
 	return (
-		<Shell session={session}>
+		<PageArea>
 			<UsersAdmin currentUserId={session.user.id} minPasswordLength={MIN_PASSWORD_LENGTH} />
-		</Shell>
+		</PageArea>
 	);
 }

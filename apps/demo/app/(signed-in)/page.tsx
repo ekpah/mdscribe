@@ -3,7 +3,7 @@ import { buttonVariants } from "@repo/design-system/components/ui/button";
 import { ShieldIcon } from "lucide-react";
 import Link from "next/link";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { getServer } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
@@ -17,7 +17,7 @@ export default async function DashboardPage() {
 	const admin = isAdmin(session);
 
 	return (
-		<Shell full session={session}>
+		<PageArea full>
 			<div className="-mx-3 -my-2 flex min-h-0 flex-1 flex-col">
 				<Dashboard
 					actions={
@@ -34,6 +34,6 @@ export default async function DashboardPage() {
 					templates={list.map(({ id, title }) => ({ id, title }))}
 				/>
 			</div>
-		</Shell>
+		</PageArea>
 	);
 }

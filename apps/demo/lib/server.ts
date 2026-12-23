@@ -4,6 +4,7 @@ import { createTemplateStore, loadConfig, migrateCore, openSqlite } from "@mdscr
 import type { CoreTables } from "@mdscribe/core";
 import { documentsPlugin } from "@mdscribe/plugin-documents";
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
 import { admin, username } from "better-auth/plugins";
 import { sql } from "kysely";
@@ -64,6 +65,15 @@ const createAuth = (db: Kysely<CoreTables>, settings: Settings) =>
 			enabled: true,
 			minPasswordLength: MIN_PASSWORD_LENGTH,
 			revokeSessionsOnPasswordReset: true,
+		},
+		hooks: {
+			// The admin plugin keeps a user signed in when an admin sets a new password. Whoever
+			// holds the old one must be out, as with `mdscribe-user password`.
+			after: createAuthMiddleware(async ({ body, context, path }) => {
+				if (path === "/admin/set-user-password" && !(context.returned instanceof Error)) {
+					await context.internalAdapter.deleteUserSessions(body.userId);
+				}
+			}),
 		},
 		plugins: [admin(), username()],
 		secret: settings.secret,

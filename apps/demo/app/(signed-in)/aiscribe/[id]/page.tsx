@@ -2,7 +2,7 @@ import { pluginSettings, templateSections } from "@mdscribe/core";
 import { documentsPlugin } from "@mdscribe/plugin-documents";
 import { notFound } from "next/navigation";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { getServer } from "@/lib/server";
 import { requireUser } from "@/lib/session";
 
@@ -16,7 +16,7 @@ export default async function AiscribeTemplatePage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	const session = await requireUser();
+	await requireUser();
 	const { config, templates } = await getServer();
 	const template = await templates.get(id);
 	if (!template) {
@@ -24,13 +24,13 @@ export default async function AiscribeTemplatePage({
 	}
 	const list = await templates.list();
 	return (
-		<Shell full session={session}>
+		<PageArea full>
 			<AiscribeCase
 				sections={templateSections(template.content)}
 				maxFileMegabytes={pluginSettings(config, documentsPlugin).maxFileMegabytes}
 				template={{ content: template.content, id: template.id, title: template.title }}
 				templates={list.map(({ id: entryId, title }) => ({ id: entryId, title }))}
 			/>
-		</Shell>
+		</PageArea>
 	);
 }

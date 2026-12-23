@@ -2,7 +2,7 @@ import { serializeCollection } from "@mdscribe/core";
 import { ImportTemplates, TemplateLibraryActions } from "@mdscribe/ui";
 import Link from "next/link";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { getServer } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
@@ -22,7 +22,7 @@ export default async function TemplatesPage() {
 	);
 
 	return (
-		<Shell session={session}>
+		<PageArea>
 			<div className="mb-5 flex flex-wrap items-center gap-2">
 				<h1 className="mr-auto font-semibold text-lg">Vorlagen</h1>
 				<TemplateLibraryActions canEdit={admin} count={list.length} exportText={exportText} />
@@ -52,6 +52,6 @@ export default async function TemplatesPage() {
 				</ul>
 			)}
 			{admin ? <ImportTemplates onImport={importTemplates} /> : null}
-		</Shell>
+		</PageArea>
 	);
 }

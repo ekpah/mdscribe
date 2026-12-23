@@ -8,6 +8,18 @@ import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 
+const errorMessage = (status: number) => {
+	if (status === 403) {
+		return "Dieses Konto ist gesperrt.";
+	}
+	if (status === 429) {
+		return "Zu viele Versuche. Warten Sie einen Moment.";
+	}
+	return status >= 500
+		? "Der Server antwortet nicht. Versuchen Sie es später noch einmal."
+		: "Benutzername oder Passwort stimmen nicht.";
+};
+
 export const SignInForm = () => {
 	const router = useRouter();
 	const [error, setError] = useState<string | null>(null);
@@ -27,11 +39,7 @@ export const SignInForm = () => {
 				});
 				setPending(false);
 				if (signInError) {
-					setError(
-						signInError.status === 403
-							? "Dieses Konto ist gesperrt."
-							: "Benutzername oder Passwort stimmen nicht.",
-					);
+					setError(errorMessage(signInError.status));
 					return;
 				}
 				router.replace("/");

@@ -1,7 +1,7 @@
 import { TemplateEditor } from "@mdscribe/ui";
 import { notFound } from "next/navigation";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { isAdmin, requireUser } from "@/lib/session";
 
 import { saveTemplate } from "../actions";
@@ -14,12 +14,12 @@ export default async function NewTemplatePage() {
 		notFound();
 	}
 	return (
-		<Shell session={session}>
+		<PageArea>
 			<TemplateEditor
 				exportText={null}
 				initial={{ content: "", examples: [], information: "", title: "" }}
 				onSave={saveTemplate.bind(null, null)}
 			/>
-		</Shell>
+		</PageArea>
 	);
 }

@@ -103,6 +103,37 @@ describe("demo server", () => {
 		).rejects.toThrow();
 	});
 
+	test("ends a user's sessions when an admin sets a new password", async () => {
+		const server = await createServer(env);
+		const admin = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		const { user } = await server.auth.api.createUser({
+			body: { ...accountFields("hweber"), password: "erstes-passwort-1", role: "user" },
+			headers: headersFor(admin.cookie),
+		});
+		const doctor = await signIn(server, "hweber", "erstes-passwort-1");
+		const setUserPassword = (cookie: string | undefined, newPassword: string) =>
+			server.auth.api.setUserPassword({
+				body: { newPassword, userId: user.id },
+				headers: headersFor(cookie),
+			});
+
+		// A refused change signs nobody out.
+		await expect(setUserPassword(doctor.cookie, "zweites-passwort-1")).rejects.toThrow();
+		await expect(setUserPassword(admin.cookie, "kurz")).rejects.toThrow();
+		const headers = headersFor(doctor.cookie);
+		const kept = await server.auth.api.getSession({ headers });
+		expect(kept?.user.username).toBe("hweber");
+
+		await setUserPassword(admin.cookie, "zweites-passwort-1");
+		expect(await server.auth.api.getSession({ headers })).toBeNull();
+		const own = await server.auth.api.getSession({ headers: headersFor(admin.cookie) });
+		expect(own?.user.username).toBe("admin");
+		const old = await signIn(server, "hweber", "erstes-passwort-1");
+		expect(old.ok).toBe(false);
+		const fresh = await signIn(server, "hweber", "zweites-passwort-1");
+		expect(fresh.ok).toBe(true);
+	});
+
 	test("resets a forgotten admin password from the command line and ends its sessions", async () => {
 		const server = await createServer(env);
 		const before = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);

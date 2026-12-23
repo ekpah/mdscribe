@@ -2,7 +2,7 @@ import { serializeTemplate } from "@mdscribe/core";
 import { TemplateView } from "@mdscribe/ui";
 import { notFound } from "next/navigation";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { getServer } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
@@ -18,7 +18,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
 	}
 	const list = await templates.list();
 	return (
-		<Shell full session={session}>
+		<PageArea full>
 			<TemplateView
 				canEdit={isAdmin(session)}
 				exportText={serializeTemplate(template)}
@@ -31,6 +31,6 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
 				}}
 				templates={list.map(({ id: entryId, title }) => ({ id: entryId, title }))}
 			/>
-		</Shell>
+		</PageArea>
 	);
 }

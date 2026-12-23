@@ -24,7 +24,7 @@ export const saveTemplate = async (id: string | null, values: TemplateFields) =>
 	if (!saved) {
 		throw new Error("Die Vorlage gibt es nicht mehr.");
 	}
-	revalidatePath("/templates");
+	revalidatePath("/", "layout");
 	return saved.id;
 };
 
@@ -32,7 +32,7 @@ export const deleteTemplate = async (id: string) => {
 	await requireAdmin();
 	const { templates } = await getServer();
 	await templates.remove(id);
-	revalidatePath("/templates");
+	revalidatePath("/", "layout");
 };
 
 /** Imports a template or collection in the exchange format; collections import their templates. */
@@ -58,6 +58,6 @@ export const importTemplates = async (text: string) => {
 			problems.push(entry.title ? `${entry.title}: ${entry.error}` : entry.error);
 		}
 	}
-	revalidatePath("/templates");
+	revalidatePath("/", "layout");
 	return { imported, problems };
 };

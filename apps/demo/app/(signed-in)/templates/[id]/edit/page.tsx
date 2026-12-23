@@ -2,7 +2,7 @@ import { serializeTemplate } from "@mdscribe/core";
 import { TemplateEditor } from "@mdscribe/ui";
 import { notFound } from "next/navigation";
 
-import { Shell } from "@/app/_components/shell";
+import { PageArea } from "@/app/_components/page-area";
 import { getServer } from "@/lib/server";
 import { isAdmin, requireUser } from "@/lib/session";
 
@@ -19,7 +19,7 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
 		notFound();
 	}
 	return (
-		<Shell session={session}>
+		<PageArea>
 			<TemplateEditor
 				exportText={serializeTemplate(template)}
 				initial={{
@@ -31,6 +31,6 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
 				onDelete={deleteTemplate.bind(null, template.id)}
 				onSave={saveTemplate.bind(null, template.id)}
 			/>
-		</Shell>
+		</PageArea>
 	);
 }
