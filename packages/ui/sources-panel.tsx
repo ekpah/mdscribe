@@ -53,29 +53,26 @@ const SourceTab = ({
 );
 
 /**
- * The Quellen box beside the document, as in MDScribe's AI Scribe: the
- * Hintergrundinformationen, which Core sends as the patient's background, and a tab
- * for each context plugin's panel. ⌘↵ in the background text submits.
+ * The Quellen box beside the letter, as in MDScribe: the Hintergrundinformationen, which
+ * Core sends as the patient's background, and a tab for each context plugin's panel.
  */
 export const SourcesPanel = ({
 	background,
 	notice,
 	onBackgroundChange,
-	onSubmit,
 	panels,
 }: {
 	background: string;
 	/** A line under the title, such as where the case goes. */
 	notice: ReactNode;
 	onBackgroundChange: (background: string) => void;
-	onSubmit: () => void;
 	panels: SourcePanel[];
 }) => {
 	const [active, setActive] = useState(BACKGROUND);
 	const panel = panels.find((candidate) => candidate.id === active);
 
 	return (
-		<section aria-label="Quellen" className="flex flex-col max-lg:order-first lg:h-full lg:min-h-0">
+		<section aria-label="Quellen" className="flex flex-col lg:min-h-0 lg:flex-1">
 			<div className="flex min-w-0 items-center gap-2 rounded-t-lg border border-solarized-blue/20 bg-solarized-blue/5 px-3 py-2">
 				<span className="mr-auto font-medium text-foreground text-xs">Quellen</span>
 				{panels.map((candidate) => (
@@ -117,12 +114,6 @@ export const SourcesPanel = ({
 						<Textarea
 							className="min-h-40 flex-1 resize-y border-dashed bg-background text-xs focus:border-solarized-blue focus:ring-solarized-blue/20"
 							onChange={(event) => onBackgroundChange(event.target.value)}
-							onKeyDown={(event) => {
-								if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-									event.preventDefault();
-									onSubmit();
-								}
-							}}
 							placeholder="z. B. Vorbrief, Vordiagnosen oder Vorbefunde einfügen …"
 							value={background}
 						/>

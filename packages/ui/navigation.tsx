@@ -4,7 +4,7 @@ import type { AnchorHTMLAttributes, ComponentType, ReactNode } from "react";
 import { createContext, lazy, Suspense, useContext, useSyncExternalStore } from "react";
 
 /**
- * How the screens link to each other, under `/templates` and `/aiscribe`. Without a
+ * How the screens link to each other, under `/templates`. Without a
  * provider, links are plain anchors and `navigate` loads the page; a host's router
  * makes them client-side, as `@mdscribe/ui/next` does for Next.js.
  */

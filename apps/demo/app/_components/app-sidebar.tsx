@@ -18,6 +18,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { useCase } from "./case";
 import { NewCase } from "./new-case";
 import { UserMenu } from "./user-menu";
 
@@ -50,12 +51,11 @@ export const AppSidebar = ({
 	const pathname = usePathname();
 	const { setOpenMobile } = useSidebar();
 	const [search, setSearch] = useState("");
+	const { letters } = useCase();
 
 	const close = () => setOpenMobile(false);
 	const query = search.trim().toLocaleLowerCase("de");
 	const shown = templates.filter(({ title }) => title.toLocaleLowerCase("de").includes(query));
-	// A template opens with the case in AI Scribe; the library's pages stay among themselves.
-	const section = pathname.startsWith("/templates") ? "/templates" : "/aiscribe";
 
 	return (
 		<Sidebar>
@@ -99,11 +99,17 @@ export const AppSidebar = ({
 						{shown.map(({ id, title }) => (
 							<SidebarMenuItem key={id}>
 								<SidebarMenuButton
-									isActive={pathname.startsWith(`${section}/${id}`)}
+									isActive={pathname.startsWith(`/templates/${id}`)}
 									onClick={close}
-									render={<Link href={`${section}/${id}`} />}
+									render={<Link href={`/templates/${id}`} />}
 								>
 									<span className="truncate">{title}</span>
+									{letters[id] ? (
+										<span
+											className="ml-auto size-2 shrink-0 rounded-full bg-solarized-green"
+											title="Brief im aktuellen Fall"
+										/>
+									) : null}
 								</SidebarMenuButton>
 							</SidebarMenuItem>
 						))}

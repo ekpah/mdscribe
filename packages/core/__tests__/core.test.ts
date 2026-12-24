@@ -18,6 +18,7 @@ import {
 	serializeTemplate,
 } from "../index";
 import type { CoreTables } from "../index";
+import { letterParts } from "../sections";
 
 const baseConfig = {
 	model: "klinik/medgemma-2",
@@ -197,6 +198,20 @@ describe("draft prompt", () => {
 				'{% section id="dx" %}Pneumonie{% /section %}{% section id="proc" %}Amp{% /sec',
 			),
 		).toEqual({ dx: "Pneumonie", proc: "Amp" });
+	});
+
+	test("cuts a letter into its sections and the fixed text around them, in reading order", () => {
+		expect(
+			letterParts(
+				'Musterstadt, {% info "datum" /%}\n\n{% section id="dx" title="Diagnosen" %}\n{% info "dx" /%}\n{% /section %}\n\n\n{% section #proc %}Text{% /section %}\nMit freundlichen Grüßen',
+			),
+		).toEqual([
+			{ content: 'Musterstadt, {% info "datum" /%}' },
+			{ content: '{% info "dx" /%}', id: "dx", title: "Diagnosen" },
+			{ content: "Text", id: "proc", title: "proc" },
+			{ content: "Mit freundlichen Grüßen" },
+		]);
+		expect(letterParts("Nur Text")).toEqual([{ content: "Nur Text" }]);
 	});
 
 	test("adds a plugin's instructions only when it brings context", () => {

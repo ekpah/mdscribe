@@ -39,6 +39,36 @@ export const templateSections = (content: string): TemplateSection[] => {
 	return sections.length >= 2 ? sections : [];
 };
 
+/** A piece of a letter in reading order: a `{% section %}`, or the text between sections. */
+export type LetterPart = TemplateSection | { content: string; id?: undefined };
+
+/**
+ * The whole template in reading order, cut at its `{% section %}` tags, so a page can show
+ * each section with its title and actions and the text around them as it stands. Empty text
+ * between sections is dropped; a template without sections is one part.
+ */
+export const letterParts = (content: string): LetterPart[] => {
+	const parts: LetterPart[] = [];
+	const addText = (text: string) => {
+		if (text.trim()) {
+			parts.push({ content: text.trim() });
+		}
+	};
+	let rest = 0;
+	for (const match of content.matchAll(SECTION_BLOCK)) {
+		addText(content.slice(rest, match.index));
+		const id = readSectionId(match[1] ?? "");
+		parts.push({
+			content: (match[2] ?? "").trim(),
+			id,
+			title: SECTION_TITLE.exec(match[1] ?? "")?.[1]?.trim() || id,
+		});
+		rest = match.index + match[0].length;
+	}
+	addText(content.slice(rest));
+	return parts;
+};
+
 /**
  * Section texts of a (possibly still streaming) answer to a letter with several parts,
  * keyed by id. A trailing section without its closing tag is included as it grows.

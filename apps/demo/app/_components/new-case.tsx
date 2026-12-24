@@ -39,11 +39,11 @@ const fileState = (entries: DocumentEntry[]) => {
 };
 
 /**
- * Starts a new case on the start page. While a case holds text or files, a line under
+ * Starts a new case on the start page. While a case holds text, files or a letter, a line under
  * the button says what is in it and leads back to it, and starting anew asks first.
  */
 export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
-	const { background, clear, entries, filled } = useCase();
+	const { background, clear, entries, filled, letters } = useCase();
 	const label = (
 		<>
 			<FilePlus2Icon className="size-4" />
@@ -67,6 +67,9 @@ export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
 		...(entries.length > 0
 			? [`${entries.length} ${entries.length === 1 ? "Datei" : "Dateien"}`]
 			: []),
+		...(Object.keys(letters).length > 0
+			? [`${Object.keys(letters).length} ${Object.keys(letters).length === 1 ? "Brief" : "Briefe"}`]
+			: []),
 	].join(" · ");
 	const state = fileState(entries);
 	const Icon = state?.icon ?? CircleCheckIcon;
@@ -80,7 +83,7 @@ export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="w-64">
 					<p className="px-2 py-1.5 text-muted-foreground text-xs">
-						Der aktuelle Fall ({summary}) und der Brief dazu gehen dabei verloren.
+						Der aktuelle Fall ({summary}) geht dabei verloren.
 					</p>
 					<DropdownMenuItem
 						className="font-medium text-solarized-red data-highlighted:text-solarized-red"

@@ -2,7 +2,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { ReactNode } from "react";
 
 /**
- * The area beside the sidebar. Working pages (a template, AI Scribe) take the full width
+ * The area beside the sidebar. The letter page takes the full width
  * like in MDScribe; lists stay narrow.
  */
 export const PageArea = ({ children, full = false }: { children: ReactNode; full?: boolean }) => (
