@@ -6,7 +6,7 @@ import { Paperclip } from "lucide-react";
 
 import { CaseFiles, useCase } from "@/app/_components/case";
 
-/** The letter page with the current case: its sources and this template's letter. */
+/** The letter page with the current case: its sources and this template's letter, filled through `/api/fill`. */
 export const TemplateCase = ({
 	canEdit,
 	exportText,
@@ -19,9 +19,22 @@ export const TemplateCase = ({
 	template: TemplateLink & { content: string };
 }) => {
 	const { background, entries, letters, setBackground, setLetter } = useCase();
+	const documents = entries.flatMap((entry) => (entry.document ? [entry.document] : []));
+	const values = letters[template.id] ?? {};
+	// Photos wait until they are turned upright and their OCR is started, as in MDScribe.
+	const blocked = [
+		entries.some((entry) => entry.status === "awaiting-alignment") &&
+			"Erst die Fotos ausrichten und ihre OCR starten.",
+		entries.some((entry) => entry.status === "pending") && "Die Dateien werden noch gelesen …",
+		!background.trim() &&
+			documents.length === 0 &&
+			"Gib erst Hintergrund ein oder lade Dateien hoch.",
+	].find((reason) => typeof reason === "string");
+
 	return (
 		<LetterPage
 			background={background}
+			blocked={blocked}
 			canEdit={canEdit}
 			exportText={exportText}
 			onBackgroundChange={setBackground}
@@ -37,8 +50,16 @@ export const TemplateCase = ({
 					title: "Dateien",
 				},
 			]}
+			requestFill={(only, signal) =>
+				fetch("/api/fill", {
+					body: JSON.stringify({ background, documents, only, templateId: template.id, values }),
+					headers: { "content-type": "application/json" },
+					method: "POST",
+					signal,
+				})
+			}
 			template={template}
-			values={letters[template.id] ?? {}}
+			values={values}
 		/>
 	);
 };

@@ -1,0 +1,238 @@
+import { analyzeMarkdocTemplate, getFormulaVariables, toBooleanValue } from "markdoc-md/parse";
+import type { VariableContract } from "markdoc-md/parse";
+
+import { letterParts } from "./sections";
+
+/**
+ * The case and what `fill` sends back, without server dependencies, so hosts keep the
+ * case in the browser: which tags a template has, how an event of `fill` changes the
+ * case, and which value each tag shows.
+ */
+
+export type Value = string | number | boolean;
+
+/** Who set a tag's value. Manual beats AI, AI beats a source. */
+export type Origin = "manual" | "ai" | "source";
+
+/** What each tag holds, by name: one value per origin. A manual `""` means emptied by hand. */
+export type TagValues = Record<string, Partial<Record<Origin, Value>>>;
+
+/** One case: the Hintergrundinformationen and the values of every tag, `ai` texts included. */
+export interface Case {
+	background: string;
+	values: TagValues;
+}
+
+/** A tag `fill` can fill: a field (`info`, `switch` …) or an `{% ai %}` text. */
+export interface FillableTag {
+	/** Field type; `enum` comes with `options`. */
+	domain?: "text" | "enum" | "number" | "boolean" | "date";
+	description?: string;
+	/** What the `ai` tag asks for. */
+	instruction?: string;
+	kind: "field" | "ai";
+	/** A field's name, or an `ai` tag's position: `verlauf/1` in section `verlauf`, `/1` outside. */
+	name: string;
+	options?: string[];
+	/** Sections the tag stands in, or whose calculations need it. */
+	sections: string[];
+	unit?: string;
+}
+
+export type FillEvent =
+	/** Part of an `ai` text while it is written. */
+	| { tag: string; text: string; type: "delta" }
+	| {
+			/** Tags emptied by hand when the run started, which this run may fill again. */
+			emptied: string[];
+			origin: "ai" | "source";
+			/** What was asked for; a tag missing from `values` was not found. */
+			tags: string[];
+			type: "values";
+			values: Record<string, Value>;
+	  }
+	| { message: string; tags: string[]; type: "error" };
+
+/** A piece of a template's text: fixed text, or an `ai` tag with its position. */
+export type LetterSegment = { text: string } | { instruction: string; name: string };
+
+// `((…))` is the short form of `{% ai %}…{% /ai %}`.
+const AI_TAG = /\{%\s*ai\b[^%]*%\}([\s\S]*?)\{%\s*\/ai\s*%\}|\(\(([\s\S]+?)\)\)/gu;
+
+/** A part's text cut at its `ai` tags, each named by its position in `section` (`""` outside). */
+export const letterSegments = (content: string, section = "", start = 0): LetterSegment[] => {
+	const segments: LetterSegment[] = [];
+	let rest = 0;
+	let count = start;
+	for (const match of content.matchAll(AI_TAG)) {
+		if (content.slice(rest, match.index).trim()) {
+			segments.push({ text: content.slice(rest, match.index) });
+		}
+		count += 1;
+		segments.push({
+			instruction: (match[1] ?? match[2] ?? "").trim(),
+			name: `${section}/${count}`,
+		});
+		rest = match.index + match[0].length;
+	}
+	if (content.slice(rest).trim()) {
+		segments.push({ text: content.slice(rest) });
+	}
+	return segments;
+};
+
+/** Each part of a letter with its segments; `ai` tags outside sections count across the letter. */
+export const letterPieces = (content: string) => {
+	let outside = 0;
+	return letterParts(content).map((part) => {
+		const segments = letterSegments(part.content, part.id ?? "", part.id ? 0 : outside);
+		if (!part.id) {
+			outside += segments.filter((segment) => "name" in segment).length;
+		}
+		return { ...part, segments };
+	});
+};
+
+const withoutAi = (content: string) => content.replaceAll(AI_TAG, "");
+
+/** Every tag `fill` can fill. `calc` is markdoc-md's to compute, but the numbers it needs are fields. */
+export const fillableTags = (content: string): FillableTag[] => {
+	const all = analyzeMarkdocTemplate(withoutAi(content));
+	const contracts = new Map(all.variables.map((variable) => [variable.name, variable]));
+	const options = new Map(
+		all.inputs.flatMap((input) =>
+			input.name === "Switch"
+				? [
+						[
+							input.attributes.primary,
+							(input.children ?? []).flatMap((child) =>
+								typeof child === "object" && child && "attributes" in child
+									? [String(child.attributes?.primary ?? "")]
+									: [],
+							),
+						] as const,
+					]
+				: [],
+		),
+	);
+	// A part's fields with the numbers its calculations need, also through other calculations.
+	const fieldsOf = (text: string): string[] => {
+		const found = new Set<string>();
+		const visit = (name: string) => {
+			if (found.has(name)) {
+				return;
+			}
+			found.add(name);
+			const formula = contracts.get(name)?.formula;
+			for (const dependency of formula ? getFormulaVariables(formula) : []) {
+				visit(dependency);
+			}
+		};
+		for (const variable of analyzeMarkdocTemplate(text).variables) {
+			visit(variable.name);
+		}
+		return [...found].filter((name) => !contracts.get(name)?.roles.computed);
+	};
+	const pieces = letterPieces(content);
+	const sections = new Map<string, string[]>();
+	for (const piece of pieces) {
+		if (piece.id) {
+			for (const name of fieldsOf(withoutAi(piece.content))) {
+				sections.set(name, [...(sections.get(name) ?? []), piece.id]);
+			}
+		}
+	}
+	const field = (name: string): FillableTag => {
+		const contract: VariableContract | undefined = contracts.get(name);
+		const choices = options.get(name);
+		return {
+			description: contract?.description,
+			// A number only a formula names has no contract of its own.
+			domain: contract?.domain ?? "number",
+			kind: "field",
+			name,
+			options: contract?.domain === "enum" && choices?.length ? choices : undefined,
+			sections: sections.get(name) ?? [],
+			unit: contract?.unit,
+		};
+	};
+	return [
+		...fieldsOf(withoutAi(content)).map(field),
+		...pieces.flatMap((piece) =>
+			piece.segments.flatMap((segment) =>
+				"name" in segment
+					? [
+							{
+								instruction: segment.instruction,
+								kind: "ai" as const,
+								name: segment.name,
+								sections: piece.id ? [piece.id] : [],
+							},
+						]
+					: [],
+			),
+		),
+	];
+};
+
+const ORDER: Origin[] = ["manual", "ai", "source"];
+
+/** The value each tag shows and where it comes from; a tag emptied by hand shows nothing. */
+export const shownValues = (values: TagValues): Record<string, { origin: Origin; value: Value }> =>
+	Object.fromEntries(
+		Object.entries(values).flatMap(([name, layers]) => {
+			const origin = ORDER.find((key) => layers[key] !== undefined);
+			const value = origin ? layers[origin] : undefined;
+			return origin && value !== undefined && value !== "" ? [[name, { origin, value }]] : [];
+		}),
+	);
+
+/** The case after one event of `fill`. Deltas change nothing: the host shows them while they stream. */
+export const applyEvent = (current: Case, event: FillEvent): Case => {
+	if (event.type !== "values") {
+		return current;
+	}
+	const values = { ...current.values };
+	for (const name of event.tags) {
+		const layers = Object.fromEntries(
+			Object.entries(values[name] ?? {}).filter(([origin]) => origin !== event.origin),
+		) as Partial<Record<Origin, Value>>;
+		const value = event.values[name];
+		// A source value the AI confirms stays a source value, with its evidence.
+		const confirmed = event.origin === "ai" && value !== undefined && layers.source === value;
+		const next = value === undefined || confirmed ? layers : { ...layers, [event.origin]: value };
+		// Emptied by hand and found again: the new value shows.
+		values[name] =
+			event.emptied.includes(name) && next.manual === "" && value !== undefined
+				? Object.fromEntries(Object.entries(next).filter(([origin]) => origin !== "manual"))
+				: next;
+	}
+	return { ...current, values };
+};
+
+/** A field's answer as the template stores it, or `undefined` when it does not fit the field. */
+export const toFieldValue = (tag: FillableTag, raw: unknown): Value | undefined => {
+	if (raw === null || raw === undefined || raw === "") {
+		return undefined;
+	}
+	switch (tag.domain) {
+		case "number": {
+			const number = typeof raw === "number" ? raw : Number(String(raw).replace(",", "."));
+			return Number.isFinite(number) ? number : undefined;
+		}
+		case "boolean": {
+			return typeof raw === "boolean" ? raw : toBooleanValue(String(raw));
+		}
+		case "date": {
+			const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(String(raw));
+			// The inline date field keeps German dates.
+			return match ? `${match[3]}.${match[2]}.${match[1]}` : undefined;
+		}
+		case "enum": {
+			return tag.options?.includes(String(raw)) ? String(raw) : undefined;
+		}
+		default: {
+			return String(raw);
+		}
+	}
+};

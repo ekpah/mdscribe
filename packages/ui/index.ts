@@ -9,7 +9,7 @@ export { ImportTemplates } from "./import-templates";
 export type { ImportResult } from "./import-templates";
 export { TemplateLibraryActions } from "./library-actions";
 export { LetterPage } from "./letter-page";
-export type { LetterValues, TemplateLink } from "./letter-page";
+export type { RequestFill, TemplateLink } from "./letter-page";
 export { NavigationProvider } from "./navigation";
 export type { Navigation } from "./navigation";
 export type { SourcePanel } from "./sources-panel";

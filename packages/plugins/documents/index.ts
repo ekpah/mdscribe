@@ -68,7 +68,7 @@ const documentText = (document: ReadDocument): string => {
 		.join("\n\n");
 };
 
-/** The plugin's part of one draft; null when no document has text. */
+/** The plugin's part of one fill; null when no document has text. */
 export const documentsPromptPart = (documents: ReadDocument[]): PromptPart | null => {
 	const withText = documents.filter((document) => document.pages.some((page) => page.text.trim()));
 	if (withText.length === 0) {

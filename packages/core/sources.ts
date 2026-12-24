@@ -1,21 +1,19 @@
 import type { Source, SourceMatch } from "markdoc-md/sources";
 
-import type { PatientContext } from "./draft";
+import type { Case } from "./case";
 
 /**
- * Core's only source: the patient context of one draft, read through `mdscribe://`
- * addresses. No server dependencies, so hosts run it in the browser next to the
- * patient context.
+ * Core's only source: the case, read through `mdscribe://` addresses. No server
+ * dependencies, so hosts run it in the browser next to the case.
  *
  * - `mdscribe://patient/background`: the Hintergrundinformationen
- * - `mdscribe://patient/sections/<id>`: the text of one section
- * - `mdscribe://patient`: all of it
+ * - `mdscribe://patient`: all of it, for now the same
  *
  * Without `?regex=` an address yields its whole text. With it, each part yields the
  * first capture group of its first match (the whole match without a group) and cites
  * that match. Templates are trusted, so patterns run without a time limit.
  */
-export const mdscribeSource = (patient: PatientContext): Source => ({
+export const mdscribeSource = (patient: Pick<Case, "background">): Source => ({
 	scheme: "mdscribe",
 	read: (url) => {
 		const texts = patientTexts(patient, url);
@@ -44,7 +42,7 @@ interface PatientText {
 
 const PATIENT = "mdscribe://patient";
 
-const patientTexts = (patient: PatientContext, url: URL): PatientText[] => {
+const patientTexts = (patient: Pick<Case, "background">, url: URL): PatientText[] => {
 	if (url.host !== "patient") {
 		throw new Error(
 			`"mdscribe://${url.host}" is not available; Core reads only mdscribe://patient.`,
@@ -52,28 +50,11 @@ const patientTexts = (patient: PatientContext, url: URL): PatientText[] => {
 	}
 	const background: PatientText = {
 		address: `${PATIENT}/background`,
-		text: patient.background ?? "",
+		text: patient.background,
 	};
-	const sections = Object.entries(patient.sections ?? {}).map(([id, text]) => ({
-		address: `${PATIENT}/sections/${encodeURIComponent(id)}`,
-		text,
-	}));
 	const path = url.pathname.replace(/\/+$/u, "");
-	if (path === "") {
-		return [background, ...sections];
-	}
-	if (path === "/background") {
+	if (path === "" || path === "/background") {
 		return [background];
-	}
-	const section = /^\/sections\/([^/]+)$/u.exec(path);
-	if (section) {
-		const id = decodeURIComponent(section[1] ?? "");
-		return [
-			{
-				address: `${PATIENT}/sections/${encodeURIComponent(id)}`,
-				text: patient.sections?.[id] ?? "",
-			},
-		];
 	}
 	throw new Error(`Unknown patient context path "${url.pathname}".`);
 };

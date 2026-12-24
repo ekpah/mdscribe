@@ -1,6 +1,7 @@
 "use client";
 
-import { letterParts } from "@mdscribe/core/sections";
+import { applyEvent, fillableTags, letterPieces, shownValues } from "@mdscribe/core/case";
+import type { FillEvent, LetterSegment, TagValues, Value } from "@mdscribe/core/case";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import {
@@ -9,10 +10,20 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
-import { Check, Copy, Ellipsis, Eraser, FileDown, Pencil, Sparkles } from "lucide-react";
-import { parseMarkdocToInputs } from "markdoc-md/parse";
+import { cn } from "@repo/design-system/lib/utils";
+import {
+	Check,
+	Copy,
+	Ellipsis,
+	Eraser,
+	FileDown,
+	LoaderCircle,
+	Pencil,
+	Sparkles,
+	Square,
+	X,
+} from "lucide-react";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
-import type { VariableValue } from "markdoc-md/react";
 import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { toast } from "sonner";
@@ -37,87 +48,300 @@ export interface TemplateLink {
 	title: string;
 }
 
-/** What the letter holds: the value of each tag, by name. */
-export type LetterValues = Record<string, VariableValue>;
-
 const NO_PANELS: SourcePanel[] = [];
+
+/** The AI's text for a text changed by hand, while it streams or once it differs. */
+const suggestionOf = (layers: TagValues[string], streamed: string | undefined) => {
+	if (streamed !== undefined) {
+		return streamed;
+	}
+	return layers.ai !== undefined && layers.ai !== layers.manual ? String(layers.ai) : undefined;
+};
+
+/** How an inline field marks its value: typed by hand, or from the AI. */
+const originOf = (layers: TagValues[string]) => {
+	if (layers.manual !== undefined) {
+		return "manual" as const;
+	}
+	return layers.ai === undefined ? undefined : ("ai" as const);
+};
 const LETTER = "letter";
-const FILL_LATER = "Füllen mit KI folgt im nächsten Schritt.";
+
+/** Without `only`, every tag; the host posts it to its route that calls Core's `fill`. */
+export type RequestFill = (only: string[] | undefined, signal: AbortSignal) => Promise<Response>;
+
+// Reads a route's stream of Core's events, one JSON object per line.
+const readEvents = async function* readEvents(response: Response) {
+	const reader = (response.body ?? new ReadableStream())
+		.pipeThrough(new TextDecoderStream())
+		.getReader();
+	let buffer = "";
+	for (let next = await reader.read(); !next.done; next = await reader.read()) {
+		buffer += next.value;
+		const lines = buffer.split("\n");
+		buffer = lines.pop() ?? "";
+		for (const line of lines.filter((candidate) => candidate.trim())) {
+			yield JSON.parse(line) as FillEvent;
+		}
+	}
+};
+
+/** A template's text with each `ai` tag replaced by the text it shows, for copying. */
+const withTexts = (segments: LetterSegment[], texts: Record<string, Value | undefined>) =>
+	segments
+		.map((segment) => ("name" in segment ? String(texts[segment.name] ?? "") : segment.text))
+		.join("\n\n");
+
+/** One `{% ai %}` text in the letter: written by the AI, editable by hand. */
+const AiText = ({
+	instruction,
+	onChange,
+	onReject,
+	onAccept,
+	streaming,
+	suggestion,
+	text,
+}: {
+	instruction: string;
+	onAccept: () => void;
+	onChange: (text: string) => void;
+	onReject: () => void;
+	/** The text while the AI writes it, or `undefined`. */
+	streaming?: string;
+	/** A new AI text for a text changed by hand, to accept or reject. */
+	suggestion?: string;
+	text: string;
+}) => (
+	<div className="flex flex-col gap-1">
+		<textarea
+			aria-label={instruction || "KI-Text"}
+			className={cn(
+				"field-sizing-content w-full resize-none rounded-md border-b border-b-solarized-red/40 bg-solarized-red/8 px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground placeholder:italic focus:ring-1 focus:ring-solarized-red/30",
+				streaming !== undefined && "animate-pulse",
+			)}
+			onChange={(event) => onChange(event.target.value)}
+			placeholder={instruction}
+			readOnly={streaming !== undefined}
+			value={streaming ?? text}
+		/>
+		{suggestion === undefined ? null : (
+			<div className="flex flex-col gap-1.5 rounded-md border border-solarized-blue/30 bg-solarized-blue/5 px-3 py-2 text-sm">
+				<span className="font-medium text-solarized-blue text-xs">
+					Neuer KI-Text zu deiner geänderten Fassung
+				</span>
+				<p className="whitespace-pre-wrap">{suggestion}</p>
+				<div className="flex gap-1.5">
+					<Button onClick={onAccept} size="xs">
+						<Check aria-hidden /> Übernehmen
+					</Button>
+					<Button onClick={onReject} size="xs" variant="ghost">
+						<X aria-hidden /> Verwerfen
+					</Button>
+				</div>
+			</div>
+		)}
+	</div>
+);
 
 /**
  * The one page for a template, the Arbeitsplatz: the letter as flowing text, where the
  * fixed text stands as written and only the tags are edited, and the case's sources on the
- * right. Each `{% section %}` has its title, ✨ when it has tags, and "Kopieren", which copies
- * its content without the title. The host keeps the values and the sources, so they can
- * outlast the page.
+ * right. "Brief füllen" fills every tag through Core's `fill`; each `{% section %}` has ✨,
+ * which fills its tags, and "Kopieren", which copies its content without the title. The
+ * host keeps the values and the sources, so they outlast the page.
  */
 export const LetterPage = ({
 	background,
+	blocked,
 	canEdit,
 	exportText,
 	onBackgroundChange,
 	onValuesChange,
 	panels = NO_PANELS,
+	requestFill,
 	template,
 	values,
 }: {
 	background: string;
+	/** Why filling must wait, such as missing sources or photos not yet upright. */
+	blocked?: string;
 	/** Shows the link to the template's editor at `/templates/<id>/edit`. */
 	canEdit: boolean;
 	/** The template in the exchange format, for "Vorlage kopieren". */
 	exportText: string;
 	onBackgroundChange: (background: string) => void;
-	onValuesChange: Dispatch<SetStateAction<LetterValues>>;
+	onValuesChange: Dispatch<SetStateAction<TagValues>>;
 	/** The context plugins' tabs in the Quellen box. */
 	panels?: SourcePanel[];
+	requestFill: RequestFill;
 	template: TemplateLink & { content: string };
-	values: LetterValues;
+	values: TagValues;
 }) => {
 	const { Link } = useNavigation();
-	const parts = useMemo(
-		() =>
-			letterParts(template.content).map((part) => ({
-				...part,
-				hasTags: parseMarkdocToInputs(part.content).length > 0,
-			})),
-		[template.content],
-	);
-	// The copied letter: one document, each section under its title as a heading.
-	const letterMarkdown = parts
-		.map((part) => (part.id === undefined ? part.content : `## ${part.title}\n\n${part.content}`))
-		.join("\n\n");
+	const tags = useMemo(() => fillableTags(template.content), [template.content]);
+	const pieces = useMemo(() => letterPieces(template.content), [template.content]);
 	const [activeInput, setActiveInput] = useState<string | null>(null);
 	const [copied, setCopied] = useState<string | null>(null);
+	const [running, setRunning] = useState<string | null>(null);
+	const [streaming, setStreaming] = useState<Record<string, string>>({});
+	const abort = useRef<AbortController | null>(null);
 	const letterCopyRef = useRef<HTMLDivElement>(null);
 	const partCopyRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-	const setValue = useCallback(
+	const shown = shownValues(values);
+	const variables = Object.fromEntries(
+		Object.entries(shown).map(([name, { value }]) => [name, value]),
+	);
+	const sectionTags = (id: string) =>
+		tags.filter((tag) => tag.sections.includes(id)).map((tag) => tag.name);
+
+	const setManual = useCallback(
 		(key: string, value: unknown) =>
-			onValuesChange((current) => ({ ...current, [key]: value as VariableValue })),
+			onValuesChange((current) => ({
+				...current,
+				[key]: { ...current[key], manual: value as Value },
+			})),
+		[onValuesChange],
+	);
+	// Drops what was typed by hand, so the AI's value shows again.
+	const dropManual = useCallback(
+		(key: string) =>
+			onValuesChange((current) => ({
+				...current,
+				[key]: { ...current[key], manual: undefined },
+			})),
 		[onValuesChange],
 	);
 	const fields = useMemo<InlineFields>(
 		() => ({
-			// Clearing a calculation's override resumes its formula.
-			clearValue: (key) =>
-				onValuesChange((current) =>
-					Object.fromEntries(Object.entries(current).filter(([name]) => name !== key)),
-				),
-			setValue,
-			// Values are typed here; none has sources to show yet.
+			clearValue: dropManual,
+			setValue: setManual,
 			showSources: () => null,
 			states: Object.fromEntries(
-				Object.keys(values).map((key) => [key, { source: "manual" as const }]),
+				Object.entries(values).map(([key, layers]) => [
+					key,
+					{
+						source: originOf(layers),
+						suggestion:
+							layers.manual !== undefined && layers.ai !== undefined && layers.ai !== layers.manual
+								? { source: "ai" as const, value: layers.ai }
+								: undefined,
+					},
+				]),
 			),
 		}),
-		[onValuesChange, setValue, values],
+		[dropManual, setManual, values],
 	);
+
+	const run = async (key: string, only?: string[]) => {
+		const controller = new AbortController();
+		abort.current = controller;
+		setRunning(key);
+		setStreaming({});
+		const failed: FillEvent[] = [];
+		try {
+			const response = await requestFill(only, controller.signal);
+			if (!response.ok) {
+				throw new Error(await response.text());
+			}
+			for await (const event of readEvents(response)) {
+				if (event.type === "delta") {
+					setStreaming((current) => ({
+						...current,
+						[event.tag]: (current[event.tag] ?? "") + event.text,
+					}));
+				} else if (event.type === "values") {
+					onValuesChange((current) => applyEvent({ background, values: current }, event).values);
+					setStreaming((current) =>
+						Object.fromEntries(
+							Object.entries(current).filter(([tag]) => !event.tags.includes(tag)),
+						),
+					);
+				} else {
+					failed.push(event);
+				}
+			}
+			const missing = failed.flatMap((event) => (event.type === "error" ? event.tags : []));
+			const missingFields = tags.some((tag) => tag.kind === "field" && missing.includes(tag.name));
+			const missingTexts = tags.filter((tag) => tag.kind === "ai" && missing.includes(tag.name));
+			if (missing.length > 0) {
+				toast.error(
+					`Nicht gefüllt: ${[
+						missingFields ? "die Werte" : "",
+						missingTexts.length === 1 ? "ein Text" : "",
+						missingTexts.length > 1 ? `${missingTexts.length} Texte` : "",
+					]
+						.filter(Boolean)
+						.join(" und ")}. Der Rest steht im Brief.`,
+					{ description: failed[0]?.type === "error" ? failed[0].message : undefined },
+				);
+			}
+		} catch (error) {
+			if (!controller.signal.aborted) {
+				toast.error("Füllen fehlgeschlagen. Der Brief bleibt, wie er war.", {
+					description: error instanceof Error ? error.message : undefined,
+				});
+			}
+		} finally {
+			setStreaming({});
+			setRunning(null);
+			abort.current = null;
+		}
+	};
+	const canFill = !running && !blocked;
 
 	const copy = async (key: string, element: HTMLElement | null | undefined) => {
 		if (element && (await copyToClipboard(getRenderedClipboardContent(element)))) {
 			setCopied(key);
 			setTimeout(() => setCopied((current) => (current === key ? null : current)), 2000);
 		}
+	};
+	const texts = Object.fromEntries(Object.entries(shown).map(([name, { value }]) => [name, value]));
+	// The copied letter: one document, each section under its title as a heading.
+	const letterMarkdown = pieces
+		.map((piece) =>
+			piece.id === undefined
+				? withTexts(piece.segments, texts)
+				: `## ${piece.title}\n\n${withTexts(piece.segments, texts)}`,
+		)
+		.join("\n\n");
+
+	const renderSegment = (segment: LetterSegment, key: number) => {
+		if (!("name" in segment)) {
+			return (
+				<DynamicMarkdocRenderer
+					activeTagName={activeInput}
+					className="prose prose-slate max-w-none"
+					components={inlineInputComponents}
+					key={key}
+					layout="template"
+					markdocContent={segment.text}
+					onVariableChange={setManual}
+					variables={variables}
+				/>
+			);
+		}
+		const layers = values[segment.name] ?? {};
+		return (
+			<AiText
+				instruction={segment.instruction}
+				key={key}
+				onAccept={() => dropManual(segment.name)}
+				onChange={(text) => setManual(segment.name, text)}
+				onReject={() =>
+					onValuesChange((current) => ({
+						...current,
+						[segment.name]: { ...current[segment.name], ai: undefined },
+					}))
+				}
+				// A text changed by hand stays; the new AI text arrives beneath it as a suggestion.
+				streaming={layers.manual === undefined ? streaming[segment.name] : undefined}
+				suggestion={
+					layers.manual === undefined ? undefined : suggestionOf(layers, streaming[segment.name])
+				}
+				text={String(shown[segment.name]?.value ?? "")}
+			/>
+		);
 	};
 
 	return (
@@ -140,7 +364,7 @@ export const LetterPage = ({
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-56">
 						<DropdownMenuItem
-							disabled={Object.keys(values).length === 0}
+							disabled={Object.keys(values).length === 0 || Boolean(running)}
 							onClick={() => onValuesChange({})}
 						>
 							<Eraser aria-hidden className="size-4" />
@@ -189,50 +413,48 @@ export const LetterPage = ({
 										}}
 										onCopy={copyInlineSelection}
 									>
-										{parts.map((part, index) => {
-											const text = (
-												<DynamicMarkdocRenderer
-													activeTagName={activeInput}
-													className="prose prose-slate max-w-none"
-													components={inlineInputComponents}
-													layout="template"
-													markdocContent={part.content}
-													onVariableChange={setValue}
-													variables={values}
-												/>
-											);
-											if (part.id === undefined) {
+										{pieces.map((piece, index) => {
+											const segments = piece.segments.map(renderSegment);
+											if (piece.id === undefined) {
 												// oxlint-disable-next-line react/no-array-index-key -- parts have no other identity
-												return <Fragment key={index}>{text}</Fragment>;
+												return <Fragment key={index}>{segments}</Fragment>;
 											}
+											const only = sectionTags(piece.id);
 											return (
 												// oxlint-disable-next-line react/no-array-index-key -- section ids may repeat
 												<section
-													aria-label={part.title}
-													className="flex flex-col gap-1"
+													aria-label={piece.title}
+													className="flex flex-col gap-2"
 													key={index}
 												>
 													<div className="flex items-center gap-1">
 														<h2 className="mr-1 font-semibold text-foreground text-sm">
-															{part.title}
+															{piece.title}
 														</h2>
-														{part.hasTags ? (
-															<span title={FILL_LATER}>
-																<Button
-																	aria-label={`${part.title} mit KI füllen`}
-																	disabled
-																	size="icon-xs"
-																	variant="ghost"
-																>
+														{only.length > 0 ? (
+															<Button
+																aria-label={`${piece.title} mit KI füllen`}
+																disabled={!canFill}
+																onClick={() => run(piece.id ?? "", only)}
+																size="icon-xs"
+																title={blocked ?? `${piece.title} mit KI füllen`}
+																variant="ghost"
+															>
+																{running === piece.id ? (
+																	<LoaderCircle
+																		aria-hidden
+																		className="animate-spin text-solarized-blue"
+																	/>
+																) : (
 																	<Sparkles aria-hidden className="text-solarized-blue" />
-																</Button>
-															</span>
+																)}
+															</Button>
 														) : null}
 														<Button
 															className="text-muted-foreground"
 															onClick={() => copy(String(index), partCopyRefs.current[index])}
 															size="xs"
-															title={`${part.title} ohne Überschrift kopieren`}
+															title={`${piece.title} ohne Überschrift kopieren`}
 															variant="ghost"
 														>
 															{copied === String(index) ? (
@@ -243,7 +465,7 @@ export const LetterPage = ({
 															Kopieren
 														</Button>
 													</div>
-													{text}
+													{segments}
 												</section>
 											);
 										})}
@@ -255,10 +477,10 @@ export const LetterPage = ({
 											<DynamicMarkdocRenderer
 												layout="template"
 												markdocContent={letterMarkdown}
-												variables={values}
+												variables={variables}
 											/>
 										</div>
-										{parts.map((part, index) => (
+										{pieces.map((piece, index) => (
 											<div
 												// oxlint-disable-next-line react/no-array-index-key -- as above
 												key={index}
@@ -268,8 +490,8 @@ export const LetterPage = ({
 											>
 												<DynamicMarkdocRenderer
 													layout="template"
-													markdocContent={part.content}
-													variables={values}
+													markdocContent={withTexts(piece.segments, texts)}
+													variables={variables}
 												/>
 											</div>
 										))}
@@ -294,13 +516,32 @@ export const LetterPage = ({
 						onBackgroundChange={onBackgroundChange}
 						panels={panels}
 					/>
-					<span title={FILL_LATER}>
-						<Button className="w-full" disabled size="lg">
+					{tags.length > 0 && running ? (
+						<Button
+							className="w-full"
+							onClick={() => abort.current?.abort()}
+							size="lg"
+							variant="outline"
+						>
+							<Square aria-hidden className="size-4" />
+							Abbrechen
+						</Button>
+					) : null}
+					{tags.length > 0 && !running ? (
+						<Button
+							className="w-full"
+							disabled={!canFill}
+							onClick={() => run(LETTER)}
+							size="lg"
+							title={blocked}
+						>
 							<Sparkles aria-hidden className="size-4" />
 							Brief füllen
 						</Button>
-					</span>
-					<p className="text-center text-muted-foreground text-xs">{FILL_LATER}</p>
+					) : null}
+					{blocked && !running && tags.length > 0 ? (
+						<p className="text-center text-muted-foreground text-xs">{blocked}</p>
+					) : null}
 				</div>
 			</div>
 		</>

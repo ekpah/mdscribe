@@ -8,6 +8,7 @@
 	"types": "./index.ts",
 	"exports": {
 		".": "./index.ts",
+		"./case": "./case.ts",
 		"./sections": "./sections.ts",
 		"./store": "./store/index.ts",
 		"./sources": "./sources.ts"

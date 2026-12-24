@@ -10,7 +10,7 @@ import type { DocumentPage, DocumentsSettings, ReadDocument } from "./index";
 /**
  * The headless part: a PDF or photo in, text out. PDF pages with a text layer
  * are read directly; scanned pages and photos go to the configured OCR. The
- * original file is never kept and never reaches the drafting model.
+ * original file is never kept and never reaches the model.
  */
 
 export interface DocumentFile {

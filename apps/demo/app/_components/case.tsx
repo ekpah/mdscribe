@@ -1,9 +1,10 @@
 "use client";
 
+import { shownValues } from "@mdscribe/core/case";
+import type { TagValues } from "@mdscribe/core/case";
 import type { ReadDocument } from "@mdscribe/plugin-documents";
 import { DocumentsPanel } from "@mdscribe/plugin-documents/ui";
 import type { DocumentEntry } from "@mdscribe/plugin-documents/ui";
-import type { LetterValues } from "@mdscribe/ui";
 import { createContext, use, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
@@ -14,16 +15,13 @@ interface Case {
 	/** Whether the case holds text, files or a letter. */
 	filled: boolean;
 	/** The letters of the case: what each template's tags hold, by template id. */
-	letters: Record<string, LetterValues>;
+	letters: Record<string, TagValues>;
 	setBackground: Dispatch<SetStateAction<string>>;
 	setEntries: Dispatch<SetStateAction<DocumentEntry[]>>;
-	setLetter: (templateId: string, action: SetStateAction<LetterValues>) => void;
+	setLetter: (templateId: string, action: SetStateAction<TagValues>) => void;
 }
 
-const isWritten = (values: LetterValues | undefined) =>
-	Object.values(values ?? {}).some(
-		(value) => value !== "" && value !== undefined && value !== null,
-	);
+const isWritten = (values: TagValues) => Object.keys(shownValues(values)).length > 0;
 
 const CaseContext = createContext<Case | null>(null);
 
@@ -35,7 +33,7 @@ const CaseContext = createContext<Case | null>(null);
 export const CaseProvider = ({ children }: { children: ReactNode }) => {
 	const [background, setBackground] = useState("");
 	const [entries, setEntries] = useState<DocumentEntry[]>([]);
-	const [letters, setLetters] = useState<Record<string, LetterValues>>({});
+	const [letters, setLetters] = useState<Record<string, TagValues>>({});
 	const value = useMemo(() => {
 		const written = Object.fromEntries(
 			Object.entries(letters).filter(([, values]) => isWritten(values)),
@@ -52,7 +50,7 @@ export const CaseProvider = ({ children }: { children: ReactNode }) => {
 			letters: written,
 			setBackground,
 			setEntries,
-			setLetter: (templateId: string, action: SetStateAction<LetterValues>) =>
+			setLetter: (templateId: string, action: SetStateAction<TagValues>) =>
 				setLetters((current) => ({
 					...current,
 					[templateId]: typeof action === "function" ? action(current[templateId] ?? {}) : action,
