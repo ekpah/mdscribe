@@ -67,6 +67,13 @@ const originOf = (layers: TagValues[string]) => {
 };
 const LETTER = "letter";
 
+// The renderer styles its text inline for rich-text copies. On screen the letter uses the app's
+// font, in one size with the AI's texts; on touch screens 16px, like the fields in it.
+const LETTER_TEXT =
+	"prose prose-slate max-w-none [&_article]:font-sans! [&_article]:text-[0.9375rem]! [&_article]:leading-relaxed! pointer-coarse:[&_article]:text-base!";
+// ✨ and "Kopieren" are small beside a title, but large enough for a finger.
+const SECTION_BUTTON = "pointer-coarse:h-9 pointer-coarse:min-w-9";
+
 /** Without `only`, every tag; the host posts it to its route that calls Core's `fill`. */
 export type RequestFill = (only: string[] | undefined, signal: AbortSignal) => Promise<Response>;
 
@@ -116,7 +123,7 @@ const AiText = ({
 		<textarea
 			aria-label={instruction || "KI-Text"}
 			className={cn(
-				"field-sizing-content w-full resize-none rounded-md border-b border-b-solarized-red/40 bg-solarized-red/8 px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground placeholder:italic focus:ring-1 focus:ring-solarized-red/30",
+				"field-sizing-content w-full resize-none rounded-r-md border-l-3 border-l-solarized-orange/50 bg-solarized-orange/5 px-3 py-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground placeholder:italic focus:ring-1 focus:ring-solarized-orange/40 pointer-coarse:text-base",
 				streaming !== undefined && "animate-pulse",
 			)}
 			onChange={(event) => onChange(event.target.value)}
@@ -125,16 +132,16 @@ const AiText = ({
 			value={streaming ?? text}
 		/>
 		{suggestion === undefined ? null : (
-			<div className="flex flex-col gap-1.5 rounded-md border border-solarized-blue/30 bg-solarized-blue/5 px-3 py-2 text-sm">
+			<div className="flex flex-col gap-1.5 rounded-md border border-solarized-blue/30 bg-solarized-blue/5 px-3 py-2 text-[0.9375rem] leading-relaxed">
 				<span className="font-medium text-solarized-blue text-xs">
 					Neuer KI-Text zu deiner geänderten Fassung
 				</span>
 				<p className="whitespace-pre-wrap">{suggestion}</p>
 				<div className="flex gap-1.5">
-					<Button onClick={onAccept} size="xs">
+					<Button className="pointer-coarse:h-9" onClick={onAccept} size="xs">
 						<Check aria-hidden /> Übernehmen
 					</Button>
-					<Button onClick={onReject} size="xs" variant="ghost">
+					<Button className="pointer-coarse:h-9" onClick={onReject} size="xs" variant="ghost">
 						<X aria-hidden /> Verwerfen
 					</Button>
 				</div>
@@ -180,9 +187,12 @@ export const LetterPage = ({
 	const { Link } = useNavigation();
 	const tags = useMemo(() => fillableTags(template.content), [template.content]);
 	const pieces = useMemo(() => letterPieces(template.content), [template.content]);
-	const [activeInput, setActiveInput] = useState<string | null>(null);
 	const [copied, setCopied] = useState<string | null>(null);
 	const [running, setRunning] = useState<string | null>(null);
+	// On phones the sources fold away, so the letter shows; wider screens always show them.
+	const [sourcesOpen, setSourcesOpen] = useState(
+		() => !background.trim() && !panels.some((panel) => panel.filled),
+	);
 	const [streaming, setStreaming] = useState<Record<string, string>>({});
 	const abort = useRef<AbortController | null>(null);
 	const letterCopyRef = useRef<HTMLDivElement>(null);
@@ -226,6 +236,7 @@ export const LetterPage = ({
 							layers.manual !== undefined && layers.ai !== undefined && layers.ai !== layers.manual
 								? { source: "ai" as const, value: layers.ai }
 								: undefined,
+						suggestionLabel: "Neuer KI-Wert",
 					},
 				]),
 			),
@@ -237,6 +248,7 @@ export const LetterPage = ({
 		const controller = new AbortController();
 		abort.current = controller;
 		setRunning(key);
+		setSourcesOpen(false);
 		setStreaming({});
 		const failed: FillEvent[] = [];
 		try {
@@ -310,8 +322,7 @@ export const LetterPage = ({
 		if (!("name" in segment)) {
 			return (
 				<DynamicMarkdocRenderer
-					activeTagName={activeInput}
-					className="prose prose-slate max-w-none"
+					className={LETTER_TEXT}
 					components={inlineInputComponents}
 					key={key}
 					layout="template"
@@ -391,28 +402,18 @@ export const LetterPage = ({
 				</DropdownMenu>
 			</div>
 			{/* The letter on the left; its sources on the right, on phones above it. */}
-			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto py-2 lg:grid-cols-[minmax(0,1fr)_24rem] lg:overflow-hidden">
+			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto scroll-pt-18 py-2 lg:grid-cols-[minmax(0,1fr)_24rem] lg:scroll-pt-0 lg:overflow-hidden">
 				<div className="flex flex-col gap-2 lg:min-h-0">
+					{/* On phones the focused field's bar docks here: above the letter, or at the top once scrolled. */}
+					<div className="sticky top-11 z-40 -mb-2 h-0">
+						<div className="absolute inset-x-0 bottom-0" data-inline-keyboard-slot />
+					</div>
 					<Card className="relative flex flex-col lg:min-h-0 lg:flex-1">
-						{/* On phones the focused field's bar docks here, at the card's top edge. */}
-						<div className="absolute inset-x-0 top-0 z-40" data-inline-keyboard-slot />
-						<div className="scroll-pt-14 p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+						<div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<InlineFieldsProvider value={fields}>
 								<InlineEditingScope>
 									<InlineKeyboardBar />
-									<div
-										className="flex flex-col gap-4"
-										onClickCapture={(event) => {
-											const tag =
-												event.target instanceof Element
-													? event.target.closest<HTMLElement>("[data-markdoc-input]")
-													: null;
-											if (tag?.dataset.markdocInput) {
-												setActiveInput(tag.dataset.markdocInput);
-											}
-										}}
-										onCopy={copyInlineSelection}
-									>
+									<div className="flex flex-col gap-4" onCopy={copyInlineSelection}>
 										{pieces.map((piece, index) => {
 											const segments = piece.segments.map(renderSegment);
 											if (piece.id === undefined) {
@@ -427,13 +428,14 @@ export const LetterPage = ({
 													className="flex flex-col gap-2"
 													key={index}
 												>
-													<div className="flex items-center gap-1">
-														<h2 className="mr-1 font-semibold text-foreground text-sm">
+													<div className="mt-2 flex items-center gap-1 border-b border-border/40 pb-0.5">
+														<h2 className="mr-auto min-w-0 font-semibold text-[0.9375rem] text-foreground pointer-coarse:text-base">
 															{piece.title}
 														</h2>
 														{only.length > 0 ? (
 															<Button
 																aria-label={`${piece.title} mit KI füllen`}
+																className={SECTION_BUTTON}
 																disabled={!canFill}
 																onClick={() => run(piece.id ?? "", only)}
 																size="icon-xs"
@@ -451,7 +453,7 @@ export const LetterPage = ({
 															</Button>
 														) : null}
 														<Button
-															className="text-muted-foreground"
+															className={cn(SECTION_BUTTON, "text-muted-foreground")}
 															onClick={() => copy(String(index), partCopyRefs.current[index])}
 															size="xs"
 															title={`${piece.title} ohne Überschrift kopieren`}
@@ -475,6 +477,7 @@ export const LetterPage = ({
 									<div hidden>
 										<div ref={letterCopyRef}>
 											<DynamicMarkdocRenderer
+												components={inlineInputComponents}
 												layout="template"
 												markdocContent={letterMarkdown}
 												variables={variables}
@@ -489,6 +492,7 @@ export const LetterPage = ({
 												}}
 											>
 												<DynamicMarkdocRenderer
+													components={inlineInputComponents}
 													layout="template"
 													markdocContent={withTexts(piece.segments, texts)}
 													variables={variables}
@@ -514,6 +518,8 @@ export const LetterPage = ({
 							</>
 						}
 						onBackgroundChange={onBackgroundChange}
+						onOpenChange={setSourcesOpen}
+						open={sourcesOpen}
 						panels={panels}
 					/>
 					{tags.length > 0 && running ? (

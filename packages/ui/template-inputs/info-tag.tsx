@@ -22,6 +22,7 @@ import { hasFieldActions, FieldDetails } from "./field-details";
 import { useLayoutValue, useFieldState } from "./field-state";
 import {
 	chipFieldPress,
+	formatValue,
 	touchInputClassName,
 	parseNumberDraft,
 	useDraft,
@@ -34,6 +35,10 @@ import { TagPopover } from "./tag-popover";
  * Deleting, and dates typed with their own separators like 3.11.2026, stay as typed.
  */
 const formatDateDraft = (draft: string, previous: string) => {
+	// The dot was already set after the digits; typing it as well adds none.
+	if (previous.endsWith(".") && draft === `${previous}.`) {
+		return previous;
+	}
 	if (draft.length < previous.length || !/^(\d{2}\.){0,2}\d*$/.test(draft)) {
 		return draft;
 	}
@@ -57,7 +62,7 @@ export const InlineInfo = (props: InfoProps) => {
 	if (!name || !onVariableChange) {
 		return (
 			<>
-				{display}
+				{formatValue(display, isNumber)}
 				{unitText}
 			</>
 		);
@@ -94,7 +99,7 @@ export const InlineInfo = (props: InfoProps) => {
 						aria-label={label}
 						className={cn(
 							// Fit the text; browsers without field-sizing use a character estimate.
-							"inline-block w-(--field-width) min-w-[2ch] max-w-full border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-solarized-blue/50 [font:inherit] supports-[field-sizing:content]:w-auto",
+							"inline-block w-(--field-width) min-w-[1ch] max-w-full border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-solarized-blue/50 [font:inherit] supports-[field-sizing:content]:w-auto",
 							touchInputClassName,
 							// The keyboard bar on touch devices covers the bottom of the viewport.
 							"pointer-coarse:scroll-mb-24",

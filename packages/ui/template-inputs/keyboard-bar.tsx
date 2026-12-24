@@ -19,7 +19,7 @@ import type { InputSource } from "./types";
 // Only the mouse event: Safari drops the click after a cancelled pointerdown.
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 /**
- * On phones, a bar docked at the top of the template card names the field being
+ * On phones, a bar docked at the page's `data-inline-keyboard-slot` names the field being
  * typed and moves to the previous or next tag; the field's details open from its ⓘ.
  * Docked there, it stays clear of the keyboard and of Safari's bottom address bar.
  */
@@ -36,6 +36,8 @@ export const InlineKeyboardBar = () => {
 			// Controls inside an open tag's details keep the bar on that tag.
 			if (target instanceof HTMLElement && target.matches(tagFocusSelector)) {
 				setField(target);
+				// Scrolls a field out from under the bar, by the page's scroll padding.
+				target.scrollIntoView({ block: "nearest" });
 			}
 		};
 		const handleFocusOut = (event: FocusEvent) => {
@@ -64,7 +66,7 @@ export const InlineKeyboardBar = () => {
 
 	return createPortal(
 		<div
-			className="flex touch-manipulation items-center gap-1 border-b bg-muted px-2 py-1 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+			className="flex touch-manipulation items-center gap-1 border-b bg-muted px-2 py-1.5 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
 			data-inline-keyboard-bar
 		>
 			<span className="min-w-0 truncate font-semibold">{label}</span>

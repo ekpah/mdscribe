@@ -42,6 +42,12 @@ export const parseNumberDraft = (draft: string): VariableValue | null => {
 	const value = Number(draft.replace(",", "."));
 	return Number.isNaN(value) ? null : value;
 };
+/** A number, or its rounded text, as it is typed and read in German: `1.25` becomes `1,25`. */
+export const formatNumber = (value: VariableValue) =>
+	String(value ?? "").replace(/^(-?\d+)\.(\d+)$/u, "$1,$2");
+/** A field's value as text; only numbers change, so a text such as `1.25` stays as typed. */
+export const formatValue = (value: unknown, isNumber = typeof value === "number") =>
+	isNumber ? formatNumber(value as VariableValue) : String(value ?? "");
 /**
  * Keeps the typed text while a field is edited. Values return through the
  * shared field state one render later, which would otherwise reset the caret
@@ -50,7 +56,7 @@ export const parseNumberDraft = (draft: string): VariableValue | null => {
 export const useDraft = (value: VariableValue) => {
 	const [draft, setDraft] = useState<string | null>(null);
 	return {
-		draft: draft ?? (value === undefined || value === null ? "" : String(value)),
+		draft: draft ?? formatValue(value),
 		endEditing: () => setDraft(null),
 		setDraft,
 	};

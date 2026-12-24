@@ -20,6 +20,7 @@ import { useLayoutValue, useFieldState } from "./field-state";
 import {
 	CALC_PLACEHOLDER,
 	chipFieldPress,
+	formatNumber,
 	touchInputClassName,
 	fieldClassName,
 	parseNumberDraft,
@@ -61,7 +62,7 @@ const useCalcOverride = (
 			}
 		},
 		setDraft,
-		text: draft ?? (value === undefined || value === null ? "" : String(display ?? "")),
+		text: draft ?? (value === undefined || value === null ? "" : formatNumber(display)),
 	};
 };
 /**
@@ -139,7 +140,7 @@ export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; un
 						)}
 					>
 						{isComputed ? <Sigma aria-hidden className="mr-1 inline h-3 w-3" /> : null}
-						{value === undefined || value === "" ? "…" : String(value)}
+						{value === undefined || value === "" ? "…" : formatNumber(value)}
 						{unit ? <small className="pl-1 text-[0.8em]">{unit}</small> : null}
 					</span>
 				)}
@@ -192,7 +193,7 @@ const CalcResult = ({
 							value={override.text}
 						/>
 					) : (
-						<strong className="font-medium text-2xl tabular-nums">{display}</strong>
+						<strong className="font-medium text-2xl tabular-nums">{formatNumber(display)}</strong>
 					)}
 					{unit ? <small className="text-xs">{unit}</small> : null}
 				</span>
@@ -226,7 +227,7 @@ export const InlineCalc = (props: CalcProps) => {
 	if (!onVariableChange) {
 		return (
 			<>
-				{display}
+				{formatNumber(display)}
 				{unitText}
 			</>
 		);
@@ -260,7 +261,7 @@ export const InlineCalc = (props: CalcProps) => {
 							aria-controls={isOpen ? panelId : undefined}
 							aria-label={`${title} (berechnet)`}
 							className={cn(
-								"inline-block w-(--field-width) min-w-[2ch] max-w-full border-0 bg-transparent p-0 text-inherit tabular-nums outline-none [field-sizing:content] placeholder:text-solarized-violet/60 [font:inherit] supports-[field-sizing:content]:w-auto",
+								"inline-block w-(--field-width) min-w-[1ch] max-w-full border-0 bg-transparent p-0 text-inherit tabular-nums outline-none [field-sizing:content] placeholder:text-solarized-violet/60 [font:inherit] supports-[field-sizing:content]:w-auto",
 								touchInputClassName,
 								"pointer-coarse:scroll-mb-24",
 							)}
@@ -317,7 +318,7 @@ export const InlineCalc = (props: CalcProps) => {
 						aria-controls={isOpen ? panelId : undefined}
 						aria-expanded={isOpen}
 						aria-haspopup="dialog"
-						aria-label={`${title}: ${shownDisplay}${unitText}, Berechnung anzeigen`}
+						aria-label={`${title}: ${formatNumber(shownDisplay)}${unitText}, Berechnung anzeigen`}
 						className={cn(
 							className,
 							"outline-none focus-visible:ring-2 focus-visible:ring-solarized-violet",
@@ -331,7 +332,7 @@ export const InlineCalc = (props: CalcProps) => {
 						{/* Inline icons: block icons in flex boxes become line breaks in copied text. */}
 						<Sigma aria-hidden className="mr-1 inline h-3 w-3 align-[-0.1em]" />
 						<span>
-							{shownDisplay}
+							{formatNumber(shownDisplay)}
 							{unitText}
 						</span>
 					</button>

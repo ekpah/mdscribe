@@ -7,6 +7,7 @@ import { Bot, FileSearch, Pencil } from "lucide-react";
 import type { VariableValue } from "markdoc-md/react";
 
 import { useFieldState } from "./field-state";
+import { formatValue } from "./shared";
 import type { FieldState, InputSource } from "./types";
 
 export const SOURCE_LABELS: Record<
@@ -69,7 +70,7 @@ export const FieldDetails = ({
 				<div className="flex items-center gap-1.5 rounded border border-solarized-orange/20 bg-solarized-orange/10 px-1.5 py-1 text-solarized-orange">
 					<Bot aria-hidden className="h-3.5 w-3.5 shrink-0" />
 					<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-						{state.suggestionLabel}: {String(suggestion.value)}
+						{state.suggestionLabel}: {formatValue(suggestion.value)}
 						{unit ? ` ${unit}` : ""}
 					</span>
 					{suggestion.citations?.length ? (
@@ -159,7 +160,7 @@ export const FieldSourceBadge = ({ name, value }: { name: string; value: Variabl
 					type="button"
 				>
 					<Bot aria-hidden className="h-3.5 w-3.5" />
-					{String(suggestion.value)}
+					{formatValue(suggestion.value)}
 				</button>
 			) : null}
 		</>
