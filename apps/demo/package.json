@@ -2,29 +2,35 @@
 	"name": "demo",
 	"private": true,
 	"license": "Apache-2.0",
+	"type": "module",
 	"scripts": {
-		"dev": "bun --bun next dev --webpack -p 3100",
-		"build": "next build --turbopack",
-		"start": "bun --bun next start",
+		"dev": "bun run --parallel dev:server dev:pages",
+		"dev:server": "PORT=3101 bun --watch server/main.ts",
+		"dev:pages": "bun --bun vite",
+		"build": "bun --bun vite build && bun build server/main.ts server/user.ts --target=bun --outdir=dist --external @llamaindex/liteparse --external sharp",
+		"start": "bun dist/main.js",
 		"lint": "oxlint .",
 		"test": "bun test",
-		"typecheck": "bun --bun next typegen && bun check --no-script",
-		"user:create": "bun run scripts/user.ts create",
-		"user:password": "bun run scripts/user.ts password"
+		"typecheck": "bun check --no-script",
+		"user:create": "bun run server/user.ts create",
+		"user:password": "bun run server/user.ts password"
 	},
 	"dependencies": {
+		"@fontsource-variable/inter": "^5.3.0",
+		"@fontsource/libre-baskerville": "^5.3.0",
 		"@mdscribe/core": "workspace:*",
 		"@mdscribe/plugin-documents": "workspace:*",
 		"@mdscribe/ui": "workspace:*",
 		"@repo/design-system": "workspace:*",
 		"@tailwindcss/postcss": "catalog:",
 		"better-auth": "^1.7.27",
+		"hono": "^5.0.4",
 		"kysely": "^0.29.9",
 		"lucide-react": "catalog:",
-		"next": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"sonner": "catalog:",
+		"wouter": "^3.10.0",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
@@ -32,7 +38,9 @@
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"@vitejs/plugin-react": "^6.0.0",
 		"postcss": "catalog:",
-		"typescript": "catalog:"
+		"typescript": "catalog:",
+		"vite": "^8.4.4"
 	}
 }

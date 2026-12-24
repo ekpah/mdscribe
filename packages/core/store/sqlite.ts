@@ -10,8 +10,7 @@ const values = (parameters: readonly unknown[]) => parameters as SQLInputValue[]
 
 /**
  * Opens a SQLite file as a Kysely database. It uses `node:sqlite`, which both
- * Node (the Next.js build) and Bun (the server) provide, so no native module
- * has to be compiled for the target machine. `:memory:` opens a database for tests.
+ * Node and Bun provide, so no native module has to be compiled for the target machine. `:memory:` opens a database for tests.
  */
 export const openSqlite = <Tables>(filename: string): Kysely<Tables> => {
 	if (filename !== ":memory:") {

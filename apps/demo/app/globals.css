@@ -1,5 +1,0 @@
-@import "../../../packages/design-system/styles/globals.css";
-
-@source "../**/*.{ts,tsx}";
-@source "../../../packages/plugins/documents/**/*.{ts,tsx}";
-@source "../../../packages/ui/**/*.{ts,tsx}";

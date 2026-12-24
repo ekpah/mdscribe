@@ -1,0 +1,127 @@
+import { SidebarProvider } from "@repo/design-system/components/ui/sidebar";
+import type { CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, Redirect, Route, Switch, useLocation } from "wouter";
+
+import { CaseProvider } from "./case";
+import { EditPage } from "./pages/edit";
+import { LetterPage } from "./pages/letter";
+import { SignInPage } from "./pages/sign-in";
+import { StartPage } from "./pages/start";
+import { TemplatesPage } from "./pages/templates";
+import { UsersPage } from "./pages/users";
+import { loadSession, SessionContext, useSession } from "./session";
+import type { SessionData } from "./session";
+import { AppSidebar, MobileBar } from "./sidebar";
+
+const NotFound = () => (
+	<main className="m-auto flex flex-col items-center gap-2 p-6 text-sm">
+		<p>Diese Seite gibt es nicht.</p>
+		<Link className="text-solarized-blue underline" href="/">
+			Zum aktuellen Fall
+		</Link>
+	</main>
+);
+
+/** The page the address names. Pages only admins may open do not exist for anyone else. */
+const Pages = () => {
+	const { templates, user } = useSession();
+	const find = (id: string) => templates.find((template) => template.id === id);
+	return (
+		<Switch>
+			<Route component={StartPage} path="/" />
+			<Route path="/sign-in">
+				<Redirect replace to="/" />
+			</Route>
+			<Route component={TemplatesPage} path="/templates" />
+			{user.isAdmin ? <Route component={UsersPage} path="/users" /> : null}
+			{user.isAdmin ? (
+				<Route path="/templates/new">
+					<EditPage />
+				</Route>
+			) : null}
+			{user.isAdmin ? (
+				<Route path="/templates/:id/edit">
+					{({ id }) => {
+						const template = find(id);
+						return template ? <EditPage key={id} template={template} /> : <NotFound />;
+					}}
+				</Route>
+			) : null}
+			<Route path="/templates/:id">
+				{({ id }) => {
+					const template = find(id);
+					return template ? <LetterPage key={id} template={template} /> : <NotFound />;
+				}}
+			</Route>
+			<Route component={NotFound} />
+		</Switch>
+	);
+};
+
+/**
+ * The sign-in page, or the frame of every other page: the template list on the left, the page
+ * beside it. The frame stays while users move between pages, so the current case stays too;
+ * signing out removes it, so the case never reaches the next user.
+ */
+export const App = () => {
+	const [location] = useLocation();
+	const [session, setSession] = useState<SessionData | null>();
+	const [unreachable, setUnreachable] = useState(false);
+	const latest = useRef(0);
+	const reload = useCallback(async () => {
+		latest.current += 1;
+		const run = latest.current;
+		try {
+			const next = await loadSession();
+			// A slower, older answer must not bring back a user who has signed out since.
+			if (run === latest.current) {
+				setSession(next);
+			}
+		} catch {
+			// Whoever is signed in keeps the page and the case; the next change of page asks again.
+			setUnreachable(true);
+		}
+	}, []);
+	// Every change of page asks again, so other admins' changes and an ended session show.
+	useEffect(() => {
+		void reload();
+	}, [location, reload]);
+
+	if (session === undefined) {
+		return unreachable ? (
+			<p className="p-6 text-sm" role="alert">
+				Der Server antwortet nicht. Lade die Seite später noch einmal.
+			</p>
+		) : null;
+	}
+	if (session === null) {
+		return (
+			<Switch>
+				<Route path="/sign-in">
+					<SignInPage onSignedIn={reload} />
+				</Route>
+				<Route>
+					<Redirect replace to="/sign-in" />
+				</Route>
+			</Switch>
+		);
+	}
+	return (
+		<SessionContext value={{ ...session, reload }}>
+			<SidebarProvider
+				className="h-dvh"
+				key={session.user.id}
+				style={{ "--sidebar-width": "15rem" } as CSSProperties}
+			>
+				<CaseProvider>
+					<AppSidebar />
+					<div className="flex h-full min-w-0 flex-1 flex-col">
+						<MobileBar />
+						<Pages />
+					</div>
+				</CaseProvider>
+			</SidebarProvider>
+		</SessionContext>
+	);
+};

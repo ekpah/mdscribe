@@ -68,6 +68,14 @@ export default defineConfig({
 		"unicorn/prefer-export-from": "off",
 		"unicorn/prefer-number-coercion": "off",
 	},
+	// The self-hosted demo is a Vite app: there is no next/image.
+	overrides: [
+		{
+			files: ["apps/demo/**"],
+			plugins: ["nextjs"],
+			rules: { "nextjs/no-img-element": "off" },
+		},
+	],
 	ignorePatterns: [
 		"**/node_modules/**",
 		"**/.next/**",

@@ -31,12 +31,6 @@ export interface Template extends ExchangeTemplate {
 	updatedAt: Date;
 }
 
-export interface TemplateSummary {
-	id: string;
-	title: string;
-	updatedAt: Date;
-}
-
 const migrations: Record<string, Migration> = {
 	"0001_templates": {
 		up: async (db) => {
@@ -101,15 +95,10 @@ export const createTemplateStore = (db: Kysely<CoreTables>) => ({
 		return row ? toTemplate(row) : null;
 	},
 
-	list: async (): Promise<TemplateSummary[]> => {
-		const rows = await db
-			.selectFrom("mdscribe_template")
-			.select(["id", "title", "updated_at"])
-			.execute();
+	list: async (): Promise<Template[]> => {
+		const rows = await db.selectFrom("mdscribe_template").selectAll().execute();
 		// SQLite sorts bytes, which puts „Ärztebrief“ after „Zuweisung“.
-		return rows
-			.map((row) => ({ id: row.id, title: row.title, updatedAt: new Date(row.updated_at) }))
-			.toSorted((a, b) => a.title.localeCompare(b.title, "de"));
+		return rows.map(toTemplate).toSorted((a, b) => a.title.localeCompare(b.title, "de"));
 	},
 
 	/** Whether the template existed. */

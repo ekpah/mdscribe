@@ -1,5 +1,4 @@
-.next/
-next-env.d.ts
+dist/
 data/
 mdscribe.json
 .env

@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./index.ts",
 		"./case": "./case.ts",
+		"./exchange": "./exchange.ts",
 		"./sections": "./sections.ts",
 		"./store": "./store/index.ts",
 		"./sources": "./sources.ts"

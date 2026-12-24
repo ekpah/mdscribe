@@ -1,0 +1,26 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/libre-baskerville/latin-400-italic.css";
+@import "../../../packages/design-system/styles/globals.css";
+
+@source "./**/*.{ts,tsx}";
+@source "../../../packages/plugins/documents/**/*.{ts,tsx}";
+@source "../../../packages/ui/**/*.{ts,tsx}";
+
+@theme {
+	/* For large headings. */
+	--font-serif: "Libre Baskerville", serif;
+}
+
+/* Doctors read whole letters here, so text is darker than the design system's: hints reach a
+   contrast of 5:1 on the page and running text 12:1. */
+:root {
+	--font-inter: "Inter Variable";
+	--foreground: var(--solarized-raw-base02);
+	--card-foreground: var(--solarized-raw-base02);
+	--popover-foreground: var(--solarized-raw-base02);
+	--accent-foreground: var(--solarized-raw-base02);
+	--secondary-foreground: var(--solarized-raw-base02);
+	--sidebar-foreground: var(--solarized-raw-base02);
+	--sidebar-accent-foreground: var(--solarized-raw-base02);
+	--muted-foreground: var(--solarized-raw-base01);
+}

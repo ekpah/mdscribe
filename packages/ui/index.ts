@@ -5,9 +5,6 @@
  * passes in the data, the case and the calls that save templates, and may route the links
  * between pages through `NavigationProvider` (`@mdscribe/ui/next` for Next.js).
  */
-export { ImportTemplates } from "./import-templates";
-export type { ImportResult } from "./import-templates";
-export { TemplateLibraryActions } from "./library-actions";
 export { LetterPage } from "./letter-page";
 export type { RequestFill, TemplateLink } from "./letter-page";
 export { NavigationProvider } from "./navigation";
@@ -15,6 +12,7 @@ export type { Navigation } from "./navigation";
 export type { SourcePanel } from "./sources-panel";
 export { TemplateEditor } from "./template-editor";
 export type { TemplateFields } from "./template-editor";
+export { TemplateLibrary } from "./template-library";
 export {
 	copyInlineSelection,
 	copyToClipboard,

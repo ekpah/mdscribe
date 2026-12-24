@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { isDayShift } from "../lib/shift";
+import { isDayShift } from "../src/shift";
 
 test("the day shift runs from 8:00 to 16:30 German time, in winter and in summer", () => {
 	const cases: [string, boolean][] = [

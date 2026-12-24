@@ -3,8 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createServer } from "../lib/server";
-import { accountFields, setPassword } from "../lib/users";
+import { setPassword } from "../server/accounts";
+import { createApp } from "../server/app";
+import { createServer } from "../server/setup";
+import { accountFields } from "../shared";
 
 const dir = mkdtempSync(join(tmpdir(), "mdscribe-demo-"));
 afterAll(() => rmSync(dir, { force: true, recursive: true }));
@@ -132,6 +134,64 @@ describe("demo server", () => {
 		expect(old.ok).toBe(false);
 		const fresh = await signIn(server, "hweber", "zweites-passwort-1");
 		expect(fresh.ok).toBe(true);
+	});
+
+	test("lets every user read the library, but only admins change it, from its own pages", async () => {
+		const server = await createServer(env);
+		const app = createApp(server);
+		const admin = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		await server.auth.api.createUser({
+			body: { ...accountFields("leser"), password: "leser-passwort-1", role: "user" },
+			headers: headersFor(admin.cookie),
+		});
+		const reader = await signIn(server, "leser", "leser-passwort-1");
+		const call = (path: string, cookie?: string, init: RequestInit = {}) =>
+			app.request(`${env.MDSCRIBE_URL}/api${path}`, {
+				...init,
+				headers: { "content-type": "application/json", cookie: cookie ?? "", ...init.headers },
+			});
+		const template = { content: "Text", examples: [], information: "", title: "Ärztebrief" };
+		const body = JSON.stringify(template);
+
+		for (const path of ["/templates", "/documents", "/fill"]) {
+			const refused = await call(path, undefined, { body, method: "POST" });
+			expect([path, refused.status]).toEqual([path, 401]);
+		}
+		const forbidden = await call("/templates", reader.cookie, { body, method: "POST" });
+		expect(forbidden.status).toBe(403);
+		// Another site's form carries the cookie, but not this site's origin.
+		const foreign = await call("/templates", admin.cookie, {
+			body,
+			headers: { "content-type": "text/plain", origin: "https://fremd.example" },
+			method: "POST",
+		});
+		expect(foreign.status).toBe(403);
+		const untitled = await call("/templates", admin.cookie, {
+			body: JSON.stringify({ ...template, title: " " }),
+			method: "POST",
+		});
+		expect([untitled.status, await untitled.text()]).toEqual([
+			400,
+			"Die Vorlage braucht einen Titel.",
+		]);
+
+		const created = await call("/templates", admin.cookie, { body, method: "POST" });
+		const { id } = (await created.json()) as { id: string };
+		for (const method of ["PUT", "DELETE"]) {
+			const denied = await call(`/templates/${id}`, reader.cookie, { body, method });
+			expect(denied.status).toBe(403);
+		}
+		const signedOut = await call("/session");
+		expect(await signedOut.json()).toBeNull();
+		const session = await call("/session", reader.cookie);
+		expect(await session.json()).toMatchObject({
+			maxFileMegabytes: 20,
+			templates: [{ ...template, id }],
+			user: { isAdmin: false, username: "leser" },
+		});
+		await call(`/templates/${id}`, admin.cookie, { method: "DELETE" });
+		const gone = await call(`/templates/${id}`, admin.cookie, { body, method: "PUT" });
+		expect(gone.status).toBe(404);
 	});
 
 	test("resets a forgotten admin password from the command line and ends its sessions", async () => {
