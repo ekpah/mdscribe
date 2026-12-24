@@ -21,7 +21,7 @@ const errorMessage = ({ code, status }: { code?: string; status: number }) => {
 		return "Das aktuelle Passwort stimmt nicht.";
 	}
 	if (status === 429) {
-		return "Zu viele Versuche. Warten Sie einen Moment.";
+		return "Zu viele Versuche. Warte einen Moment.";
 	}
 	return "Das Passwort konnte nicht geändert werden.";
 };
@@ -52,7 +52,7 @@ export const PasswordDialog = ({
 				<DialogHeader>
 					<DialogTitle>Passwort ändern</DialogTitle>
 					<DialogDescription>
-						Auf allen anderen Geräten werden Sie dabei abgemeldet.
+						Auf allen anderen Geräten wirst du dabei abgemeldet.
 					</DialogDescription>
 				</DialogHeader>
 				<form

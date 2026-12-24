@@ -74,7 +74,7 @@ export const Dashboard = ({
 						<CardContent className="space-y-3">
 							<p className="font-bold text-2xl text-solarized-base03">{templates.length}</p>
 							<p className="text-solarized-base01 text-xs">
-								in der gemeinsamen Bibliothek{canEdit ? ", die Sie pflegen" : ""}
+								in der gemeinsamen Bibliothek{canEdit ? ", die du pflegst" : ""}
 							</p>
 							<Link
 								className="inline-flex items-center gap-1 text-solarized-blue text-xs hover:text-solarized-blue/80"

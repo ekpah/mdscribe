@@ -34,7 +34,7 @@ export const UserMenu = ({
 	const signOut = async () => {
 		const { error } = await authClient.signOut();
 		if (error) {
-			toast.error("Abmelden hat nicht geklappt. Versuchen Sie es noch einmal.");
+			toast.error("Abmelden hat nicht geklappt. Versuch es noch einmal.");
 			return;
 		}
 		router.replace("/sign-in");

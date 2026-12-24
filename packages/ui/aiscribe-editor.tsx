@@ -252,7 +252,7 @@ export const AiscribeEditor = ({
 						<span>zum Verbessern</span>
 					</div>
 					<p className="text-center text-muted-foreground text-xs">
-						Ein KI-Entwurf. Prüfen Sie jede Angabe vor der Verwendung.
+						Ein KI-Entwurf. Prüfe jede Angabe vor der Verwendung.
 					</p>
 					<div hidden>
 						<div ref={copySourceRef}>

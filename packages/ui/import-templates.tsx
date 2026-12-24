@@ -26,8 +26,8 @@ export const ImportTemplates = ({
 		<section className="mt-8 flex flex-col gap-2">
 			<h2 className="font-medium text-sm">Importieren</h2>
 			<p className="text-muted-foreground text-xs">
-				Fügen Sie eine kopierte Vorlage oder Sammlung ein (beginnt mit „mdscribe: template/v1“ oder
-				„collection/v1“), oder laden Sie die exportierte .md-Datei.
+				Füge eine kopierte Vorlage oder Sammlung ein (beginnt mit „mdscribe: template/v1“ oder
+				„collection/v1“), oder lade die exportierte .md-Datei.
 			</p>
 			<Textarea
 				aria-label="Vorlage oder Sammlung zum Importieren"

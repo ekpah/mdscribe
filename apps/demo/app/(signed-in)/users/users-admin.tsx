@@ -81,7 +81,7 @@ export const UsersAdmin = ({
 								</span>
 							) : null}
 							{user.id === currentUserId ? (
-								<span className="text-muted-foreground text-xs">Sie</span>
+								<span className="text-muted-foreground text-xs">Du</span>
 							) : (
 								<div className="flex gap-1.5">
 									<Button
@@ -130,7 +130,7 @@ export const UsersAdmin = ({
 										const password = String(new FormData(event.currentTarget).get("password"));
 										const done = await run(
 											authClient.admin.setUserPassword({ newPassword: password, userId: user.id }),
-											"Passwort gesetzt, alle Sitzungen beendet. Geben Sie es persönlich weiter.",
+											"Passwort gesetzt, alle Sitzungen beendet. Gib es persönlich weiter.",
 										);
 										if (done) {
 											setPasswordFor(null);
@@ -171,7 +171,7 @@ export const UsersAdmin = ({
 								password: String(form.get("password")),
 								role: form.get("admin") ? "admin" : "user",
 							}),
-							"Nutzer angelegt. Geben Sie das Startpasswort persönlich weiter.",
+							"Nutzer angelegt. Gib das Startpasswort persönlich weiter.",
 						);
 						if (created) {
 							formElement.reset();
@@ -207,8 +207,8 @@ export const UsersAdmin = ({
 							spellCheck={false}
 						/>
 						<p className="text-muted-foreground text-xs" id="new-password-hint">
-							Mindestens {minPasswordLength} Zeichen. Es bleibt sichtbar, damit Sie es weitergeben
-							können.
+							Mindestens {minPasswordLength} Zeichen. Es bleibt sichtbar, damit du es weitergeben
+							kannst.
 						</p>
 					</div>
 					<label className="flex items-center gap-2 text-sm">

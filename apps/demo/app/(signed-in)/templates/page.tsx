@@ -30,9 +30,7 @@ export default async function TemplatesPage() {
 			{list.length === 0 ? (
 				<p className="text-muted-foreground text-sm">
 					Noch keine Vorlagen.{" "}
-					{admin
-						? "Legen Sie eine an oder importieren Sie eine Sammlung."
-						: "Ein Admin legt sie an."}
+					{admin ? "Leg eine an oder importiere eine Sammlung." : "Ein Admin legt sie an."}
 				</p>
 			) : (
 				<ul className="divide-y rounded-md border">

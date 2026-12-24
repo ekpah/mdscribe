@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const POST = async (request: Request): Promise<Response> => {
 	const session = await getSession(request.headers);
 	if (!session) {
-		return new Response("Bitte melden Sie sich an.", { status: 401 });
+		return new Response("Bitte melde dich an.", { status: 401 });
 	}
 	const form = await request.formData().catch(() => null);
 	const file = form?.get("file");

@@ -15,7 +15,7 @@ export default async function SignInPage() {
 			<div className="w-full max-w-sm rounded-xl border p-6 shadow-xs">
 				<h1 className="mb-1 font-semibold text-lg">MDScribe</h1>
 				<p className="mb-5 text-muted-foreground text-sm">
-					Melden Sie sich mit dem Konto an, das Ihr Admin angelegt hat.
+					Melde dich mit dem Konto an, das dein Admin angelegt hat.
 				</p>
 				<SignInForm />
 			</div>

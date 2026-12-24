@@ -13,10 +13,10 @@ const errorMessage = (status: number) => {
 		return "Dieses Konto ist gesperrt.";
 	}
 	if (status === 429) {
-		return "Zu viele Versuche. Warten Sie einen Moment.";
+		return "Zu viele Versuche. Warte einen Moment.";
 	}
 	return status >= 500
-		? "Der Server antwortet nicht. Versuchen Sie es später noch einmal."
+		? "Der Server antwortet nicht. Versuch es später noch einmal."
 		: "Benutzername oder Passwort stimmen nicht.";
 };
 

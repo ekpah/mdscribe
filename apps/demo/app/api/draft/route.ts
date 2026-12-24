@@ -36,7 +36,7 @@ const requestSchema = z.object({
 export const POST = async (request: Request): Promise<Response> => {
 	const session = await getSession(request.headers);
 	if (!session) {
-		return new Response("Bitte melden Sie sich an.", { status: 401 });
+		return new Response("Bitte melde dich an.", { status: 401 });
 	}
 	const input = requestSchema.safeParse(await request.json().catch(() => null));
 	if (!input.success) {
@@ -51,7 +51,7 @@ export const POST = async (request: Request): Promise<Response> => {
 		return new Response("Die Eingaben sind zu lang.", { status: 413 });
 	}
 	if (!background.trim() && !written.trim() && documentChars === 0) {
-		return new Response("Bitte geben Sie Text ein oder laden Sie ein Dokument hoch.", {
+		return new Response("Bitte gib Text ein oder lade ein Dokument hoch.", {
 			status: 400,
 		});
 	}
