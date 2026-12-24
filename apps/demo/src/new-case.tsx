@@ -36,6 +36,9 @@ const fileState = (entries: DocumentEntry[]) => {
 	return null;
 };
 
+const count = (number: number, one: string, many: string) =>
+	number > 0 && `${number} ${number === 1 ? one : many}`;
+
 /**
  * Starts a new case on the start page. While a case holds text, files or a letter, a line under
  * the button says what is in it and leads back to it, and starting anew asks first.
@@ -61,14 +64,12 @@ export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
 	}
 
 	const summary = [
-		...(background.trim() ? ["Text"] : []),
-		...(entries.length > 0
-			? [`${entries.length} ${entries.length === 1 ? "Datei" : "Dateien"}`]
-			: []),
-		...(Object.keys(letters).length > 0
-			? [`${Object.keys(letters).length} ${Object.keys(letters).length === 1 ? "Brief" : "Briefe"}`]
-			: []),
-	].join(" · ");
+		background.trim() && "Text",
+		count(entries.length, "Datei", "Dateien"),
+		count(Object.keys(letters).length, "Brief", "Briefe"),
+	]
+		.filter(Boolean)
+		.join(" · ");
 	const state = fileState(entries);
 	const Icon = state?.icon ?? CircleCheckIcon;
 	return (

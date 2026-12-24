@@ -19,9 +19,15 @@ import { NewCase } from "./new-case";
 import { useSession } from "./session";
 import { UserMenu } from "./user-menu";
 
-const Brand = () => (
-	<Link className="font-bold text-2xl tracking-tight" href="/">
+export const Wordmark = () => (
+	<span className="font-bold text-2xl tracking-tight">
 		md<span className="text-solarized-blue">scribe</span>
+	</span>
+);
+
+const Brand = () => (
+	<Link href="/">
+		<Wordmark />
 	</Link>
 );
 

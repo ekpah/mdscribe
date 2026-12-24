@@ -1,5 +1,5 @@
 import { SidebarProvider } from "@repo/design-system/components/ui/sidebar";
-import type { CSSProperties } from "react";
+import type { ComponentType, CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 
@@ -11,7 +11,7 @@ import { StartPage } from "./pages/start";
 import { TemplatesPage } from "./pages/templates";
 import { UsersPage } from "./pages/users";
 import { loadSession, SessionContext, useSession } from "./session";
-import type { SessionData } from "./session";
+import type { SessionData, Template } from "./session";
 import { AppSidebar, MobileBar } from "./sidebar";
 
 const NotFound = () => (
@@ -23,10 +23,20 @@ const NotFound = () => (
 	</main>
 );
 
+const TemplateRoute = ({
+	id,
+	page: Page,
+}: {
+	id: string;
+	page: ComponentType<{ template: Template }>;
+}) => {
+	const template = useSession().templates.find((item) => item.id === id);
+	return template ? <Page key={id} template={template} /> : <NotFound />;
+};
+
 /** The page the address names. Pages only admins may open do not exist for anyone else. */
 const Pages = () => {
-	const { templates, user } = useSession();
-	const find = (id: string) => templates.find((template) => template.id === id);
+	const { user } = useSession();
 	return (
 		<Switch>
 			<Route component={StartPage} path="/" />
@@ -42,18 +52,10 @@ const Pages = () => {
 			) : null}
 			{user.isAdmin ? (
 				<Route path="/templates/:id/edit">
-					{({ id }) => {
-						const template = find(id);
-						return template ? <EditPage key={id} template={template} /> : <NotFound />;
-					}}
+					{({ id }) => <TemplateRoute id={id} page={EditPage} />}
 				</Route>
 			) : null}
-			<Route path="/templates/:id">
-				{({ id }) => {
-					const template = find(id);
-					return template ? <LetterPage key={id} template={template} /> : <NotFound />;
-				}}
-			</Route>
+			<Route path="/templates/:id">{({ id }) => <TemplateRoute id={id} page={LetterPage} />}</Route>
 			<Route component={NotFound} />
 		</Switch>
 	);

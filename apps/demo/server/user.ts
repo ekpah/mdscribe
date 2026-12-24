@@ -16,28 +16,17 @@ import { createUser, setPassword } from "./accounts";
 import { createServer } from "./setup";
 
 const askPassword = async (): Promise<string> => {
-	// The terminal echo goes to a muted stream, so the password stays off the screen.
-	let muted = false;
-	const echo = new Writable({
-		write(chunk, encoding, done) {
-			if (!muted) {
-				process.stdout.write(chunk, encoding);
-			}
-			done();
-		},
-	});
 	const terminal = createInterface({
 		input: process.stdin,
-		output: echo,
+		// The echo goes nowhere, so the password stays off the screen.
+		output: new Writable({ write: (_chunk, _encoding, done) => done() }),
 		terminal: process.stdin.isTTY,
 	});
 	// Reading lines from the iterator keeps both answers when they arrive piped at once.
 	const lines = terminal[Symbol.asyncIterator]();
 	const ask = async (prompt: string) => {
 		process.stdout.write(prompt);
-		muted = true;
 		const line = await lines.next();
-		muted = false;
 		process.stdout.write("\n");
 		if (line.done) {
 			throw new Error("Kein Passwort eingegeben.");
@@ -62,12 +51,11 @@ const main = async () => {
 		options: { admin: { type: "boolean" } },
 	});
 	const [command, username] = positionals;
+	if (!username || (command !== "create" && command !== "password")) {
+		throw new Error("Aufruf: create <Benutzername> [--admin] oder password <Benutzername>");
+	}
 	const { auth } = await createServer();
-
 	if (command === "create") {
-		if (!username) {
-			throw new Error("Aufruf: user:create <Benutzername> [--admin]");
-		}
 		const user = await createUser(auth, {
 			admin: Boolean(values.admin),
 			password: await askPassword(),
@@ -76,15 +64,8 @@ const main = async () => {
 		console.info(`${values.admin ? "Admin" : "Nutzer"} ${user.name} angelegt.`);
 		return;
 	}
-	if (command === "password") {
-		if (!username) {
-			throw new Error("Aufruf: user:password <Benutzername>");
-		}
-		await setPassword(auth, username, await askPassword());
-		console.info(`Passwort für ${username} gesetzt; alle Sitzungen sind beendet.`);
-		return;
-	}
-	throw new Error("Befehle: create, password");
+	await setPassword(auth, username, await askPassword());
+	console.info(`Passwort für ${username} gesetzt; alle Sitzungen sind beendet.`);
 };
 
 try {

@@ -20,16 +20,7 @@ import { createUser } from "./accounts";
  * migrations, and the first admin. Nothing here is billing, usage or e-mail.
  */
 
-interface Settings {
-	adminPassword?: string;
-	adminUsername?: string;
-	configPath: string;
-	dataDir: string;
-	secret: string;
-	url: string;
-}
-
-const readSettings = (env: Record<string, string | undefined> = process.env): Settings => {
+const readSettings = (env: Record<string, string | undefined> = process.env) => {
 	const secret = env.BETTER_AUTH_SECRET ?? "";
 	if (secret.length < 32) {
 		throw new Error(
@@ -51,6 +42,8 @@ const readSettings = (env: Record<string, string | undefined> = process.env): Se
 		url,
 	};
 };
+
+type Settings = ReturnType<typeof readSettings>;
 
 const createAuth = (db: Kysely<CoreTables>, settings: Settings) =>
 	betterAuth({

@@ -7,43 +7,41 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
-import { Input } from "@repo/design-system/components/ui/input";
-import { Label } from "@repo/design-system/components/ui/label";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { MIN_PASSWORD_LENGTH } from "../shared";
+import { Field, Form } from "./form";
 import { authClient, useSession } from "./session";
 
-const errorMessage = ({ code, status }: { code?: string; status: number }) => {
-	if (code === "INVALID_PASSWORD") {
-		return "Das aktuelle Passwort stimmt nicht.";
-	}
-	if (status === 429) {
-		return "Zu viele Versuche. Warte einen Moment.";
-	}
-	return "Das Passwort konnte nicht geändert werden.";
-};
-
 /** Users change their own password; whoever forgot it asks an admin. */
-export const PasswordDialog = ({
-	onOpenChange,
-	open,
-}: {
-	onOpenChange: (open: boolean) => void;
-	open: boolean;
-}) => {
+export const PasswordDialog = (props: { onOpenChange: (open: boolean) => void; open: boolean }) => {
 	const { username } = useSession().user;
-	const [error, setError] = useState<string | null>(null);
-	const [pending, setPending] = useState(false);
-
-	const change = (next: boolean) => {
-		setError(null);
-		onOpenChange(next);
+	const close = () => props.onOpenChange(false);
+	const change = async (value: (name: string) => string) => {
+		const newPassword = value("new-password");
+		if (newPassword !== value("repeat-password")) {
+			return "Die neuen Passwörter stimmen nicht überein.";
+		}
+		const { error } = await authClient.changePassword({
+			currentPassword: value("current-password"),
+			newPassword,
+			revokeOtherSessions: true,
+		});
+		if (error?.code === "INVALID_PASSWORD") {
+			return "Das aktuelle Passwort stimmt nicht.";
+		}
+		if (error) {
+			return error.status === 429
+				? "Zu viele Versuche. Warte einen Moment."
+				: "Das Passwort konnte nicht geändert werden.";
+		}
+		close();
+		toast.success("Passwort geändert.");
+		return null;
 	};
 
 	return (
-		<Dialog onOpenChange={change} open={open}>
+		<Dialog {...props}>
 			<DialogContent showCloseButton={false}>
 				<DialogHeader>
 					<DialogTitle>Passwort ändern</DialogTitle>
@@ -51,83 +49,42 @@ export const PasswordDialog = ({
 						Auf allen anderen Geräten wirst du dabei abgemeldet.
 					</DialogDescription>
 				</DialogHeader>
-				<form
-					className="flex flex-col gap-4"
-					onSubmit={async (event) => {
-						event.preventDefault();
-						const form = new FormData(event.currentTarget);
-						const newPassword = String(form.get("new-password"));
-						if (newPassword !== String(form.get("repeat-password"))) {
-							setError("Die neuen Passwörter stimmen nicht überein.");
-							return;
-						}
-						setPending(true);
-						setError(null);
-						const { error: changeError } = await authClient.changePassword({
-							currentPassword: String(form.get("current-password")),
-							newPassword,
-							revokeOtherSessions: true,
-						});
-						setPending(false);
-						if (changeError) {
-							setError(errorMessage(changeError));
-							return;
-						}
-						change(false);
-						toast.success("Passwort geändert.");
-					}}
+				<Form
+					buttons={(pending) => (
+						<DialogFooter>
+							<Button onClick={close} type="button" variant="outline">
+								Abbrechen
+							</Button>
+							<Button disabled={pending} type="submit">
+								Speichern
+							</Button>
+						</DialogFooter>
+					)}
+					onSubmit={change}
 				>
 					{/* Tells password managers which account the new password belongs to. */}
 					<input autoComplete="username" hidden name="username" readOnly value={username} />
-					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="current-password">Aktuelles Passwort</Label>
-						<Input
-							autoComplete="current-password"
-							id="current-password"
-							name="current-password"
-							required
-							type="password"
-						/>
-					</div>
-					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="own-new-password">Neues Passwort</Label>
-						<Input
-							aria-describedby="own-new-password-hint"
-							autoComplete="new-password"
-							id="own-new-password"
-							minLength={MIN_PASSWORD_LENGTH}
-							name="new-password"
-							required
-							type="password"
-						/>
-						<p className="text-muted-foreground text-xs" id="own-new-password-hint">
-							Mindestens {MIN_PASSWORD_LENGTH} Zeichen
-						</p>
-					</div>
-					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="repeat-password">Neues Passwort wiederholen</Label>
-						<Input
-							autoComplete="new-password"
-							id="repeat-password"
-							name="repeat-password"
-							required
-							type="password"
-						/>
-					</div>
-					{error ? (
-						<p className="text-destructive text-sm" role="alert">
-							{error}
-						</p>
-					) : null}
-					<DialogFooter>
-						<Button onClick={() => change(false)} type="button" variant="outline">
-							Abbrechen
-						</Button>
-						<Button disabled={pending} type="submit">
-							Speichern
-						</Button>
-					</DialogFooter>
-				</form>
+					<Field
+						autoComplete="current-password"
+						label="Aktuelles Passwort"
+						name="current-password"
+						type="password"
+					/>
+					<Field
+						autoComplete="new-password"
+						hint={`Mindestens ${MIN_PASSWORD_LENGTH} Zeichen`}
+						label="Neues Passwort"
+						minLength={MIN_PASSWORD_LENGTH}
+						name="new-password"
+						type="password"
+					/>
+					<Field
+						autoComplete="new-password"
+						label="Neues Passwort wiederholen"
+						name="repeat-password"
+						type="password"
+					/>
+				</Form>
 			</DialogContent>
 		</Dialog>
 	);

@@ -1,81 +1,15 @@
 import { Button } from "@repo/design-system/components/ui/button";
-import { Input } from "@repo/design-system/components/ui/input";
-import { Label } from "@repo/design-system/components/ui/label";
-import { useState } from "react";
 
+import { Field, Form } from "../form";
 import nightShift from "../images/nachtdienst.webp";
 import dayShift from "../images/tagdienst.webp";
 import { authClient } from "../session";
 import { isDayShift } from "../shift";
+import { Wordmark } from "../sidebar";
 
-const errorMessage = (status: number) => {
-	if (status === 403) {
-		return "Dieses Konto ist gesperrt.";
-	}
-	if (status === 429) {
-		return "Zu viele Versuche. Warte einen Moment.";
-	}
-	return status >= 500
-		? "Der Server antwortet nicht. Versuch es später noch einmal."
-		: "Benutzername oder Passwort stimmen nicht.";
-};
-
-const SignInForm = ({ onSignedIn }: { onSignedIn: () => Promise<void> }) => {
-	const [error, setError] = useState<string | null>(null);
-	const [pending, setPending] = useState(false);
-
-	return (
-		<form
-			className="flex flex-col gap-4"
-			onSubmit={async (event) => {
-				event.preventDefault();
-				const form = new FormData(event.currentTarget);
-				setPending(true);
-				setError(null);
-				const { error: signInError } = await authClient.signIn.username({
-					username: String(form.get("username")),
-					password: String(form.get("password")),
-				});
-				if (signInError) {
-					setPending(false);
-					setError(errorMessage(signInError.status));
-					return;
-				}
-				await onSignedIn();
-			}}
-		>
-			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="username">Benutzername</Label>
-				<Input
-					autoCapitalize="none"
-					autoComplete="username"
-					id="username"
-					name="username"
-					required
-					spellCheck={false}
-				/>
-			</div>
-			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="password">Passwort</Label>
-				<Input
-					autoComplete="current-password"
-					id="password"
-					name="password"
-					required
-					type="password"
-				/>
-			</div>
-			{error ? (
-				<p className="text-destructive text-sm" role="alert">
-					{error}
-				</p>
-			) : null}
-			<Button disabled={pending} type="submit">
-				{pending ? "Anmelden…" : "Anmelden"}
-			</Button>
-			<p className="text-muted-foreground text-xs">Passwort vergessen? Ein Admin setzt es neu.</p>
-		</form>
-	);
+const ERRORS: Record<number, string> = {
+	403: "Dieses Konto ist gesperrt.",
+	429: "Zu viele Versuche. Warte einen Moment.",
 };
 
 /** A doctor's desk above Würzburg beside the form, by day or by night. */
@@ -90,8 +24,8 @@ export const SignInPage = ({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
 				src={day ? dayShift : nightShift}
 			/>
 			<div className="flex flex-col p-6 lg:p-10">
-				<p className="font-bold text-2xl tracking-tight">
-					md<span className="text-solarized-blue">scribe</span>
+				<p>
+					<Wordmark />
 				</p>
 				<div className="m-auto flex w-full max-w-sm flex-col gap-7 py-8">
 					<div>
@@ -103,7 +37,48 @@ export const SignInPage = ({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
 							Melde dich mit dem Konto an, das dein Admin angelegt hat.
 						</p>
 					</div>
-					<SignInForm onSignedIn={onSignedIn} />
+					<Form
+						buttons={(pending) => (
+							<>
+								<Button disabled={pending} type="submit">
+									{pending ? "Anmelden…" : "Anmelden"}
+								</Button>
+								<p className="text-muted-foreground text-xs">
+									Passwort vergessen? Ein Admin setzt es neu.
+								</p>
+							</>
+						)}
+						onSubmit={async (value) => {
+							const { error } = await authClient.signIn.username({
+								password: value("password"),
+								username: value("username"),
+							});
+							if (!error) {
+								await onSignedIn();
+								return null;
+							}
+							return (
+								ERRORS[error.status] ??
+								(error.status >= 500
+									? "Der Server antwortet nicht. Versuch es später noch einmal."
+									: "Benutzername oder Passwort stimmen nicht.")
+							);
+						}}
+					>
+						<Field
+							autoCapitalize="none"
+							autoComplete="username"
+							label="Benutzername"
+							name="username"
+							spellCheck={false}
+						/>
+						<Field
+							autoComplete="current-password"
+							label="Passwort"
+							name="password"
+							type="password"
+						/>
+					</Form>
 				</div>
 			</div>
 		</main>
