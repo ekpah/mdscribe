@@ -1,9 +1,9 @@
 import { streamText } from "ai";
 import type { LanguageModel, LanguageModelUsage } from "ai";
 
+import type { ExchangeTemplate } from "./exchange";
 import { templateSections } from "./sections";
 import type { TemplateSection } from "./sections";
-import type { TemplateInput } from "./store";
 
 /**
  * Drafting: a template plus the patient context in, a document out. Core's prompt
@@ -39,7 +39,7 @@ export interface DraftInput {
 	patient: PatientContext;
 	/** Rewrite only this section of a letter; its text is the draft, the others are context. Without it, all sections are written. */
 	targetSectionId?: string;
-	template: TemplateInput;
+	template: ExchangeTemplate;
 	/** Defaults to today in German format. */
 	todaysDate?: string;
 }
@@ -106,7 +106,7 @@ Keine Abschnittstitel, keine Vorbemerkungen, kein Text außerhalb der Abschnitte
 const todaysDateDE = (): string =>
 	new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-const renderTemplate = (template: TemplateInput): string => {
+const renderTemplate = (template: ExchangeTemplate): string => {
 	const blocks = [
 		`<content>\n${template.content.replaceAll(ASIDE_SECTION, "").trim()}\n</content>`,
 		hasContent(template.information)

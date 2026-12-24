@@ -2,10 +2,13 @@ import type { Kysely } from "kysely";
 import { Migrator } from "kysely/migration";
 import type { Migration } from "kysely/migration";
 
+import type { ExchangeTemplate } from "../exchange";
+
 /**
- * Core's only storage: the template library. It has no owner or visibility,
- * because Core never knows about users; a host that has users decides who may
- * read or change templates before it calls the store.
+ * `@mdscribe/core/store`: an optional SQLite template library for hosts without their own,
+ * such as the self-hosted demo. Core itself never reads templates from a database; the host
+ * passes them in. The library has no owner or visibility, because Core never knows about
+ * users; a host that has users decides who may read or change templates before it calls it.
  */
 
 interface TemplateTable {
@@ -23,14 +26,7 @@ export interface CoreTables {
 	mdscribe_template: TemplateTable;
 }
 
-export interface TemplateInput {
-	content: string;
-	examples: string[];
-	information: string;
-	title: string;
-}
-
-export interface Template extends TemplateInput {
+export interface Template extends ExchangeTemplate {
 	id: string;
 	updatedAt: Date;
 }
@@ -72,7 +68,7 @@ export const migrateCore = async <Tables>(db: Kysely<Tables>): Promise<void> => 
 	}
 };
 
-const toRow = (input: TemplateInput) => ({
+const toRow = (input: ExchangeTemplate) => ({
 	content: input.content,
 	examples: JSON.stringify(input.examples),
 	information: input.information,
@@ -90,7 +86,7 @@ const toTemplate = (row: TemplateTable): Template => ({
 });
 
 export const createTemplateStore = (db: Kysely<CoreTables>) => ({
-	create: async (input: TemplateInput): Promise<Template> => {
+	create: async (input: ExchangeTemplate): Promise<Template> => {
 		const row = { ...toRow(input), id: crypto.randomUUID() };
 		await db.insertInto("mdscribe_template").values(row).execute();
 		return toTemplate(row);
@@ -123,7 +119,7 @@ export const createTemplateStore = (db: Kysely<CoreTables>) => ({
 	},
 
 	/** The changed template, or null when it does not exist. */
-	update: async (id: string, input: TemplateInput): Promise<Template | null> => {
+	update: async (id: string, input: ExchangeTemplate): Promise<Template | null> => {
 		const values = toRow(input);
 		const result = await db
 			.updateTable("mdscribe_template")
@@ -135,3 +131,5 @@ export const createTemplateStore = (db: Kysely<CoreTables>) => ({
 });
 
 export type TemplateStore = ReturnType<typeof createTemplateStore>;
+
+export { openSqlite } from "./sqlite";

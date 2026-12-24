@@ -1,7 +1,8 @@
 import { join } from "node:path";
 
-import { createTemplateStore, loadConfig, migrateCore, openSqlite } from "@mdscribe/core";
-import type { CoreTables } from "@mdscribe/core";
+import { loadConfig } from "@mdscribe/core";
+import { createTemplateStore, migrateCore, openSqlite } from "@mdscribe/core/store";
+import type { CoreTables } from "@mdscribe/core/store";
 import { documentsPlugin } from "@mdscribe/plugin-documents";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";

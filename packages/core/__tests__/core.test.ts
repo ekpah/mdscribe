@@ -7,18 +7,16 @@ import {
 	composeDraftPrompt,
 	splitSectionOutput,
 	templateSections,
-	createTemplateStore,
 	draft,
-	migrateCore,
-	openSqlite,
 	parseConfig,
 	parseExchange,
 	pluginSettings,
 	resolveModel,
 	serializeTemplate,
 } from "../index";
-import type { CoreTables } from "../index";
 import { letterParts } from "../sections";
+import { createTemplateStore, migrateCore, openSqlite } from "../store";
+import type { CoreTables } from "../store";
 
 const baseConfig = {
 	model: "klinik/medgemma-2",
