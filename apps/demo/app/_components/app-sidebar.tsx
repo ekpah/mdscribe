@@ -13,11 +13,12 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@repo/design-system/components/ui/sidebar";
-import { LayoutDashboardIcon, PlusIcon, SearchIcon, ZapIcon } from "lucide-react";
+import { PlusIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { NewCase } from "./new-case";
 import { UserMenu } from "./user-menu";
 
 const Brand = () => (
@@ -34,7 +35,7 @@ export const MobileBar = () => (
 	</header>
 );
 
-/** The template list with search, and the user's menu at the bottom. */
+/** The current case, the template list with search, and the user's menu at the bottom. */
 export const AppSidebar = ({
 	isAdmin,
 	minPasswordLength,
@@ -53,35 +54,14 @@ export const AppSidebar = ({
 	const close = () => setOpenMobile(false);
 	const query = search.trim().toLocaleLowerCase("de");
 	const shown = templates.filter(({ title }) => title.toLocaleLowerCase("de").includes(query));
-	// Switching templates inside AI Scribe stays in AI Scribe.
-	const section = pathname.startsWith("/aiscribe") ? "/aiscribe" : "/templates";
+	// A template opens with the case in AI Scribe; the library's pages stay among themselves.
+	const section = pathname.startsWith("/templates") ? "/templates" : "/aiscribe";
 
 	return (
 		<Sidebar>
 			<SidebarHeader className="gap-3 p-3">
 				<Brand />
-				<SidebarMenu>
-					<SidebarMenuItem>
-						<SidebarMenuButton
-							isActive={pathname === "/"}
-							onClick={close}
-							render={<Link href="/" />}
-						>
-							<LayoutDashboardIcon />
-							Übersicht
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-					<SidebarMenuItem>
-						<SidebarMenuButton
-							isActive={section === "/aiscribe"}
-							onClick={close}
-							render={<Link href="/aiscribe" />}
-						>
-							<ZapIcon />
-							AI Scribe
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-				</SidebarMenu>
+				<NewCase onNavigate={close} />
 				<div className="flex h-7 items-center justify-between pl-2">
 					<Link
 						className="font-medium text-sm hover:text-solarized-blue"

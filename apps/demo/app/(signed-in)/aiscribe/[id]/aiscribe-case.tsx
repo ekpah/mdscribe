@@ -1,25 +1,13 @@
 "use client";
 
 import type { TemplateSection } from "@mdscribe/core/sections";
-import type { ReadDocument } from "@mdscribe/plugin-documents";
-import { DocumentsPanel } from "@mdscribe/plugin-documents/ui";
-import type { DocumentEntry } from "@mdscribe/plugin-documents/ui";
 import { AiscribeEditor } from "@mdscribe/ui";
 import type { DraftRequest, TemplateLink } from "@mdscribe/ui";
 import { Paperclip } from "lucide-react";
-import { useState } from "react";
 
-const readOnServer = async (file: File): Promise<ReadDocument> => {
-	const body = new FormData();
-	body.append("file", file);
-	const response = await fetch("/api/documents", { body, method: "POST" });
-	if (!response.ok) {
-		throw new Error(await response.text());
-	}
-	return (await response.json()) as ReadDocument;
-};
+import { CaseFiles, useCase } from "@/app/_components/case";
 
-/** AI Scribe with the documents plugin's tab; drafts come from `/api/draft`. */
+/** AI Scribe for the current case, with the documents plugin's tab; drafts come from `/api/draft`. */
 export const AiscribeCase = ({
 	maxFileMegabytes,
 	sections,
@@ -31,16 +19,18 @@ export const AiscribeCase = ({
 	template: TemplateLink & { content: string };
 	templates: TemplateLink[];
 }) => {
-	const [entries, setEntries] = useState<DocumentEntry[]>([]);
+	const { background, entries, setBackground } = useCase();
 	const documents = entries.flatMap((entry) => (entry.document ? [entry.document] : []));
 	// Photos wait until they are turned upright and their OCR is started, as in MDScribe.
 	const unaligned = entries.some((entry) => entry.status === "awaiting-alignment");
 
 	return (
 		<AiscribeEditor
+			background={background}
 			blocked={unaligned ? "Erst die Fotos ausrichten und ihre OCR starten" : undefined}
 			busy={entries.some((entry) => entry.status === "pending")}
 			hasSources={documents.length > 0}
+			onBackgroundChange={setBackground}
 			panels={[
 				{
 					description: "Vorbefunde, Briefe oder Fotos von Befunden zum aktuellen Fall.",
@@ -48,14 +38,7 @@ export const AiscribeCase = ({
 					icon: <Paperclip aria-hidden className="size-4" />,
 					id: "files",
 					label: "Dateien hinzufügen",
-					panel: (
-						<DocumentsPanel
-							entries={entries}
-							maxFileMegabytes={maxFileMegabytes}
-							onChange={setEntries}
-							read={readOnServer}
-						/>
-					),
+					panel: <CaseFiles maxFileMegabytes={maxFileMegabytes} />,
 					title: "Dateien",
 				},
 			]}

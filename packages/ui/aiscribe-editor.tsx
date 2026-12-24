@@ -43,24 +43,29 @@ const answerSections = (answer: string, target?: string): Record<string, string>
  * AI Scribe for one template, laid out like MDScribe's: the document on the left, one
  * editor per part of a letter, and the Quellen box on the right. "Brief generieren"
  * drafts every part, ✨ drafts one; drafts arrive as proposals to accept or reject.
- * The case lives only in this page; reloading it starts a new case.
+ * The document lives only in this page; the host keeps the sources, so they can outlast it.
  */
 export const AiscribeEditor = ({
+	background,
 	blocked,
 	busy = false,
 	hasSources = false,
+	onBackgroundChange,
 	panels = NO_PANELS,
 	requestDraft,
 	sections,
 	template,
 	templates,
 }: {
+	/** The Hintergrundinformationen. */
+	background: string;
 	/** Why drafting must wait, such as photos that are not upright yet. */
 	blocked?: string;
 	/** A source is still being read; drafting waits and shows a spinner. */
 	busy?: boolean;
 	/** Whether the plugin panels hold anything to draft from. */
 	hasSources?: boolean;
+	onBackgroundChange: (background: string) => void;
 	/** The context plugins' tabs in the Quellen box. */
 	panels?: SourcePanel[];
 	/** Starts a draft, such as by posting to the host's route that calls Core's `draft`; streams text. */
@@ -77,7 +82,6 @@ export const AiscribeEditor = ({
 		: sections;
 	const [values, setValues] = useState<Record<string, string>>({});
 	const [proposals, setProposals] = useState<Record<string, string>>({});
-	const [background, setBackground] = useState("");
 	const [running, setRunning] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
 	const abort = useRef<AbortController | null>(null);
@@ -268,7 +272,7 @@ export const AiscribeEditor = ({
 							KI-Modell dieser Installation.
 						</>
 					}
-					onBackgroundChange={setBackground}
+					onBackgroundChange={onBackgroundChange}
 					onSubmit={() => generate()}
 					panels={panels}
 				/>

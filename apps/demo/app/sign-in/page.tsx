@@ -1,7 +1,7 @@
-import { Libre_Baskerville } from "next/font/google";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 
+import { serif } from "@/app/_components/serif";
 import { getSession } from "@/lib/session";
 import { isDayShift } from "@/lib/shift";
 
@@ -10,14 +10,6 @@ import { SignInForm } from "./sign-in-form";
 import dayShift from "./tagdienst.webp";
 
 export const dynamic = "force-dynamic";
-
-// Bundled at build time like Inter, so the page loads nothing from outside.
-const serif = Libre_Baskerville({
-	display: "swap",
-	style: "italic",
-	subsets: ["latin"],
-	weight: "400",
-});
 
 /** A doctor's desk above Würzburg beside the form, by day or by night. */
 export default async function SignInPage() {

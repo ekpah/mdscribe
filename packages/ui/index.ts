@@ -1,13 +1,11 @@
 /**
- * The screens of MDScribe as React components: the dashboard, the template library and
- * pages, AI Scribe, and the inline inputs that fill a template in its text. They know
- * neither users, nor a server, nor a framework: the host decides who may see a page,
- * passes in the data and the calls that save templates or request a draft, and may route
+ * The screens of MDScribe as React components: the template library and pages, AI Scribe,
+ * and the inline inputs that fill a template in its text. They know neither users, nor a
+ * server, nor a framework: the host decides who may see a page, passes in the data and the calls that save templates or request a draft, and may route
  * the links between pages through `NavigationProvider` (`@mdscribe/ui/next` for Next.js).
  */
 export { AiscribeEditor } from "./aiscribe-editor";
 export type { DraftRequest } from "./aiscribe-editor";
-export { Dashboard } from "./dashboard";
 export { ImportTemplates } from "./import-templates";
 export type { ImportResult } from "./import-templates";
 export { TemplateLibraryActions } from "./library-actions";
