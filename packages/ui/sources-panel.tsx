@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
 import { Textarea } from "@repo/design-system/components/ui/textarea";
+import { cn } from "@repo/design-system/lib/utils";
 import { FileText, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -14,42 +14,46 @@ export interface SourcePanel {
 	filled: boolean;
 	icon: ReactNode;
 	id: string;
-	/** The tab's label for screen readers and its tooltip. */
-	label: string;
 	/** The panel itself, such as the plugin's upload list. */
 	panel: ReactNode;
+	/** The panel's title, also its tab's label. */
 	title: string;
 }
 
 const BACKGROUND = "background";
 
+// A labelled tab: an icon alone did not read as a tab, and the open one looked inactive.
 const SourceTab = ({
 	active,
 	filled,
 	icon,
-	label,
 	onClick,
+	title,
 }: {
 	active: boolean;
 	filled: boolean;
 	icon: ReactNode;
-	label: string;
 	onClick: () => void;
+	title: string;
 }) => (
-	<Button
-		aria-label={label}
-		aria-pressed={active}
-		className="relative shrink-0"
+	<button
+		aria-selected={active}
+		className={cn(
+			"relative flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 font-medium text-xs transition-colors",
+			active
+				? "bg-background text-foreground shadow-sm"
+				: "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+		)}
 		onClick={onClick}
-		size="icon"
-		title={label}
-		variant={active || filled ? "secondary" : "outline"}
+		role="tab"
+		type="button"
 	>
 		{icon}
+		{title}
 		{filled ? (
-			<span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-solarized-green" />
+			<span aria-label="enthält Angaben" className="size-1.5 rounded-full bg-solarized-green" />
 		) : null}
-	</Button>
+	</button>
 );
 
 /**
@@ -75,23 +79,25 @@ export const SourcesPanel = ({
 		<section aria-label="Quellen" className="flex flex-col lg:min-h-0 lg:flex-1">
 			<div className="flex min-w-0 items-center gap-2 rounded-t-lg border border-solarized-blue/20 bg-solarized-blue/5 px-3 py-2">
 				<span className="mr-auto font-medium text-foreground text-xs">Quellen</span>
-				{panels.map((candidate) => (
+				<div className="flex flex-wrap gap-1 rounded-lg bg-solarized-blue/10 p-0.5" role="tablist">
 					<SourceTab
-						active={active === candidate.id}
-						filled={candidate.filled}
-						icon={candidate.icon}
-						key={candidate.id}
-						label={candidate.label}
-						onClick={() => setActive(candidate.id)}
+						active={!panel}
+						filled={Boolean(background.trim())}
+						icon={<FileText aria-hidden className="size-3.5" />}
+						onClick={() => setActive(BACKGROUND)}
+						title="Hintergrund"
 					/>
-				))}
-				<SourceTab
-					active={!panel}
-					filled={Boolean(background.trim())}
-					icon={<FileText aria-hidden className="size-4" />}
-					label="Hintergrundinformationen öffnen"
-					onClick={() => setActive(BACKGROUND)}
-				/>
+					{panels.map((candidate) => (
+						<SourceTab
+							active={active === candidate.id}
+							filled={candidate.filled}
+							icon={candidate.icon}
+							key={candidate.id}
+							onClick={() => setActive(candidate.id)}
+							title={candidate.title}
+						/>
+					))}
+				</div>
 			</div>
 			<div className="flex items-center gap-1.5 border-x border-b border-solarized-yellow/30 bg-solarized-yellow/10 px-3 py-1.5 text-foreground text-xs">
 				<TriangleAlert aria-hidden className="size-3.5 shrink-0 text-solarized-yellow" />

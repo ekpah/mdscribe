@@ -43,9 +43,8 @@ export const TemplateCase = ({
 				{
 					description: "Vorbefunde, Briefe oder Fotos von Befunden zum aktuellen Fall.",
 					filled: entries.length > 0,
-					icon: <Paperclip aria-hidden className="size-4" />,
+					icon: <Paperclip aria-hidden className="size-3.5" />,
 					id: "files",
-					label: "Dateien hinzufügen",
 					panel: <CaseFiles maxFileMegabytes={maxFileMegabytes} />,
 					title: "Dateien",
 				},
