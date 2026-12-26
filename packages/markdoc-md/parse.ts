@@ -9,6 +9,7 @@ export type {
 	CaseInputTagType,
 	InfoInputTagType,
 	InputTagType,
+	ListInputTagType,
 	MarkdocTemplateAnalysis,
 	ScoreInputTagType,
 	SwitchInputTagType,

@@ -5,7 +5,7 @@ import { markdocConfig as config } from "../markdoc-config";
 import { getFormulaVariables } from "./formula";
 import type { BranchVisibility, SwitchSelection } from "./switch-selection";
 import type { VariableContract } from "./validate-markdoc-tag-contracts";
-import { buildVariableContracts } from "./validate-markdoc-tag-contracts";
+import { buildVariableContracts, toScopedName } from "./validate-markdoc-tag-contracts";
 import type { MarkdocTemplateDiagnostic } from "./validate-markdoc-template";
 import { validateMarkdocTemplateAst } from "./validate-markdoc-template";
 
@@ -16,7 +16,8 @@ export type InputTagType =
 	| InfoInputTagType
 	| SwitchInputTagType
 	| CaseInputTagType
-	| CalcInputTagType;
+	| CalcInputTagType
+	| ListInputTagType;
 
 export interface BaseInputTag {
 	$$mdtype?: "Tag";
@@ -98,12 +99,29 @@ export type CalcInputTagType = BaseInputTag & {
 	};
 };
 
+/**
+ * Represents a list whose content repeats once per entry. Its children are
+ * the inputs of one entry, named by their field (`groesse`, not
+ * `polypen.groesse`); they never mix with the template's other inputs.
+ * @example
+ * {% list "polypen" label="Polyp" %}- {% info "groesse" type="number" /%} mm{% /list %}
+ */
+export type ListInputTagType = BaseInputTag & {
+	name: "List";
+	attributes: {
+		primary: string;
+		label?: string;
+		description?: string;
+		source?: string;
+	};
+};
+
 /** @deprecated Use CalcInputTagType. */
 export type ScoreInputTagType = CalcInputTagType;
 
 // Constants for better performance
-const VALID_TAG_NAMES = new Set(["Calc", "Info", "Case", "Switch", "Condition"]);
-type ValidTagName = "Calc" | "Info" | "Case" | "Switch" | "Condition";
+const VALID_TAG_NAMES = new Set(["Calc", "Info", "Case", "Switch", "Condition", "List"]);
+type ValidTagName = "Calc" | "Info" | "Case" | "Switch" | "Condition" | "List";
 interface NodeContext {
 	path: string;
 	type: ValidTagName;
@@ -165,6 +183,9 @@ const toTagKey = (node: MarkdocTagNode, parentContext?: NodeContext): string => 
 		}
 		case "Condition": {
 			return `Condition:${parentContext?.path ?? "root"}`;
+		}
+		case "List": {
+			return primary ? `List:${primary}` : `List:${parentContext?.path ?? "root"}`;
 		}
 		case "Case": {
 			return `Case:${parentContext?.path ?? "root"}:${toCaseKey(node.attributes)}`;
@@ -425,7 +446,7 @@ const toCalcTag = (node: MarkdocTagNode, children: InputTagType[]): CalcInputTag
 	}) as CalcInputTagType;
 
 const tagBuilders: Record<
-	Exclude<ValidTagName, "Condition">,
+	Exclude<ValidTagName, "Condition" | "List">,
 	(node: MarkdocTagNode, children: InputTagType[]) => InputTagType
 > = {
 	Case: toCaseTag,
@@ -505,6 +526,35 @@ const toConditionInputs = (
 	return fields;
 };
 
+/**
+ * A list contributes one input whose children are the inputs of one entry,
+ * collected, completed and deduplicated in their own scope. A repeated mention
+ * of the same list declares nothing new.
+ */
+const toListInputs = (
+	node: MarkdocTagNode,
+	tagMap: Map<string, InputTagType>,
+	parentContext?: NodeContext,
+): InputTagType[] => {
+	const tagKey = toTagKey(node, parentContext);
+	if (tagMap.has(tagKey)) {
+		return [];
+	}
+	const children = Array.isArray(node.children) ? node.children : [node.children ?? []];
+	const list: ListInputTagType = {
+		attributes: {
+			description: toKeyPart(node.attributes.description) || undefined,
+			label: toKeyPart(node.attributes.label) || undefined,
+			primary: toKeyPart(node.attributes.primary),
+			source: toKeyPart(node.attributes.source) || undefined,
+		},
+		children: parseScopeToInputs(children as RenderableTreeNode[]),
+		name: "List",
+	};
+	tagMap.set(tagKey, list);
+	return [list];
+};
+
 const processMarkdocTagNode = (
 	node: MarkdocTagNode,
 	tagMap: Map<string, InputTagType>,
@@ -513,6 +563,9 @@ const processMarkdocTagNode = (
 ): InputTagType[] => {
 	if (node.name === "Condition") {
 		return toConditionInputs(node, processNode, parentContext);
+	}
+	if (node.name === "List") {
+		return toListInputs(node, tagMap, parentContext);
 	}
 	// Switches are categorical; numeric or multi-field switches are invalid and declare nothing.
 	if (
@@ -641,6 +694,9 @@ const collectSelectors = (inputs: InputTagType[]): Map<string, SwitchInputTagTyp
 			}
 			selectors.set(input.attributes.primary, selector);
 		}
+		if (input.name === "List") {
+			return;
+		}
 		for (const child of input.children ?? []) {
 			visit(child);
 		}
@@ -651,9 +707,13 @@ const collectSelectors = (inputs: InputTagType[]): Map<string, SwitchInputTagTyp
 	return selectors;
 };
 
-const parseTagsToInputs = ({ nodes }: { nodes: RenderableTreeNode }) => {
+/**
+ * The inputs of one scope: the whole template, or one entry of a list. Lists
+ * are complete on their own, so completion and selectors stop at them.
+ */
+function parseScopeToInputs(nodes: RenderableTreeNode[]): InputTagType[] {
 	const tagMap = new Map<string, InputTagType>();
-	const inputs = processNodeToInputTags(nodes, tagMap);
+	const inputs = nodes.flatMap((node) => processNodeToInputTags(node, tagMap));
 	const selectors = collectSelectors(inputs);
 	const complete = (input: InputTagType) => {
 		if (input.name === "Calc") {
@@ -677,6 +737,9 @@ const parseTagsToInputs = ({ nodes }: { nodes: RenderableTreeNode }) => {
 				}
 			}
 		}
+		if (input.name === "List") {
+			return;
+		}
 		for (const child of input.children ?? []) {
 			complete(child);
 		}
@@ -685,15 +748,18 @@ const parseTagsToInputs = ({ nodes }: { nodes: RenderableTreeNode }) => {
 		complete(input);
 	}
 	return deduplicateVariableInputs(inputs);
-};
+}
+
+const parseTagsToInputs = ({ nodes }: { nodes: RenderableTreeNode }) => parseScopeToInputs([nodes]);
 
 const applyFieldContracts = (
 	inputs: InputTagType[],
 	contracts: Map<string, VariableContract>,
+	list?: string,
 ): InputTagType[] => {
 	for (const input of inputs) {
 		if (input.name !== "Case") {
-			const contract = contracts.get(input.attributes.primary);
+			const contract = contracts.get(toScopedName(list, input.attributes.primary));
 			if (contract) {
 				for (const key of ["unit", "description", "label", "source"] as const) {
 					if (contract[key] !== undefined) {
@@ -702,7 +768,9 @@ const applyFieldContracts = (
 				}
 			}
 		}
-		applyFieldContracts(input.children ?? [], contracts);
+		// A list's children are fields of its entries.
+		const scope = input.name === "List" ? input.attributes.primary : list;
+		applyFieldContracts(input.children ?? [], contracts, scope);
 	}
 	return inputs;
 };

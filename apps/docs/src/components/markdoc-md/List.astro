@@ -1,0 +1,36 @@
+---
+/**
+ * A filled `list` in a rendered preview: the yellow band MDScribe draws around
+ * a list's entries, with "+ label" at its end. Put one `ListEntry` per entry
+ * inside. `inline` keeps the band in the running sentence.
+ */
+import { cn } from "@/lib/cn";
+
+interface Props {
+	/** The name of one entry, shown as "+ label". */
+	label?: string;
+	/** The list stands inside a sentence. */
+	inline?: boolean;
+}
+
+const { label, inline = false } = Astro.props;
+const Tag = inline ? "span" : "div";
+---
+
+<Tag
+	class={cn(
+		"rounded-sm ring-1 ring-inset [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+		"bg-yellow-400/15 ring-yellow-500/35",
+		inline ? "inline px-1 py-px" : "my-1 block py-1 ps-7 pe-2 [&_ul]:my-0",
+	)}
+	data-slot="markdoc-md-list"
+>
+	<slot />
+	{
+		label && (
+			<span class={cn("text-xs whitespace-nowrap text-yellow-800 dark:text-yellow-200", inline ? "ms-1" : "mt-1 block")}>
+				+ {label}
+			</span>
+		)
+	}
+</Tag>

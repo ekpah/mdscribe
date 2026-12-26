@@ -174,7 +174,7 @@ describe("public integration APIs", () => {
 			`{% condition primary="age" %}{% case lt=18 %}minor{% /case %}{% case default=true %}adult{% /case %}{% /condition %}`,
 			`{% calc primary="bmi" formula="[weight] / [height]" round=1 /%}`,
 		].join(" ");
-		const changes: [string, VariableValue][] = [];
+		const changes: [string, unknown][] = [];
 		const html = renderToStaticMarkup(
 			<DynamicMarkdocRenderer
 				components={inline}

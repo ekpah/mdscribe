@@ -12,7 +12,10 @@ const visitInputs = (
 ): void => {
 	for (const input of inputs) {
 		visit(input);
-		visitInputs(input.children ?? [], visit);
+		// A list's entries resolve their own calculations, once per entry.
+		if (input.name !== "List") {
+			visitInputs(input.children ?? [], visit);
+		}
 	}
 };
 

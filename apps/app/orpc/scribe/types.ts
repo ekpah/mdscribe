@@ -58,11 +58,16 @@ export interface InputField {
 		components: string[];
 		formula: string;
 	};
+	/** For a list field: the fields of one entry. */
+	columns?: InputField[];
 	description?: string;
 	options?: string[];
 	unit?: string;
-	type?: "string" | "number" | "date" | "switch" | "boolean";
+	type?: "string" | "number" | "date" | "switch" | "boolean" | "list";
 }
+
+/** One entry of a list value: its fields by label. */
+export type FillInputListEntry = Record<string, string | number | boolean | null>;
 
 /**
  * Payload for the general input-fill handler.
@@ -78,7 +83,9 @@ export interface FillInputsInputPayload {
 
 interface FillInputSuggestion {
 	citations?: CitationRequest[];
-	value: boolean | number | string;
+	/** For a list value: the sources of each entry, in order. */
+	entryCitations?: CitationRequest[][];
+	value: boolean | number | string | FillInputListEntry[];
 }
 
 export interface FillInputsResult {

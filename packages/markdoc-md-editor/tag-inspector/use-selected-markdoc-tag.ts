@@ -19,6 +19,7 @@ export type MarkdocTagKind =
 	| "conditionTag"
 	| "detailsTag"
 	| "infoTag"
+	| "listTag"
 	| "switchTag";
 
 export interface SelectedMarkdocTag {
@@ -40,6 +41,7 @@ const MARKDOC_TAG_NODE_NAMES = new Set<MarkdocTagKind>([
 	"conditionTag",
 	"detailsTag",
 	"infoTag",
+	"listTag",
 	"switchTag",
 ]);
 
@@ -56,6 +58,8 @@ const SHARED_ATTRIBUTES: Record<MarkdocTagKind, ReadonlySet<string>> = {
 	// state are local to each occurrence.
 	detailsTag: new Set(),
 	infoTag: new Set(["description", "label", "primary", "source", "type", "unit"]),
+	// A list's entry fields are its own; nothing is shared with other tags.
+	listTag: new Set(),
 	switchTag: new Set(["description", "primary", "source", "type", "unit"]),
 };
 

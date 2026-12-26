@@ -219,7 +219,10 @@ export const InputPreviewSection = ({
 						<div className="mb-3 flex flex-wrap items-center gap-2">{previewToolbar}</div>
 					) : null}
 					{/* Scroll padding keeps a focused field clear of the docked field bar. */}
-					<div className="min-h-0 flex-1 scroll-pt-14 overflow-y-auto overscroll-none">
+					<div
+						className="min-h-0 flex-1 scroll-pt-14 overflow-y-auto overscroll-none"
+						data-inline-scroll
+					>
 						{preview(values, handleCitationsSelect, inlineFields, fields)}
 					</div>
 				</div>

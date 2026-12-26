@@ -15,6 +15,7 @@ import { DetailsTag } from "./editorNodes/detailsTag/details-tag";
 import type { DetailsTagAttrs } from "./editorNodes/detailsTag/details-tag";
 import { InfoTag } from "./editorNodes/infoTag/info-tag";
 import type { InfoTagAttrs } from "./editorNodes/infoTag/info-tag";
+import { ListTag } from "./editorNodes/listTag/list-tag";
 import { SwitchTag } from "./editorNodes/switchTag/switch-tag";
 import type { SwitchTagAttrs } from "./editorNodes/switchTag/switch-tag";
 import { TagGapCaret } from "./tag-gap-caret";
@@ -74,6 +75,7 @@ interface MarkdocExtensionOptions {
  * - CalcTag: Displays values calculated from formulas
  * - SwitchTag: Creates conditional switch statements
  * - DetailsTag: Collapsible section with an optional label
+ * - ListTag: Content repeated once per list entry
  */
 export const MarkdocMD = Extension.create<MarkdocExtensionOptions>({
 	addKeyboardShortcuts() {
@@ -84,7 +86,7 @@ export const MarkdocMD = Extension.create<MarkdocExtensionOptions>({
 	},
 
 	addExtensions() {
-		const extensions: AnyExtension[] = [CiteMark, ConditionTag];
+		const extensions: AnyExtension[] = [CiteMark, ConditionTag, ListTag];
 
 		if (this.options.caseTag !== false) {
 			extensions.push(CaseTag.configure(this.options.caseTag));

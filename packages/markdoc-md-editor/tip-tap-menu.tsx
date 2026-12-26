@@ -224,6 +224,23 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
 				.command(selectInsertedInlineTag)
 				.run();
 		},
+		handleInsertListTag() {
+			// Marked text becomes the format of one entry, tags included.
+			const { from, to } = editor.state.selection;
+			const blocks = toBlockContent(editor.state.doc.slice(from, to).content);
+			const content = blocks.length
+				? getHTMLFromFragment(
+						Fragment.fromArray(blocks.map((block) => editor.schema.nodeFromJSON(block))),
+						editor.schema,
+					)
+				: "<p>…</p>";
+			editor
+				.chain()
+				.focus()
+				.insertContent({ attrs: { content, primary: "..." }, type: "listTag" })
+				.command(selectInsertedInlineTag)
+				.run();
+		},
 		handleInsertSwitchTag() {
 			const firstCase = getFirstCaseFromSelection(editor);
 			editor
@@ -502,6 +519,17 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
 					variant="ghost"
 				>
 					<span>Details</span>
+				</Button>
+				<Button
+					className={cn(tagButtonClassName, "bg-solarized-yellow hover:bg-solarized-yellow/90")}
+					disabled={tableState?.active}
+					onClick={handlers.handleInsertListTag}
+					size="sm"
+					title="Liste: Format eines Eintrags, das sich pro Eintrag wiederholt"
+					type="button"
+					variant="ghost"
+				>
+					<span>Liste</span>
 				</Button>
 				{getMarkdocEditorPlugins().map(({ Toolbar }, index) =>
 					Toolbar ? (

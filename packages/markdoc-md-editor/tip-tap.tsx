@@ -43,7 +43,7 @@ import type { SwitchCase } from "./tiptap-extension/editorNodes/switchTag/switch
 import { NativeTable } from "./tiptap-extension/native-table";
 
 /** Tags whose cases expand inline as tabs with nested case editors. */
-const BRANCHING_TAG_NAMES = new Set(["conditionTag", "switchTag"]);
+const BRANCHING_TAG_NAMES = new Set(["conditionTag", "listTag", "switchTag"]);
 
 /** Marks automatic normalization of loaded content, which is kept out of undo history. */
 const NORMALIZATION_META = "markdoc-normalization";
@@ -51,12 +51,12 @@ const NORMALIZATION_META = "markdoc-normalization";
 /** Tags pasted as Markdoc text become editor tags, including the tags plugins add. */
 const markdocInputTagPattern = () =>
 	new RegExp(
-		String.raw`\{%\s*(?:${["calc", "condition", "details", "info", "score", "switch", "table", ...getPluginTagNames()].join("|")})\b`,
+		String.raw`\{%\s*(?:${["calc", "condition", "details", "info", "list", "score", "switch", "table", ...getPluginTagNames()].join("|")})\b`,
 		"iu",
 	);
 const tiptapInputElementPattern = () =>
 	new RegExp(
-		String.raw`<(?:${["Calc", "Condition", "Details", "Info", "Score", "Switch", "table", ...getPluginRenderNames()].join("|")})\b`,
+		String.raw`<(?:${["Calc", "Condition", "Details", "Info", "List", "Score", "Switch", "table", ...getPluginRenderNames()].join("|")})\b`,
 		"iu",
 	);
 
@@ -339,6 +339,8 @@ export default function TipTap({
 		selector: ({ editor: current }) =>
 			openSwitch ? current?.state.doc.nodeAt(openSwitch.pos) : null,
 	});
+	const isList = switchNode?.type.name === "listTag";
+	const listContent = isList ? String(switchNode.attrs.content ?? "") : "";
 	const cases = (switchNode?.attrs.cases ?? []) as SwitchCase[];
 	const isCondition = switchNode?.type.name === "conditionTag";
 	// Array conditions label each case by its compared fields.
@@ -405,8 +407,12 @@ export default function TipTap({
 					return;
 				}
 				inspectEditor(editor);
-				// Switches and conditions expand their cases inline as tabs.
-				if (chip.dataset.type === "markdoc-switch" || chip.dataset.type === "markdoc-condition") {
+				// Switches and conditions expand their cases inline as tabs, a list its entry format.
+				if (
+					chip.dataset.type === "markdoc-switch" ||
+					chip.dataset.type === "markdoc-condition" ||
+					chip.dataset.type === "markdoc-list"
+				) {
 					// The chip selects its node on mousedown; keyboard clicks select on click.
 					const wrapper = chip.closest("[data-node-view-wrapper]");
 					if (!wrapper) {
@@ -427,7 +433,7 @@ export default function TipTap({
 						<div
 							className={cn(
 								"not-prose relative flex w-full flex-col overflow-hidden rounded-md rounded-tl-none border whitespace-normal leading-normal",
-								TAG_COLORS[isCondition ? "cyan" : "green"].surface,
+								TAG_COLORS[isList ? "yellow" : isCondition ? "cyan" : "green"].surface,
 							)}
 							data-testid="switch-content-editor"
 						>
@@ -439,7 +445,22 @@ export default function TipTap({
 							>
 								Zuklappen
 							</Button>
-							{activeCase ? (
+							{isList ? (
+								<div>
+									<p className="border-b p-2 pr-24 text-muted-foreground text-xs leading-6">
+										Format eines Eintrags; es wiederholt sich pro Eintrag.
+									</p>
+									<TipTap
+										autofocus={false}
+										note={toMarkdoc(listContent)}
+										onInspectEditor={inspectEditor}
+										rootEditor={rootEditor ?? editor}
+										setContent={(_content, html, update) =>
+											updateMarkdocTagAttributes(editor, openSwitch.pos, { content: html }, update)
+										}
+									/>
+								</div>
+							) : activeCase ? (
 								<Tabs
 									className="min-h-0 flex-1 gap-0"
 									value={caseIndex}

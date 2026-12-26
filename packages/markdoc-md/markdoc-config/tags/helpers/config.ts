@@ -214,6 +214,29 @@ const tags: NonNullable<Config["tags"]> = {
 		render: "Info",
 		selfClosing: true,
 	},
+	// Repeats its content once per entry of a list variable. Tags inside read
+	// and write the entry's fields; nested lists are invalid.
+	list: {
+		attributes: {
+			description: { required: false, type: String },
+			// Text between two entries, written as is; nothing follows the last one.
+			join: { required: false, type: String },
+			// Name of one entry, e.g. "Polyp"; used by editors, not by the text.
+			label: { required: false, type: String },
+			primary: { required: true, type: String },
+			source: { required: false, type: String },
+		},
+		render: "List",
+		selfClosing: false,
+		// Renderers frame a list inside a sentence differently from one around blocks.
+		transform(node: Node, config: Config) {
+			return new Markdoc.Tag(
+				"List",
+				{ ...node.transformAttributes(config), ...(node.inline ? { inline: true } : {}) },
+				node.transformChildren(config),
+			);
+		},
+	},
 	// Legacy alias. Both syntaxes transform to the canonical Calc component.
 	score: calcTag,
 	switch: {

@@ -1,6 +1,6 @@
 /**
  * Converts Markdoc tags to HTML format using custom elements that can be used with Tiptap.
- * Supports cite, details, info, switch, and case tags.
+ * Supports cite, details, info, list, switch, and case tags.
  */
 
 import { serializeCiteCitations } from "../citations/cite-attributes";
@@ -159,8 +159,9 @@ const decodeAttributeValue = (value: string | null): string | null => {
 
 let convertHtmlFragmentToMarkdoc = (htmlFragment: string): string => htmlFragment;
 
-/** Details and tables are block tags and must begin on their own line. */
-const containsBlockTag = (content: string): boolean => /\{% (?:details|table)\b/u.test(content);
+/** Details, tables and lists in block form must begin on their own line. */
+const containsBlockTag = (content: string): boolean =>
+	/\{% (?:details|table)\b|\{% list\b[^%]*%\}\n/u.test(content);
 
 /**
  * A case containing block content needs the switch or condition delimiters on
@@ -253,6 +254,23 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 		// line keeps consecutive closing tags off each other's lines; the parent
 		// drops it when the next block continues the section's line flow.
 		return `{% details${summaryAttribute}${openAttribute} %}\n${innerContent}{% /details %}\n\n`;
+	},
+	list: (element, innerContent) => {
+		const primary = quoteMarkdocValue(readAttribute(element, "primary") || "");
+		const attributes = ["label", "description", "source", "join"]
+			.map((key) => serializeStringAttribute(key, readAttribute(element, key)))
+			.join("");
+		// The editor keeps the entry format as encoded HTML; rendered Markdoc has it as children.
+		const encoded = decodeAttributeValue(readAttribute(element, "data-content"));
+		const content = (encoded ? convertHtmlFragmentToMarkdoc(encoded) : innerContent).replace(
+			/^\n+|\n+$/gu,
+			"",
+		);
+		const opening = `{% list ${primary}${attributes} %}`;
+		// One line stays in its sentence, spaces included; anything else takes block form.
+		return content.includes("\n") || containsBlockTag(content) || /^(?:[-*+]|\d+\.) /u.test(content)
+			? `${opening}\n${content.trim()}\n{% /list %}`
+			: `${opening}${content}{% /list %}`;
 	},
 	info: (element) => {
 		const infoPrimary = readAttribute(element, "primary") || "";
@@ -389,6 +407,10 @@ const isElementNamed = (node: Node | null, tagName: string): node is Element =>
 const isLineBlock = (node: Node): boolean =>
 	isElementNamed(node, "p") || isElementNamed(node, "details");
 
+/** A list in block form flows like a details section: flush, without a hard break. */
+const isBlockList = (line: string): boolean =>
+	/^\{% list\b[^%]*%\}\n[\s\S]*\{% \/list %\}$/u.test(line);
+
 const toLineFlowItems = (
 	child: Node,
 	processChildren: (node: Node) => string,
@@ -397,10 +419,19 @@ const toLineFlowItems = (
 	if (isElementNamed(child, "p")) {
 		return processChildren(child)
 			.split(HARD_BREAK)
-			.map((line) => (line.trim() ? { kind: "line", text: line } : { kind: "empty" }));
+			.map((line) =>
+				line.trim()
+					? { kind: isBlockList(line) ? "details" : "line", text: line }
+					: { kind: "empty" },
+			);
 	}
 	if (isElementNamed(child, "details")) {
 		return [{ kind: "details", text: processNode(child).replace(/\n+$/u, "") }];
+	}
+	// A list outside a paragraph is one line, as in the editor, which wraps it in one.
+	if (isElementNamed(child, "list")) {
+		const text = processNode(child);
+		return [{ kind: isBlockList(text) ? "details" : "line", text }];
 	}
 	// Formatting whitespace between block elements is not content.
 	if (child.nodeType === 3 && !child.textContent?.trim()) {

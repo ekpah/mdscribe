@@ -30,7 +30,9 @@ export const useResolvedVariable = (
 	const variables = useVariables();
 	const contract = useVariableContract(name);
 
-	const raw = name ? variables[name] : undefined;
+	// A list is read by its `list` tag, never as a single value.
+	const stored = name ? variables[name] : undefined;
+	const raw = Array.isArray(stored) ? undefined : stored;
 	if (hasValue(raw)) {
 		return { contract, isComputed: false, value: raw };
 	}

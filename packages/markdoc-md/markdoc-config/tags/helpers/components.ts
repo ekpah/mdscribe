@@ -10,6 +10,8 @@ import { Details } from "../details";
 import type { DetailsProps } from "../details";
 import { Info } from "../info";
 import type { InfoProps } from "../info";
+import { List } from "../list";
+import type { ListProps } from "../list";
 import { Condition, Switch } from "../switch";
 import type { SwitchProps } from "../switch";
 
@@ -24,6 +26,7 @@ export interface MarkdocComponentMap {
 	Condition?: ComponentType<SwitchProps>;
 	Details?: ComponentType<DetailsProps>;
 	Info?: ComponentType<InfoProps>;
+	List?: ComponentType<ListProps>;
 	Score?: ComponentType<CalcProps>;
 	Switch?: ComponentType<SwitchProps>;
 	// oxlint-disable-next-line typescript/no-explicit-any -- Custom render names accept any component, as Markdoc's renderer does.
@@ -37,6 +40,7 @@ export const components = {
 	Condition,
 	Details,
 	Info,
+	List,
 	Score: Calc,
 	Switch,
 } satisfies MarkdocComponentMap;

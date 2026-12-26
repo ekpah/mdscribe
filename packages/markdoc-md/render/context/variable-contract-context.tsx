@@ -13,6 +13,10 @@ const VariableContractContext = createContext<VariableContractMap | null>(null);
  */
 export const VariableContractProvider = VariableContractContext.Provider;
 
+/** All contracts in scope, or null outside a provider. */
+export const useVariableContracts = (): VariableContractMap | null =>
+	useContext(VariableContractContext);
+
 /** The contract of one variable, or undefined outside a provider. */
 export const useVariableContract = (name?: string | null): VariableContract | undefined => {
 	const contracts = useContext(VariableContractContext);

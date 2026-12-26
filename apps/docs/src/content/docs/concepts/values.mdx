@@ -91,6 +91,7 @@ Every variable has exactly one **domain**. The domain decides which input a fill
 | `date` | `info type="date"` | `"14.09.2026"` | Date picker | Not allowed |
 | `boolean` | `switch type="boolean"` or `type="checkbox"` | `true` | Yes / no | `1` or `0` |
 | `enum` | `switch` | `"former"` | Single choice from the cases | The chosen case's `value` |
+| `list` | `list` | `[{ "date": "08.12.2026", "severity": "severe" }]` | One set of fields per entry | Not allowed |
 
 ### text
 
@@ -124,6 +125,10 @@ The options of a `switch`, one per `case`. Options from several switches with th
 {% /switch %}
 ```
 
+### list
+
+An array of entries, one object per entry, keyed by the names of the fields inside the [`list`](/tags/list). Each field has its own contract, named `list.field`, such as `exacerbations.severity`, with its own domain. A formula inside the list reads the entry's fields and the template's variables; a formula outside cannot read the list.
+
 ### Empty values
 
 An empty value is never guessed.
@@ -135,3 +140,4 @@ An empty value is never guessed.
 | `condition` | The `default=true` case, or nothing |
 | `switch` (enum) | The `default=true` case, or nothing |
 | `switch` (boolean) | `false` |
+| `list` | Nothing; no entry is rendered |

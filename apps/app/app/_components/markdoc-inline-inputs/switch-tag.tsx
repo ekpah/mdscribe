@@ -164,7 +164,10 @@ export const InlineSwitch = (props: SwitchProps) => {
 							</button>
 						))}
 					</fieldset>
-					<FieldDetails name={name} value={values[name]} />
+					<FieldDetails
+						name={name}
+						value={Array.isArray(values[name]) ? undefined : (values[name] as VariableValue)}
+					/>
 				</>
 			)}
 		</TagPopover>

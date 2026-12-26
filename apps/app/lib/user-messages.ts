@@ -17,6 +17,7 @@ const VARIABLE_DOMAIN_LABELS: Record<VariableDomain, string> = {
 	boolean: "Checkbox",
 	date: "Datum",
 	enum: "Auswahl",
+	list: "Liste",
 	number: "Zahl",
 	text: "Text",
 };
@@ -164,7 +165,9 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 				: "Ein Case steht außerhalb eines Switch- oder Condition-Tags.";
 		}
 		case "calc-variable-not-numeric": {
-			const field = diagnostic.domain === "date" ? "ein Datumsfeld" : "ein Textfeld";
+			const field = { date: "ein Datumsfeld", list: "eine Liste", text: "ein Textfeld" }[
+				diagnostic.domain
+			];
 			return `„${diagnostic.variable}“ wird in der Formel von Calc „${diagnostic.calc}“ verwendet, ist aber ${field} – bitte type="number" ergänzen.`;
 		}
 		case "calc-case-values-missing": {
@@ -172,6 +175,12 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 		}
 		case "calc-cycle": {
 			return `Calc „${diagnostic.calc}“ hängt von sich selbst ab.`;
+		}
+		case "list-nested": {
+			return `Liste „${diagnostic.list}“ enthält eine weitere Liste; Listen lassen sich nicht verschachteln.`;
+		}
+		case "list-field-shadows-variable": {
+			return `Feld „${diagnostic.variable}“ in Liste „${diagnostic.list}“ heißt wie ein Feld außerhalb der Liste; bitte umbenennen.`;
 		}
 		case "case-value-conflict": {
 			return `Switch „${diagnostic.switch}“ verwendet für Option „${diagnostic.caseKey}“ widersprüchliche numerische Werte.`;

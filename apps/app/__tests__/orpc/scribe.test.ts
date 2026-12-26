@@ -919,6 +919,62 @@ describe("Fill Inputs Handler", () => {
 		expect(messages[0].content).toContain("Explizite Ergebnisse haben Vorrang");
 	});
 
+	test("fills a list field and cites each entry on its own", async () => {
+		const server = await startTestServer("fill-inputs-list");
+		try {
+			await createTestAiDefaults(server.db);
+			const { session, user } = await createTestUser(server.db);
+			await createTestSubscription(server.db, user.id);
+			const context = createTestContext({ db: server.db, session });
+			const entries = [
+				{ grund: "Pneumonie", von: "2025-03-02" },
+				{ grund: "Dekompensation", von: null },
+			];
+			aiMockState.nextGenerateTextOutput = {
+				suggestions: [{ citations: [], field: "Aufenthalte", value: entries }],
+			};
+			aiMockState.nextCitationOutput = {
+				annotations: [
+					{ field: "Aufenthalte › Eintrag 2", passages: [2] },
+					{ field: "Aufenthalte › Eintrag 1", passages: [1] },
+				],
+			};
+			const result = await call(
+				fillInputsHandler,
+				{
+					inputFields: [
+						{
+							columns: [
+								{ label: "von", type: "date" as const },
+								{ label: "grund", type: "string" as const },
+							],
+							label: "Aufenthalte",
+							type: "list" as const,
+						},
+					],
+					textContext: {
+						notes:
+							"03/2025 stationär wegen Pneumonie.\n\nSpäter Aufnahme bei kardialer Dekompensation.",
+					},
+				},
+				{ context },
+			);
+			expect(result.suggestions.Aufenthalte?.value).toEqual(entries);
+			expect(
+				result.suggestions.Aufenthalte?.entryCitations?.map((citations) =>
+					citations.map(({ quote }) => quote),
+				),
+			).toEqual([
+				["03/2025 stationär wegen Pneumonie."],
+				["Später Aufnahme bei kardialer Dekompensation."],
+			]);
+		} finally {
+			delete aiMockState.nextGenerateTextOutput;
+			delete aiMockState.nextCitationOutput;
+			await server.close();
+		}
+	});
+
 	test("combines finite-choice values and literal citations with uncertain/text LLM fallback", async () => {
 		const server = await startTestServer("fill-inputs-decisions");
 		setSystemTime(new Date("2026-01-04T12:00:00Z"));

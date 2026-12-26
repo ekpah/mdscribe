@@ -1,0 +1,23 @@
+---
+/**
+ * One entry of a `List` preview. The small lip on top is the tab MDScribe
+ * shows per entry; it grows into the entry's number on hover.
+ */
+import { cn } from "@/lib/cn";
+
+interface Props {
+	/** The entry stands inside a sentence. */
+	inline?: boolean;
+}
+
+const { inline = false } = Astro.props;
+const Tag = inline ? "span" : "div";
+---
+
+<Tag class={cn("relative", inline ? "inline" : "block py-0.5 [&>p]:m-0")} data-slot="markdoc-md-list-entry">
+	<span
+		aria-hidden="true"
+		class="absolute -top-0.5 left-0 h-[3px] w-4 rounded-full bg-yellow-500/70"
+	></span>
+	<slot />
+</Tag>

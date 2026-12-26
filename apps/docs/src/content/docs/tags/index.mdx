@@ -21,6 +21,7 @@ Value tags declare [variables](/concepts/values). Together they are the template
 | [`case`](/tags/case) | One option of a switch or condition | `{% case "former" %}…{% /case %}` |
 | [`condition`](/tags/condition) | Text chosen by numeric thresholds | `{% condition "cat" %}{% case gte=10 %}…{% /case %}{% /condition %}` |
 | [`calc`](/tags/calc) | A computed number | `{% calc "map" formula="([bp_sys] + 2 * [bp_dia]) / 3" /%}` |
+| [`list`](/tags/list) | Entries of the same format, each with its own fields | `{% list "exacerbations" %}…{% /list %}` |
 
 ## Text tags
 

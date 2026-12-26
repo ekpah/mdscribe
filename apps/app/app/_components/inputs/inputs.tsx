@@ -24,6 +24,7 @@ import {
 	toVoiceBooleanValue as toFillInputsBooleanValue,
 } from "markdoc-md/parse";
 import type { CalcInputTagType, InputTagType } from "markdoc-md/parse";
+import type { ListEntry, ListValue } from "markdoc-md/react";
 import { useCitationModifier } from "markdoc-md/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -70,7 +71,15 @@ interface InputsProps {
 	onSuggestedValuesChange?: (values: Record<string, SuggestedValue>) => void;
 }
 
+/** Provenance of one entry of a list field. */
+interface ListEntryState {
+	source: InputSource;
+	citations?: CitationRequest[];
+}
+
 export interface FieldState {
+	/** For a list field: provenance per entry, in the order of its value. */
+	entries?: ListEntryState[];
 	source?: InputSource;
 	suggestion?: SuggestedValue;
 	suggestionLabel?: string;
@@ -84,6 +93,8 @@ export interface FillInputsInputField {
 		components: string[];
 		formula: string;
 	};
+	/** For a list field: the fields of one entry. */
+	columns?: FillInputsInputField[];
 	description?: string;
 	options?: string[];
 	unit?: string;
@@ -92,7 +103,9 @@ export interface FillInputsInputField {
 
 interface FillInputSuggestion {
 	citations?: CitationRequest[];
-	value: boolean | number | string;
+	/** For a list value: the sources of each entry, in order. */
+	entryCitations?: CitationRequest[][];
+	value: boolean | number | string | ListValue;
 }
 
 export interface FillInputsResult {
@@ -105,15 +118,17 @@ type SuggestedValueSource = "ai" | "note" | "document" | "prefill";
 
 interface SuggestedValue {
 	citations?: CitationRequest[];
-	value: string | number | boolean;
+	entryCitations?: CitationRequest[][];
+	value: string | number | boolean | ListValue;
 	source?: SuggestedValueSource;
 	label?: string;
 }
 
 interface InputMeta {
 	calculation?: FillInputsInputField["calculation"];
+	columns?: Map<string, InputMeta>;
 	options?: string[];
-	type: "string" | "number" | "date" | "switch" | "boolean";
+	type: "string" | "number" | "date" | "switch" | "boolean" | "list";
 }
 
 export type InputSource = "ai" | "ai-confirmed" | "manual";
@@ -160,6 +175,23 @@ export const collectFillInputFields = (inputTags: InputTagType[]) => {
 	};
 
 	const visit = (input: InputTagType) => {
+		// A list is one field whose entries have their own fields; they are never top-level fields.
+		if (input.name === "List") {
+			const { label } = input.attributes;
+			if (!input.attributes.primary || indexes.has(input.attributes.primary)) {
+				return;
+			}
+			const columns = collectFillInputFields(input.children);
+			indexes.set(input.attributes.primary, fields.length);
+			fields.push({
+				columns: columns.fields,
+				description: [label, input.attributes.description].filter(Boolean).join(": ") || undefined,
+				label: input.attributes.primary,
+				type: "list",
+			});
+			meta.set(input.attributes.primary, { columns: columns.meta, type: "list" });
+			return;
+		}
 		if (input.name === "Info") {
 			pushField(
 				input.attributes.primary,
@@ -231,11 +263,36 @@ export const collectFillInputFields = (inputTags: InputTagType[]) => {
 };
 
 const normalizeFillInputsValue = (
-	value: boolean | number | string,
+	value: SuggestedValue["value"],
 	meta?: InputMeta,
-): string | number | boolean | undefined => {
+): SuggestedValue["value"] | undefined => {
 	if (!meta) {
 		return value;
+	}
+
+	if (meta.type === "list") {
+		if (!Array.isArray(value)) {
+			return undefined;
+		}
+		// Each entry keeps only its known, valid fields; an entry without any is dropped.
+		const entries = value.map((entry) => {
+			const normalized: ListEntry = {};
+			for (const [field, fieldMeta] of meta.columns ?? []) {
+				const raw = entry?.[field];
+				if (isEmptyValue(raw)) {
+					continue;
+				}
+				const fieldValue = normalizeFillInputsValue(raw as string | number | boolean, fieldMeta);
+				if (fieldValue !== undefined && !Array.isArray(fieldValue) && !isEmptyValue(fieldValue)) {
+					normalized[field] = fieldValue;
+				}
+			}
+			return normalized;
+		});
+		return entries.filter((entry) => Object.keys(entry).length > 0);
+	}
+	if (Array.isArray(value)) {
+		return undefined;
 	}
 
 	if (meta.type === "number") {
@@ -264,6 +321,31 @@ const normalizeFillInputsValue = (
 
 const isEmptyValue = (value: unknown) => value === "" || value === undefined || value === null;
 
+/** Equal values, comparing list values by content. */
+const isSameValue = (left: unknown, right: unknown) =>
+	Object.is(left, right) ||
+	(Array.isArray(left) && Array.isArray(right) && JSON.stringify(left) === JSON.stringify(right));
+
+/** Equal entries, regardless of field order. */
+const isSameEntry = (left: ListEntry, right: ListEntry) => {
+	const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+	return [...keys].every((key) => String(left[key] ?? "") === String(right[key] ?? ""));
+};
+
+/**
+ * An entry that still equals an entry of the AI suggestion keeps that entry's
+ * provenance and sources; added or edited entries are manual.
+ */
+const toListEntryStates = (value: unknown, suggestion?: SuggestedValue): ListEntryState[] => {
+	const suggested = Array.isArray(suggestion?.value) ? suggestion.value : [];
+	return (Array.isArray(value) ? (value as ListValue) : []).map((entry) => {
+		const index = suggested.findIndex((candidate) => isSameEntry(candidate, entry));
+		return index === -1
+			? { source: "manual" }
+			: { citations: suggestion?.entryCitations?.[index], source: "ai" };
+	});
+};
+
 const withoutRecordKey = <T extends Record<string, unknown>>(record: T, key: string): T => {
 	const { [key]: _removed, ...remaining } = record;
 	return remaining as T;
@@ -291,7 +373,8 @@ const getSuggestionLabel = (suggestion?: SuggestedValue): string => {
 
 const toTextOrNumberSuggestion = (
 	value: SuggestedValue["value"] | undefined,
-): string | number | undefined => (typeof value === "boolean" ? undefined : value);
+): string | number | undefined =>
+	typeof value === "string" || typeof value === "number" ? value : undefined;
 
 const getInputStateClassName = (source?: InputSource) => {
 	if (source === "ai") {
@@ -975,7 +1058,7 @@ const renderInputTag = (
 					onAcceptSuggestedValue={suggestedValue ? handleApplySuggestion : undefined}
 					inputClassName={inputStateClassName}
 					onShowSuggestedValueSource={handleShowSuggestedSource}
-					suggestedValue={suggestedValue?.value}
+					suggestedValue={Array.isArray(suggestedValue?.value) ? undefined : suggestedValue?.value}
 					suggestionLabel={getSuggestionLabel(suggestedValue)}
 					value={currentValue}
 				/>
@@ -1115,7 +1198,7 @@ export const useTemplateFields = (
 			} else {
 				sources.set(
 					key,
-					!calculations.has(key) && Object.is(value, suggestedValues[key]?.value)
+					!calculations.has(key) && isSameValue(value, suggestedValues[key]?.value)
 						? "ai-confirmed"
 						: "manual",
 				);
@@ -1220,6 +1303,9 @@ export const useTemplateFields = (
 				return [
 					key,
 					{
+						entries: Array.isArray(explicitValues[key])
+							? toListEntryStates(explicitValues[key], suggestion)
+							: undefined,
 						citations:
 							source === "ai" || source === "ai-confirmed" ? suggestion?.citations : undefined,
 						source,
@@ -1229,7 +1315,7 @@ export const useTemplateFields = (
 				];
 			}),
 		);
-	}, [fieldSources, suggestedValues]);
+	}, [explicitValues, fieldSources, suggestedValues]);
 
 	const { fields: fillInputFields, meta: fillInputMeta } = useMemo(
 		() => collectFillInputFields(inputTags),
@@ -1276,6 +1362,7 @@ export const useTemplateFields = (
 					}
 					nextSuggestions[field] = {
 						citations: suggestion.citations,
+						entryCitations: suggestion.entryCitations,
 						source: "ai",
 						value: normalizedValue,
 					};
@@ -1320,14 +1407,20 @@ export const useTemplateFields = (
 								return [];
 							}
 							const annotation = result.suggestions[field];
-							const unchanged = Object.is(
+							const unchanged = isSameValue(
 								suggestion.value,
 								normalizeFillInputsValue(annotation?.value, fillInputMeta.get(field)),
 							);
 							return [
 								[
 									field,
-									unchanged ? { ...suggestion, citations: annotation.citations } : suggestion,
+									unchanged
+										? {
+												...suggestion,
+												citations: annotation.citations,
+												entryCitations: annotation.entryCitations,
+											}
+										: suggestion,
 								],
 							];
 						}),

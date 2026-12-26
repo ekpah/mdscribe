@@ -1,0 +1,157 @@
+---
+title: list
+description: "Repeats a part of the text once per entry: exacerbations, hospital stays, polyps. Each entry has its own fields."
+sidebar:
+  order: 6
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Exacerbations in the last 12 months:
+
+{% list "exacerbations" label="Exacerbation"
+  description="Every moderate or severe COPD exacerbation in the last 12 months" %}
+- {% info "date" type="date" /%}: {% switch "severity" %}{% case "moderate" %}moderate{% /case %}{% case "severe" %}severe{% /case %}{% /switch %}, {% switch "hospitalised" type="boolean" %}{% case "true" %}hospitalised{% /case %}{% case "false" %}treated as an outpatient{% /case %}{% /switch %}, {% info "treatment" /%}
+{% /list %}
+```
+
+</Source>
+<Doc>
+
+Exacerbations in the last 12 months:
+
+<List label="Exacerbation">
+<ListEntry>
+
+- <V>02.03.2026</V>: <V kind="switch">moderate</V>, <V kind="switch">treated as an outpatient</V>, <V>prednisolone and amoxicillin</V>
+
+</ListEntry>
+<ListEntry>
+
+- <V>08.12.2026</V>: <V kind="switch">severe</V>, <V kind="switch">hospitalised</V>, <V>prednisolone 40 mg and amoxicillin/clavulanate</V>
+
+</ListEntry>
+</List>
+
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% list "name" label="Entry" %}
+…the format of one entry…
+{% /list %}
+```
+
+The content of a `list` is the format of one entry. It repeats once per entry, in order, and an empty list renders nothing. Use a list when the format of an item is fixed but the number of items is not.
+
+Every tag inside the list except `section` belongs to the entry. `hospitalised` in the example is the field `exacerbations.hospitalised`, and the `switch` on it shows that exacerbation's answer. An empty field behaves as everywhere else: a `switch` shows its `default=true` case, a boolean `switch` its `"false"` case. The list's value is an array with one object per entry, keyed by the field names:
+
+```json title="Values for the renderer"
+{
+  "exacerbations": [
+    { "date": "02.03.2026", "severity": "moderate", "hospitalised": false, "treatment": "prednisolone and amoxicillin" },
+    { "date": "08.12.2026", "severity": "severe", "hospitalised": true, "treatment": "prednisolone 40 mg and amoxicillin/clavulanate" }
+  ]
+}
+```
+
+`analyzeMarkdocTemplate` returns the list as one `List` input whose children are the inputs of one entry, and one contract of domain `list` plus a contract per entry field, named `list.field`. The entry fields are not inputs of the template.
+
+The format can be lines, a bulleted list or running text. Every line break in the format is kept, so write one entry on one line unless it should span lines in the letter. A list written on one line stays inside its sentence; a list around lines stands on its own lines, after a blank line.
+
+## Examples
+
+### Inside a sentence
+
+`join` is the text between two entries. It is not written after the last entry, and it is inserted as written, so put spaces into it.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Exacerbations in the last 12 months: {% list "exacerbations" label="Exacerbation" join="; " %}{% info "date" type="date" /%} ({% info "severity" /%}){% /list %}.
+```
+
+</Source>
+<Doc>
+
+Exacerbations in the last 12 months: <List inline><ListEntry inline><V>02.03.2026</V> (<V>moderate</V>)</ListEntry>; <ListEntry inline><V>08.12.2026</V> (<V>severe</V>)</ListEntry></List>.
+
+</Doc>
+</Example>
+
+### A formula in every entry
+
+A formula inside the list reads the entry's fields and the template's variables. Here every FEV1 value is set against the one predicted value of the template.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+FEV1 predicted {% info "fev1_pred" type="number" unit="l" /%} l.
+
+{% list "fev1_history" label="FEV1 value" description="FEV1 of every stable spirometry, oldest first" %}
+- {% info "date" type="date" /%}: {% info "value" type="number" unit="l" /%} l, {% calc "pct" formula="[value] / [fev1_pred] * 100" round=0 /%} % predicted
+{% /list %}
+```
+
+</Source>
+<Doc>
+
+FEV1 predicted <V>2.8</V> l.
+
+<List label="FEV1 value">
+<ListEntry>
+
+- <V>12.09.2022</V>: <V>1.55</V> l, <V kind="calc">55</V> % predicted
+
+</ListEntry>
+<ListEntry>
+
+- <V>19.09.2023</V>: <V>1.48</V> l, <V kind="calc">53</V> % predicted
+
+</ListEntry>
+<ListEntry>
+
+- <V>10.09.2024</V>: <V>1.41</V> l, <V kind="calc">50</V> % predicted
+
+</ListEntry>
+<ListEntry>
+
+- <V>16.09.2025</V>: <V>1.32</V> l, <V kind="calc">47</V> % predicted
+
+</ListEntry>
+<ListEntry>
+
+- <V>14.09.2026</V>: <V>1.25</V> l, <V kind="calc">45</V> % predicted
+
+</ListEntry>
+</List>
+
+</Doc>
+</Example>
+
+A tag inside the list cannot show a template variable such as `fev1_pred` itself: that tag would declare an entry field of the same name, which is `list-field-shadows-variable`.
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required | The list name; its entry fields are `name.field` |
+| `label` | string | – | The name of one entry, such as `"Exacerbation"`; input UIs use it to add an entry |
+| `description` | string | – | Which entries belong in the list, for people and agents |
+| `source` | string | – | Where the entries can be read. The renderer does not fetch it, and sources inside the list are not resolved |
+| `join` | string | – | Text between two entries, inserted as written; nothing after the last entry |
+
+Children: any tag except `section` and `list`. Fields inside belong to the entry.
+
+## Rules
+
+- A list inside a list is `list-nested`.
+- An entry field with the name of a template variable is `list-field-shadows-variable`. The same field name in two lists is two different fields.
+- A formula outside the list that names the list is `calc-variable-not-numeric`. Formulas over all entries, such as a count or a sum, do not exist yet.
+- In MDScribe, a `section` inside a list is `markdoc-schema` with the `id` `section-nested`.

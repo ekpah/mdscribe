@@ -68,11 +68,15 @@ const useCalcOverride = (
  * A field that another tag depends on, listed in that tag's details and edited
  * like an inline field, whether or not the text mentions it elsewhere.
  */
+/** A formula input is a single value; a list under that name has none. */
+const toScalar = <T,>(value: T) =>
+	Array.isArray(value) ? undefined : (value as Exclude<T, unknown[]>);
+
 export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; unit?: string }) => {
 	const values = useVariables();
 	const contract = useVariableContract(name);
 	const { onVariableChange } = useMarkdocInteraction();
-	const value = values[name];
+	const value = toScalar(values[name]);
 	const number = useDraft(value);
 	// Plain number fields are typed here; options and nested calculations have their own tags.
 	const isComputed = Boolean(contract?.roles.computed);

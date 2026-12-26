@@ -59,7 +59,7 @@ FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the
 ]
 ```
 
-`inputs` is the tree of input tags a form is built from. Each entry has a `name` (`Info`, `Switch`, `Case` or `Calc`), its `attributes` and its `children`. The `fev1` field looks like this:
+`inputs` is the tree of input tags a form is built from. Each entry has a `name` (`Info`, `Switch`, `Case`, `Calc` or `List`), its `attributes` and its `children`. The `fev1` field looks like this:
 
 ```json title="One entry of inputs"
 {
@@ -77,7 +77,7 @@ FEV1 {% info "fev1" type="number" unit="l" label="FEV1" description="FEV1 of the
 }
 ```
 
-The `Switch` entry lists its options as `Case` children. Inputs inside a case, like `pack_years`, carry a `visibility` that names the case they depend on. `isBranchVisible(visibility, values)` tells the host whether that case is chosen with the current values, so a form can hide fields of branches not taken. A `Calc` entry lists the inputs of its formula as children; `fev1_pred` appears there as a number input although no tag declares it.
+The `Switch` entry lists its options as `Case` children. Inputs inside a case, like `pack_years`, carry a `visibility` that names the case they depend on. `isBranchVisible(visibility, values)` tells the host whether that case is chosen with the current values, so a form can hide fields of branches not taken. A `Calc` entry lists the inputs of its formula as children; `fev1_pred` appears there as a number input although no tag declares it. A `List` entry lists the inputs of one entry as children; the host fills them once per entry.
 
 ## What a filler returns
 

@@ -68,6 +68,10 @@ const collectSourcedInputTags = (inputs: InputTagType[]): SourcedInputTag[] => {
 				sourcedTags.push(input);
 			}
 		}
+		// Sources fill single values; list entries come from fill-inputs.
+		if (input.name === "List") {
+			return;
+		}
 		for (const child of input.children ?? []) {
 			visit(child);
 		}

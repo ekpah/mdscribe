@@ -14,7 +14,7 @@ Everything dynamic in a template is a tag in `{% … %}`. A self-closing tag end
 
 | Kind | Tags | What they do |
 | --- | --- | --- |
-| Value tags | `info`, `switch`, `case`, `condition`, `calc` | Declare the [values](/concepts/values) a document needs |
+| Value tags | `info`, `switch`, `case`, `condition`, `calc`, `list` | Declare the [values](/concepts/values) a document needs |
 | Text tags | `cite`, `details`, `table` | Structure the document and attach evidence |
 | MDScribe tags | `section`, `ai` | Split a letter into parts and instruct the AI; registered by the app |
 
@@ -53,13 +53,14 @@ Limits in a `condition` are always numbers. A limit that depends on the patient,
 
 | Attribute | Type | On | Meaning |
 | --- | --- | --- | --- |
-| `primary` | variable name | `info`, `switch`, `case`, `condition`, `calc` | The variable. Written first and unnamed: `{% info "fev1" /%}` |
+| `primary` | variable name | `info`, `switch`, `case`, `condition`, `calc`, `list` | The variable. Written first and unnamed: `{% info "fev1" /%}` |
 | `type` | `"string"` · `"number"` · `"date"` | `info` | The [domain](/concepts/values#types) of the field |
 | `type` | `"string"` · `"boolean"` · `"checkbox"` | `switch` | A choice of options, or yes/no |
 | `label` | string | `info`, `calc` | Short name, such as `"FEV1"`. Input forms show it as the field title instead of the name |
-| `description` | string | `info`, `switch`, `condition` | What belongs in the field, for people and the AI alike |
+| `label` | string | `list` | The name of one entry, such as `"Exacerbation"`. Local to the tag, not part of the contract |
+| `description` | string | `info`, `switch`, `condition`, `list` | What belongs in the field, for people and the AI alike |
 | `unit` | string | `info`, `switch`, `condition`, `calc` | Unit of the value |
-| `source` | source URI | `info`, `switch` | Where the value can be read. See [Sources](/concepts/sources) |
+| `source` | source URI | `info`, `switch`, `list` | Where the value can be read. See [Sources](/concepts/sources) |
 | `round` | number · `false` | `info`, `calc` | Decimal places |
 | `renderUnit` | boolean | `info`, `calc` | Print the unit after the value |
 

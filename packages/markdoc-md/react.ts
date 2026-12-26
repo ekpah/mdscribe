@@ -8,7 +8,12 @@ export {
 } from "./render/context/markdoc-interaction-context";
 export type { MarkdocInteractionContextType } from "./render/context/markdoc-interaction-context";
 export { useVariables, VariableProvider } from "./render/context/variable-context";
-export type { VariableMap, VariableValue } from "./render/context/variable-context";
+export type {
+	ListEntry,
+	ListValue,
+	VariableMap,
+	VariableValue,
+} from "./render/context/variable-context";
 export {
 	useVariableContract,
 	VariableContractProvider,
@@ -23,6 +28,8 @@ export type { CaseProps } from "./markdoc-config/tags/case";
 export type { CiteProps } from "./markdoc-config/tags/cite";
 export type { DetailsProps } from "./markdoc-config/tags/details";
 export { useInfoTag } from "./markdoc-config/tags/info";
+export { useListTag } from "./markdoc-config/tags/list";
+export type { ListProps, ListTagState } from "./markdoc-config/tags/list";
 export type { InfoProps, InfoTagState } from "./markdoc-config/tags/info";
 export { useBranchTag } from "./markdoc-config/tags/switch";
 export type { BranchTagState, SwitchProps } from "./markdoc-config/tags/switch";

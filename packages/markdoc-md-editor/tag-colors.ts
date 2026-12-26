@@ -25,4 +25,9 @@ export const TAG_COLORS = {
 		selected: "border-solarized-violet bg-solarized-violet/10 ring-2 ring-solarized-violet/35",
 		surface: "border-solarized-violet/80 bg-solarized-violet/5",
 	},
+	yellow: {
+		hover: "hover:border-solarized-yellow hover:bg-solarized-yellow/10",
+		selected: "border-solarized-yellow bg-solarized-yellow/10 ring-2 ring-solarized-yellow/35",
+		surface: "border-solarized-yellow/80 bg-solarized-yellow/5",
+	},
 } as const;

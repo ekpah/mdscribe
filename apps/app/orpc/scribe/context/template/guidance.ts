@@ -15,6 +15,7 @@ export const MARKDOC_TAG_GUIDANCE = `Markdoc-Tags in der Vorlage sind nur Platzh
 - Gib in der finalen Ausgabe niemals Markdoc-Syntax aus (kein {% ... %}).
 ${templateTagCatalog.guidance.map((line) => `- ${line}`).join("\n")}
 - {% info ... /%}: durch passenden Wert ersetzen; falls unbekannt: [nicht dokumentiert].
+- {% list ... %}...{% /list %}: Inhalt einmal pro Eintrag der Liste ausgeben, im Format des Inhalts; Felder darin beziehen sich auf den jeweiligen Eintrag. Ohne Einträge: nichts ausgeben.
 - {% switch ... %}{% case ... %}{% /switch %}: nur Text des passenden case ausgeben; passt keine Option, den default-Fall (falls vorhanden); falls unklar: [nicht dokumentiert].
 - Bei {% switch ... type="boolean" %} oder type="checkbox": case "true" für wahr, case "false" für falsch verwenden.
 - {% condition ... %}{% case ... %}{% /condition %}: Zahlenvergleich (eq =, gt >, gte ≥, lt <, lte ≤); nur den Text des ersten Falls ausgeben, dessen Vergleiche alle zutreffen, sonst den default-Fall. Bei einer Feldliste gilt je Feld ein Wert, null bedeutet beliebig. Fehlen die verglichenen Werte: [nicht dokumentiert].

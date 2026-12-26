@@ -20,6 +20,7 @@ import type { DecisionResponse } from "@/orpc/scribe/decisions/client";
 import { citeFillInputs } from "@/orpc/scribe/fill-inputs/cite";
 import { fillInputsWithDecisions } from "@/orpc/scribe/fill-inputs/decide";
 import type { FillInputSource } from "@/orpc/scribe/fill-inputs/decide";
+import { collapseListEntries, expandListEntries } from "@/orpc/scribe/fill-inputs/list-entries";
 import { supportsDecision } from "@/orpc/scribe/fill-inputs/questions";
 import {
 	buildFillInputsSourceContext,
@@ -56,7 +57,20 @@ interface FillInputPayloadSummary {
 	totalPayloadBytes: number;
 }
 
-const getFieldValueSchema = (field: InputField) => {
+const getFieldValueSchema = (field: InputField): z.ZodType => {
+	// One object per entry; the client drops unknown or invalid entry fields.
+	if (field.type === "list") {
+		return z.array(
+			z.object(
+				Object.fromEntries(
+					(field.columns ?? []).map((column) => [
+						column.label,
+						getFieldValueSchema(column).nullable().optional(),
+					]),
+				),
+			),
+		);
+	}
 	if (field.type === "switch" && field.options?.length) {
 		return z.enum(field.options);
 	}
@@ -74,7 +88,12 @@ const createFillInputsSchema = (inputFields: InputField[]) => {
 	const suggestionSchema = z
 		.object({
 			field: z.string().refine((label) => fields.has(label)),
-			value: z.union([z.string(), z.number(), z.boolean()]),
+			value: z.union([
+				z.string(),
+				z.number(),
+				z.boolean(),
+				z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+			]),
 		})
 		.refine(
 			(suggestion) => fields.get(suggestion.field)?.safeParse(suggestion.value).success ?? false,
@@ -648,6 +667,10 @@ const addFillInputCitations = async ({
 	const evidenceSignal = signal ? AbortSignal.any([signal, budget]) : budget;
 	let { ocrResults } = result;
 	const citationSources = [...sources];
+	// Each list entry is cited on its own, then its sources return to the list.
+	const expanded = expandListEntries(inputFields, result.suggestions);
+	const collapse = (cited: FillInputsResult["suggestions"]) =>
+		collapseListEntries(inputFields, result.suggestions, cited);
 	try {
 		// Native vision still fills immediately. Only this later phase needs text;
 		// reuse the same authorized vision model, never an unconfigured provider.
@@ -674,15 +697,15 @@ const addFillInputCitations = async ({
 			try {
 				const suggestions = await citeValuesWithDecisionModel({
 					db,
-					inputFields,
+					inputFields: expanded.inputFields,
 					provider,
 					signal: evidenceSignal,
 					sources: citationSources,
-					suggestions: result.suggestions,
+					suggestions: expanded.suggestions,
 					userId,
 					zdr,
 				});
-				return { ...result, ocrResults, suggestions };
+				return { ...result, ocrResults, suggestions: collapse(suggestions) };
 			} catch {
 				// Fall back to the LLM pass; provider errors may contain patient data.
 				evidenceSignal.throwIfAborted();
@@ -690,7 +713,7 @@ const addFillInputCitations = async ({
 		}
 		const started = Date.now();
 		const suggestions = await citeFillInputs({
-			inputFields,
+			inputFields: expanded.inputFields,
 			model: generationSelection.model.model,
 			onUsage: (citationResult) => {
 				logMediaPreprocessingUsage({
@@ -719,9 +742,9 @@ const addFillInputCitations = async ({
 			}),
 			signal: AbortSignal.any([evidenceSignal, AbortSignal.timeout(20_000)]),
 			sources: citationSources,
-			suggestions: result.suggestions,
+			suggestions: expanded.suggestions,
 		});
-		return { ...result, ocrResults, suggestions };
+		return { ...result, ocrResults, suggestions: collapse(suggestions) };
 	} catch {
 		signal?.throwIfAborted();
 		return { ...result, citationError: true, ocrResults };

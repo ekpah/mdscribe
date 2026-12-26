@@ -52,7 +52,7 @@ Pass the same merged config to validation and rendering, and add the components 
 | `render` | string | Component name, resolved through the host's component map |
 | `prompt` | string | Guidance line for a model; tags without one are not described |
 
-`variable({ domain, description, required })` returns an attribute schema of type `String`. `domain` is one of `text`, `enum`, `number`, `boolean` and `date`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
+`variable({ domain, description, required })` returns an attribute schema of type `String`. `domain` is one of `text`, `enum`, `number`, `boolean`, `date` and `list`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
 
 ## Placement
 

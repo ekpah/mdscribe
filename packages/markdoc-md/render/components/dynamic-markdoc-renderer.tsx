@@ -10,7 +10,7 @@ import { resolveCalculatedValues } from "../../parse/calculated-values";
 import { extractTemplateInputs } from "../../parse/parse-markdoc-to-inputs";
 import { MarkdocInteractionProvider } from "../context/markdoc-interaction-context";
 import { VariableProvider } from "../context/variable-context";
-import type { VariableMap, VariableValue } from "../context/variable-context";
+import type { ListValue, VariableMap, VariableValue } from "../context/variable-context";
 import { VariableContractProvider } from "../context/variable-contract-context";
 import { useCitationModifier } from "../hooks/use-citation-modifier";
 import renderMarkdocAsReact from "../utils/render-markdoc-as-react";
@@ -42,7 +42,7 @@ export interface DynamicMarkdocRendererProps {
 	onCitationSelect?: (citations: CitationRequest[]) => void;
 	onTagSelect?: (tagName: string) => void;
 	/** Lets custom tag components edit variables; omit for a read-only document. */
-	onVariableChange?: (name: string, value: VariableValue) => void;
+	onVariableChange?: (name: string, value: VariableValue | ListValue) => void;
 }
 
 /**

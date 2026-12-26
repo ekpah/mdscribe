@@ -6,6 +6,8 @@
 
 import Doc from "./components/markdoc-md/Doc.astro";
 import Example from "./components/markdoc-md/Example.astro";
+import List from "./components/markdoc-md/List.astro";
+import ListEntry from "./components/markdoc-md/ListEntry.astro";
 import Source from "./components/markdoc-md/Source.astro";
 import V from "./components/markdoc-md/V.astro";
 import Render from "./components/Render.astro";
@@ -22,6 +24,8 @@ export const components = {
   CardGrid,
   Doc,
   Example,
+  List,
+  ListEntry,
   PackageManagers,
   Render,
   Source,

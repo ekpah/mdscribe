@@ -52,6 +52,46 @@ export const InlineKeyboardBar = () => {
 		};
 	}, []);
 
+	// The card does not shrink with the on-screen keyboard, and Safari scrolls the
+	// page rather than the card to the field, which can leave it behind the
+	// keyboard or the bar. Scroll the card instead, with room below for the keyboard.
+	useEffect(() => {
+		const viewport = window.visualViewport;
+		const scroller = field?.closest<HTMLElement>("[data-inline-scroll]");
+		if (!field || !viewport || !scroller) {
+			return;
+		}
+		const reveal = () => {
+			const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+			scroller.style.paddingBottom = covered ? `${covered}px` : "";
+			const rect = field.getBoundingClientRect();
+			const bar = document.querySelector("[data-inline-keyboard-bar]")?.getBoundingClientRect();
+			// Some web views shrink the page with the keyboard instead; the card's own
+			// clipped area is then smaller than the visible viewport.
+			const box = scroller.getBoundingClientRect();
+			const top = Math.max(viewport.offsetTop, bar?.bottom ?? 0, box.top) + 8;
+			const bottom = Math.min(viewport.offsetTop + viewport.height, box.bottom) - 8;
+			if (rect.bottom > bottom) {
+				scroller.scrollTop += rect.bottom - bottom;
+			} else if (rect.top < top) {
+				scroller.scrollTop -= top - rect.top;
+			}
+		};
+		const frame = requestAnimationFrame(reveal);
+		// The card shrinks with the page in web views that resize for the keyboard.
+		const observer = new ResizeObserver(reveal);
+		observer.observe(scroller);
+		viewport.addEventListener("resize", reveal);
+		viewport.addEventListener("scroll", reveal);
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			viewport.removeEventListener("resize", reveal);
+			viewport.removeEventListener("scroll", reveal);
+			scroller.style.paddingBottom = "";
+		};
+	}, [field]);
+
 	const slot = field ? document.querySelector("[data-inline-keyboard-slot]") : null;
 	if (!field || !slot) {
 		return null;

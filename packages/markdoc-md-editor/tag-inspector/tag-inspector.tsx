@@ -13,6 +13,7 @@ import {
 	CornerDownRight,
 	GitBranch,
 	Info,
+	List,
 	X,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ import { ConditionTagPanel } from "./condition-tag-panel";
 import { DetailsTagPanel } from "./details-tag-panel";
 import { TagInspectorHelp } from "./help-content";
 import { InfoTagPanel } from "./info-tag-panel";
+import { ListTagPanel } from "./list-tag-panel";
 import { SwitchTagPanel } from "./switch-tag-panel";
 import type { MarkdocTagKind, SelectedMarkdocTag } from "./use-selected-markdoc-tag";
 import { useSelectedMarkdocTag } from "./use-selected-markdoc-tag";
@@ -61,6 +63,12 @@ export const TAG_PANEL_META: Record<
 		iconClassName: "text-solarized-blue",
 		iconWrapClassName: "bg-solarized-blue/15",
 		label: "Info",
+	},
+	listTag: {
+		icon: List,
+		iconClassName: "text-solarized-yellow",
+		iconWrapClassName: "bg-solarized-yellow/15",
+		label: "Liste",
 	},
 	switchTag: {
 		icon: Code2,
@@ -103,6 +111,15 @@ export const TagPanelBody = ({
 		case "infoTag":
 			return (
 				<InfoTagPanel
+					editor={editor}
+					node={selectedTag.node}
+					pos={selectedTag.pos}
+					selectPrimary={selectedTag.selectPrimary}
+				/>
+			);
+		case "listTag":
+			return (
+				<ListTagPanel
 					editor={editor}
 					node={selectedTag.node}
 					pos={selectedTag.pos}

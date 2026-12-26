@@ -11,13 +11,14 @@ import {
 import { getFormulaVariables } from "./formula";
 
 /**
- * Every named `info`, `switch`, `condition`, and `calc` tag declares or uses
- * one shared variable identified by its `primary` name (each member of an
+ * Every named `info`, `switch`, `condition`, `calc`, and `list` tag declares or
+ * uses one shared variable identified by its `primary` name (each member of an
  * array `condition` primary is one variable). A variable has exactly one
  * contract: a value domain, identity settings that must agree across all
- * mentions, and the roles the template uses it in.
+ * mentions, and the roles the template uses it in. Tags inside a `list` name
+ * fields of its entries; their contracts are keyed `list.field`.
  */
-export type VariableDomain = "boolean" | "date" | "enum" | "number" | "text";
+export type VariableDomain = "boolean" | "date" | "enum" | "list" | "number" | "text";
 
 export interface VariableRoles {
 	/** Declared by `calc`: derived from a formula, manual override allowed. */
@@ -114,7 +115,7 @@ export type MarkdocTagDiagnostic =
 	| {
 			calc: string;
 			code: "calc-variable-not-numeric";
-			domain: "date" | "text";
+			domain: "date" | "list" | "text";
 			location?: Location;
 			severity: "error";
 			variable: string;
@@ -134,6 +135,19 @@ export type MarkdocTagDiagnostic =
 			severity: "error";
 	  }
 	| {
+			code: "list-nested";
+			list: string;
+			location?: Location;
+			severity: "error";
+	  }
+	| {
+			code: "list-field-shadows-variable";
+			list: string;
+			location?: Location;
+			severity: "error";
+			variable: string;
+	  }
+	| {
 			caseKey: string;
 			code: "case-value-conflict";
 			conflictingLocation?: Location;
@@ -150,6 +164,29 @@ const toOptionalString = (value: unknown): string | undefined =>
 const isTagNode = (node: Node): boolean => node.type === "tag" && typeof node.tag === "string";
 const isCalcTag = (node: Node): boolean => node.tag === "calc" || node.tag === "score";
 
+/** The contract key of a field inside the list named `list`, or the global name. */
+export const toScopedName = (list: string | undefined, name: string): string =>
+	list ? `${list}.${name}` : name;
+
+/**
+ * Visits every tag node in document order with the name of the list it sits
+ * in. A nested list keeps the outer scope; validation reports it.
+ */
+const walkScopedTags = (
+	node: Node,
+	visit: (node: Node, list: string | undefined) => void,
+	list?: string,
+): void => {
+	for (const child of node.children) {
+		const isTag = isTagNode(child);
+		if (isTag) {
+			visit(child, list);
+		}
+		const inner =
+			isTag && child.tag === "list" && !list ? toOptionalString(child.attributes.primary) : list;
+		walkScopedTags(child, visit, inner);
+	}
+};
 /** Derives the value domain a single (categorical) switch occurrence declares. */
 export const deriveSwitchDomain = (node: Node): VariableDomain =>
 	node.attributes.type === "boolean" || node.attributes.type === "checkbox" ? "boolean" : "enum";
@@ -178,7 +215,16 @@ const identitySettings = (node: Node) => ({
 	unit: toOptionalString(node.attributes.unit),
 });
 
-const toOccurrences = (node: Node): { name: string; occurrence: VariableOccurrence }[] => {
+const toOccurrences = (
+	node: Node,
+	list?: string,
+): { name: string; occurrence: VariableOccurrence }[] =>
+	toUnscopedOccurrences(node).map(({ name, occurrence }) => ({
+		name: toScopedName(list, name),
+		occurrence,
+	}));
+
+const toUnscopedOccurrences = (node: Node): { name: string; occurrence: VariableOccurrence }[] => {
 	const { location, attributes } = node;
 	// Each member of an array condition is a numeric variable; group metadata stays local.
 	if (node.tag === "condition" && Array.isArray(attributes.primary)) {
@@ -212,6 +258,17 @@ const toOccurrences = (node: Node): { name: string; occurrence: VariableOccurren
 		}
 		if (node.tag === "condition") {
 			return { domain: "number", location, role: "selector", settings: identitySettings(node) };
+		}
+		if (node.tag === "list") {
+			return {
+				domain: "list",
+				location,
+				role: "field",
+				settings: {
+					description: toOptionalString(attributes.description),
+					source: toOptionalString(attributes.source),
+				},
+			};
 		}
 		if (isCalcTag(node)) {
 			return {
@@ -304,11 +361,8 @@ export const buildVariableContracts = (ast: Node): VariableContractsResult => {
 	const canonicals = new Map<string, CanonicalVariable>();
 	const diagnostics: MarkdocTagDiagnostic[] = [];
 
-	for (const node of ast.walk()) {
-		if (!isTagNode(node)) {
-			continue;
-		}
-		for (const { name, occurrence } of toOccurrences(node)) {
+	walkScopedTags(ast, (node, list) => {
+		for (const { name, occurrence } of toOccurrences(node, list)) {
 			const canonical = canonicals.get(name) ?? {
 				contract: {
 					domain: occurrence.domain,
@@ -321,7 +375,7 @@ export const buildVariableContracts = (ast: Node): VariableContractsResult => {
 			mergeOccurrence(canonical, occurrence, diagnostics);
 			canonicals.set(name, canonical);
 		}
-	}
+	});
 
 	const contracts = new Map<string, VariableContract>();
 	for (const [name, canonical] of canonicals) {
@@ -426,6 +480,7 @@ const validateConditionCases = (node: Node, diagnostics: MarkdocTagDiagnostic[])
 /** Categorical `switch` cases: distinct option keys with consistent global numeric values. */
 const validateSwitchCases = (
 	node: Node,
+	list: string | undefined,
 	caseValues: Map<string, { location?: Location; value: number }>,
 	diagnostics: MarkdocTagDiagnostic[],
 ): void => {
@@ -476,7 +531,7 @@ const validateSwitchCases = (
 		if (typeof primary !== "string" || typeof value !== "number") {
 			continue;
 		}
-		const contractKey = `${primary}\u0000${caseKey}`;
+		const contractKey = `${toScopedName(list, primary)}\u0000${caseKey}`;
 		const first = caseValues.get(contractKey);
 		if (!first) {
 			caseValues.set(contractKey, { location: caseNode.location, value });
@@ -502,6 +557,7 @@ const validateSwitchCases = (
  */
 const validateCalcVariables = (
 	node: Node,
+	list: string | undefined,
 	contracts: Map<string, VariableContract>,
 	switches: Map<string, Node[]>,
 ): MarkdocTagDiagnostic[] => {
@@ -516,8 +572,9 @@ const validateCalcVariables = (
 	const calc = toOptionalString(node.attributes.primary) ?? formula ?? "";
 	const diagnostics: MarkdocTagDiagnostic[] = [];
 	for (const variable of formulaVariables) {
-		const contract = contracts.get(variable);
-		if (contract?.domain === "text" || contract?.domain === "date") {
+		const key = resolveScopedName(contracts, list, variable);
+		const contract = contracts.get(key);
+		if (contract?.domain === "text" || contract?.domain === "date" || contract?.domain === "list") {
 			diagnostics.push({
 				calc,
 				code: "calc-variable-not-numeric",
@@ -531,7 +588,7 @@ const validateCalcVariables = (
 		if (contract?.domain !== "enum") {
 			continue;
 		}
-		const occurrences = switches.get(variable) ?? [];
+		const occurrences = switches.get(key) ?? [];
 		const mapped = new Map<string, boolean>();
 		for (const caseNode of occurrences.flatMap(immediateCases)) {
 			const key = toOptionalString(caseNode.attributes.primary);
@@ -554,17 +611,33 @@ const validateCalcVariables = (
 	return diagnostics;
 };
 
+/** A formula reference inside a list names the entry's field if it has one, else a global. */
+const resolveScopedName = (
+	contracts: Map<string, VariableContract>,
+	list: string | undefined,
+	name: string,
+): string => {
+	const scoped = toScopedName(list, name);
+	return contracts.has(scoped) ? scoped : name;
+};
+
 /** Named calculations that depend on themselves, directly or through other calcs. */
-const validateCalcCycles = (calcs: Node[]): MarkdocTagDiagnostic[] => {
+const validateCalcCycles = (
+	calcs: { list?: string; node: Node }[],
+	contracts: Map<string, VariableContract>,
+): MarkdocTagDiagnostic[] => {
 	const dependencies = new Map<string, { location?: Location; names: string[] }>();
-	for (const node of calcs) {
-		const name = toOptionalString(node.attributes.primary);
+	for (const { list, node } of calcs) {
+		const primary = toOptionalString(node.attributes.primary);
+		const name = primary && toScopedName(list, primary);
 		if (!name || dependencies.has(name)) {
 			continue;
 		}
 		let names: string[] = [];
 		try {
-			names = getFormulaVariables(toOptionalString(node.attributes.formula) ?? "");
+			names = getFormulaVariables(toOptionalString(node.attributes.formula) ?? "").map((variable) =>
+				resolveScopedName(contracts, list, variable),
+			);
 		} catch {
 			/* Malformed formulas are reported by the calc schema. */
 		}
@@ -607,11 +680,23 @@ export const validateMarkdocTagContractsInAst = (ast: Node): MarkdocTagDiagnosti
 	const caseValues = new Map<string, { location?: Location; value: number }>();
 	const attachedCases = new Set<Node>();
 	const switches = new Map<string, Node[]>();
-	const calcs: Node[] = [];
+	const calcs: { list?: string; node: Node }[] = [];
 
-	for (const node of ast.walk()) {
-		if (!isTagNode(node)) {
-			continue;
+	walkScopedTags(ast, (node, list) => {
+		if (node.tag === "list" && list) {
+			diagnostics.push({ code: "list-nested", list, location: node.location, severity: "error" });
+		}
+		// An entry field must not hide a variable of the same name outside the list.
+		for (const { name } of list ? toUnscopedOccurrences(node) : []) {
+			if (list && contracts.has(name)) {
+				diagnostics.push({
+					code: "list-field-shadows-variable",
+					list,
+					location: node.location,
+					severity: "error",
+					variable: name,
+				});
+			}
 		}
 		if (node.tag === "switch" || node.tag === "condition") {
 			for (const caseNode of immediateCases(node)) {
@@ -621,19 +706,20 @@ export const validateMarkdocTagContractsInAst = (ast: Node): MarkdocTagDiagnosti
 		if (node.tag === "condition") {
 			validateConditionCases(node, diagnostics);
 		} else if (node.tag === "switch") {
-			validateSwitchCases(node, caseValues, diagnostics);
-			const name = toOptionalString(node.attributes.primary);
-			if (name) {
+			validateSwitchCases(node, list, caseValues, diagnostics);
+			const primary = toOptionalString(node.attributes.primary);
+			if (primary) {
+				const name = toScopedName(list, primary);
 				switches.set(name, [...(switches.get(name) ?? []), node]);
 			}
 		} else if (isCalcTag(node)) {
-			calcs.push(node);
+			calcs.push({ list, node });
 		}
+	});
+	for (const { list, node } of calcs) {
+		diagnostics.push(...validateCalcVariables(node, list, contracts, switches));
 	}
-	for (const calc of calcs) {
-		diagnostics.push(...validateCalcVariables(calc, contracts, switches));
-	}
-	diagnostics.push(...validateCalcCycles(calcs));
+	diagnostics.push(...validateCalcCycles(calcs, contracts));
 
 	for (const node of ast.walk()) {
 		if (node.type !== "tag" || node.tag !== "case" || attachedCases.has(node)) {

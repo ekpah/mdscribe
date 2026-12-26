@@ -155,6 +155,27 @@ for (const source of [
 	}
 }
 
+// A one-line list stays in its sentence, spaces included; a bulleted one keeps its block form.
+for (const source of [
+	'Abgetragen wurden {% list "polypen" label="Polyp" join=", " %}{% info "groesse" type="number" unit="mm" /%} mm im {% info "lage" type="string" /%}{% /list %} ohne Komplikationen.\n\n',
+	'**Aufenthalte:**\n{% list "aufenthalte" label="Aufenthalt" %}\n- {% info "von" type="date" /%}: {% info "grund" type="string" /%}\n{% /list %}\n\n',
+]) {
+	equal(htmlToMarkdoc(renderTipTapHTML(source)), source);
+}
+// The editor keeps the entry format as encoded HTML.
+equal(
+	htmlToMarkdoc(
+		`<p>Vorher <List primary="p" data-content="${encodeURIComponent('<p><Info primary="g"></Info> mm, </p>')}"></List>Nachher</p>`,
+	),
+	'Vorher {% list "p" %}{% info "g" /%} mm, {% /list %}Nachher\n\n',
+);
+equal(
+	htmlToMarkdoc(
+		`<p><strong>A:</strong></p><p><List primary="a" data-content="${encodeURIComponent('<ul><li><p><Info primary="von"></Info></p></li></ul>')}"></List></p><p>Danach</p>`,
+	),
+	'**A:**\n{% list "a" %}\n- {% info "von" /%}\n{% /list %}\nDanach\n\n',
+);
+
 // Line flow: a section written against its neighbours stays flush; an empty
 // editor line next to it is the blank source line that keeps the paragraph gap.
 equal(
