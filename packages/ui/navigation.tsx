@@ -6,7 +6,7 @@ import { createContext, lazy, Suspense, useContext, useSyncExternalStore } from 
 /**
  * How the screens link to each other, under `/templates`. Without a
  * provider, links are plain anchors and `navigate` loads the page; a host's router
- * makes them client-side, as `@mdscribe/ui/next` does for Next.js.
+ * makes them client-side, as the demo does with wouter.
  */
 export interface Navigation {
 	Link: ComponentType<AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }>;

@@ -34,6 +34,10 @@ import { TagPopover } from "./tag-popover";
  * Deleting, and dates typed with their own separators like 3.11.2026, stay as typed.
  */
 const formatDateDraft = (draft: string, previous: string) => {
+	// The dot was already set after the digits; typing it as well adds none.
+	if (previous.endsWith(".") && draft === `${previous}.`) {
+		return previous;
+	}
 	if (draft.length < previous.length || !/^(\d{2}\.){0,2}\d*$/.test(draft)) {
 		return draft;
 	}

@@ -5,8 +5,7 @@
 	"license": "Apache-2.0",
 	"type": "module",
 	"exports": {
-		".": "./index.ts",
-		"./next": "./next.tsx"
+		".": "./index.ts"
 	},
 	"scripts": {
 		"lint": "oxlint .",
@@ -31,15 +30,6 @@
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
-		"next": "catalog:",
 		"typescript": "catalog:"
-	},
-	"peerDependencies": {
-		"next": ">=16"
-	},
-	"peerDependenciesMeta": {
-		"next": {
-			"optional": true
-		}
 	}
 }

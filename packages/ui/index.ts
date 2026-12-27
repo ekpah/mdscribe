@@ -3,7 +3,7 @@
  * page with its Quellen box, and the inline inputs that fill a template in its text. They
  * know neither users, nor a server, nor a framework: the host decides who may see a page,
  * passes in the data, the case and the calls that save templates, and may route the links
- * between pages through `NavigationProvider` (`@mdscribe/ui/next` for Next.js).
+ * between pages through `NavigationProvider`, as the demo does with wouter.
  */
 export { LetterPage } from "./letter-page";
 export type { RequestFill, TemplateLink } from "./letter-page";
