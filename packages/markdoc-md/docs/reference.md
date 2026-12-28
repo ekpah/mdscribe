@@ -24,10 +24,10 @@ React for parsing, validation, citation resolution, or FHIR source evaluation.
 | `markdoc-md/citations` | Source parsing and injectable citation resolvers | Browser-oriented; HTTPS/FHIR work in Node |
 | `markdoc-md/sources` | FHIRPath-backed input source evaluation | Node or browser |
 | `markdoc-md/react` | React renderer, providers, hooks, and default components | React client/SSR |
-| `markdoc-md/editor` | Tolerant HTML rendering and browser-only HTML-to-Markdoc conversion | Node or browser as documented |
 
 Only these entry points are public. Imports into package-internal directories are intentionally not
-supported.
+supported. markdoc-md contains no editor code: the conversion between templates and editor HTML
+(`htmlToMarkdoc`, `renderTipTapHTML`) lives in the template editor package, `markdoc-md-editor/conversion`.
 
 ## Quick start
 
@@ -110,11 +110,11 @@ const output = renderMarkdocAsReact(source, {
 });
 ```
 
-`layout="template"` keeps its line breaks with such a config. For the rich editor, render with
-`renderTipTapHTML(source, { config })` and write the tag back with a renderer for its element:
+`layout="template"` keeps its line breaks with such a config. For the rich editor of `markdoc-md-editor`,
+render with `renderTipTapHTML(source, { config })` and write the tag back with a renderer for its element:
 
 ```ts
-import { htmlToMarkdoc } from "markdoc-md/editor";
+import { htmlToMarkdoc } from "markdoc-md-editor/conversion";
 
 const markdoc = htmlToMarkdoc(html, {
   renderers: { badge: (element, content) => `{% badge %}${content}{% /badge %}` },
@@ -166,7 +166,19 @@ const diagnostics = validateMarkdocTemplate(source, config); // includes placeme
 | `attributes` | Markdoc attribute schemas. `variable({ domain })` marks an attribute that names a variable the tag only reads. |
 | `selfClosing`, `inline`, `transform`, `validate` | Passed to the Markdoc schema; `validate` holds whole-node rules, e.g. across children. |
 | `render` | Component name, resolved through the host's component map. |
-| `prompt` | Guidance line for a model; tags without one are not described. |
+| `prompt` | Guidance line for a model that fills a template; tags without one are not described. |
+| `authoring` | Guidance for a model that writes templates, e.g. syntax and rules with an example. |
+| `variables(node)` | The shared variables a node mentions (name, domain, role, identity settings); `buildVariableContracts` builds the contracts from them. |
+| `scope(node)` | The scope a node opens, e.g. a list's name; variables inside become `scope.name`. |
+| `check(context)` | Template-wide rules for the tag's nodes with the variable contracts, run by `validateMarkdocTagContracts`; returns the tag's own diagnostics. |
+| `message(diagnostic)` | German text for one of the tag's diagnostics or schema errors. |
+| `sanitize(content)` | Repairs source before rendering (`sanitizeMarkdocForRendering`). |
+| `lineFlow` | A block of the tag reads as one more line of the surrounding paragraphs, like `details`. |
+| `layout(tag)` | Rewrites a rendered node for the portable template layout, unless the host supplies the component. |
+
+The built-in tags are written the same way: each has a folder `tags/<name>` in the package with its
+definition, components and tests, and the package config is the catalog of those folders
+(`builtinTagCatalog`).
 
 Placement is part of Markdoc validation. Each generated schema's `validate` runs the definition's own
 `validate` and then checks, from Markdoc's `config.validation.parents`, whether the tag stands in an
@@ -179,6 +191,8 @@ A catalog returns:
 
 - `tags`: the Markdoc `Config["tags"]` entries, with the placement rules above.
 - `guidance`: every definition's `prompt`, in catalog order.
+- `authoring`: every definition's `authoring`, in catalog order.
+- `message(diagnostic)`: the German text a definition gives the diagnostic, if any.
 - `variableReferences(content)`: each variable a `variable()` attribute names, with its tag, attribute, and domain. These references do not yet take part in `buildVariableContracts` or input extraction; a host that needs them as inputs reads them here.
 
 For `info`, `switch`, and `case`, the first positional string is the `primary` attribute. These two
@@ -592,6 +606,6 @@ source form—file registry entry, text snapshot, HTTPS URL, or FHIRPath—and s
 with `createMdscribeSource` or the documented URI syntax.
 
 `renderMarkdocAsReact` is the lower-level SSR-safe renderer. It accepts custom `config` and
-`components` maps. `renderTipTapHTML` from `markdoc-md/editor` produces HTML without requiring a DOM.
+`components` maps. `renderTipTapHTML` from `markdoc-md-editor/conversion` produces editor HTML without requiring a DOM.
 `htmlToMarkdoc` performs the reverse conversion and deliberately throws outside an environment with
 `DOMParser`; use `isHtmlToMarkdocSupported()` before offering that editor action.

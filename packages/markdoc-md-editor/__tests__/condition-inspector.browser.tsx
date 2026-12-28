@@ -1,16 +1,16 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
 import { analyzeMarkdocTemplate, resolveCalculatedValues } from "markdoc-md/parse";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { htmlToMarkdoc, renderTipTapHTML } from "../conversion";
+import type { SwitchCase } from "../editor-helpers/cases";
 import { CommonTagFields } from "../tag-inspector/common-tag-fields";
 import { ConditionFields } from "../tag-inspector/condition-fields";
-import { ConditionTagPanel } from "../tag-inspector/condition-tag-panel";
 import { updateMarkdocTagAttributes } from "../tag-inspector/use-selected-markdoc-tag";
+import { ConditionTagPanel } from "../tags/branching/condition-tag-panel";
 import { MarkdocMD } from "../tiptap-extension";
-import type { SwitchCase } from "../tiptap-extension/editorNodes/switchTag/switch-tag";
 
 const assert = (condition: unknown, message: string) => {
 	if (!condition) {

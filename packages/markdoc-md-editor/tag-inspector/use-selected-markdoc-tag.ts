@@ -7,9 +7,9 @@ import type { Editor } from "@tiptap/react";
 import { renameFormulaVariable } from "markdoc-md/parse";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { normalizeBooleanSwitchCases } from "../editor-helpers/cases";
 import { mapNestedTagAttributes } from "../editor-helpers/nested-tag-attributes";
 import { FOCUS_INSERTED_TAG_PRIMARY_META } from "../editor-helpers/select-inserted-inline-tag";
-import { normalizeBooleanSwitchCases } from "../tiptap-extension/editorNodes/switchTag/switch-tag";
 
 const CLEAR_SELECTED_TAG_META = "markdoc-clear-selected-tag";
 

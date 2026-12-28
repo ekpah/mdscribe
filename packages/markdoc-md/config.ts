@@ -3,6 +3,7 @@ import { builtinTagCatalog } from "./markdoc-config";
 export { builtinTagCatalog, markdocConfig, markdocConfig as default } from "./markdoc-config";
 export { CALC_PLACEHOLDER, roundAttribute } from "./markdoc-config/attributes";
 export { immediateChildTags } from "./markdoc-config/child-tags";
+export { showLineGapsAsEmptyLines } from "./render/utils/line-flow";
 export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
 export type {
 	DiagnosticOf,

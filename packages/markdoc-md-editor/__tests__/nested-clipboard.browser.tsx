@@ -1,11 +1,11 @@
 import { closeHistory } from "@tiptap/pm/history";
 import type { Editor } from "@tiptap/react";
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
 import { validateMarkdocTemplate } from "markdoc-md/parse";
 import type { MarkdocTemplateDiagnostic } from "markdoc-md/parse";
 import React from "react";
 import { createRoot } from "react-dom/client";
 
+import { htmlToMarkdoc, renderTipTapHTML } from "../conversion";
 import { updateMarkdocTagAttributes } from "../tag-inspector/use-selected-markdoc-tag";
 import TipTap from "../tip-tap";
 

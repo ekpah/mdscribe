@@ -17,14 +17,14 @@ import {
 	X,
 } from "lucide-react";
 
-import { CalcTagPanel } from "./calc-tag-panel";
-import { CaseTagPanel } from "./case-tag-panel";
-import { ConditionTagPanel } from "./condition-tag-panel";
-import { DetailsTagPanel } from "./details-tag-panel";
+import { CaseTagPanel } from "../tags/branching/case-tag-panel";
+import { ConditionTagPanel } from "../tags/branching/condition-tag-panel";
+import { SwitchTagPanel } from "../tags/branching/switch-tag-panel";
+import { CalcTagPanel } from "../tags/calc/calc-tag-panel";
+import { DetailsTagPanel } from "../tags/details/details-tag-panel";
+import { InfoTagPanel } from "../tags/info/info-tag-panel";
+import { ListTagPanel } from "../tags/list/list-tag-panel";
 import { TagInspectorHelp } from "./help-content";
-import { InfoTagPanel } from "./info-tag-panel";
-import { ListTagPanel } from "./list-tag-panel";
-import { SwitchTagPanel } from "./switch-tag-panel";
 import type { MarkdocTagKind, SelectedMarkdocTag } from "./use-selected-markdoc-tag";
 import { useSelectedMarkdocTag } from "./use-selected-markdoc-tag";
 

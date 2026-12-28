@@ -7,8 +7,9 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import TipTapStarterKit from "@tiptap/starter-kit";
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
 import { useEffect, useRef } from "react";
+
+import { htmlToMarkdoc, renderTipTapHTML } from "./conversion";
 
 const lineBreakText = (leaf: ProseMirrorNode) => (leaf.type.name === "hardBreak" ? "\n" : "");
 

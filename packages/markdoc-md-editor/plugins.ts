@@ -1,11 +1,12 @@
 import type { AnyExtension } from "@tiptap/core";
 import type { Editor } from "@tiptap/react";
 import { markdocConfig } from "markdoc-md/config";
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
-import type { HtmlToMarkdocRenderer } from "markdoc-md/editor";
 import { validateMarkdocTemplate } from "markdoc-md/parse";
 import type { MarkdocTemplateDiagnostic } from "markdoc-md/parse";
 import type { ComponentType } from "react";
+
+import { htmlToMarkdoc, renderTipTapHTML } from "./conversion";
+import type { HtmlToMarkdocRenderer } from "./conversion";
 
 /**
  * Tags a host adds to the editor: their Markdoc schemas, the Tiptap nodes or

@@ -1,12 +1,12 @@
 // Real TipTap + Chromium regression. Build from repo root with Bun, then evaluate in a browser.
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
 import { analyzeMarkdocTemplate, resolveCalculatedValues } from "markdoc-md/parse";
 
+import { htmlToMarkdoc, renderTipTapHTML } from "../conversion";
+import { ensureCalcFormulaComponents } from "../editor-helpers/calc-components";
+import { normalizeBooleanSwitchCases } from "../editor-helpers/cases";
 import { MarkdocMD } from "../tiptap-extension";
-import { ensureCalcFormulaComponents } from "../tiptap-extension/editorNodes/calcTag/calc-tag";
-import { normalizeBooleanSwitchCases } from "../tiptap-extension/editorNodes/switchTag/switch-tag";
 
 const source = `{% calc "weighted" formula="[a]*10+[b]" %}{% condition ["a","b"] description="Vector details" unit="mm" %}{% case gt=[11,14] %}**Rich** {% switch "inner" %}{% case "yes" value=2 %}nested {% info "note" /%}{% /case %}{% case "no" %}other{% /case %}{% /switch %}{% /case %}{% case default=true %}fallback{% /case %}{% /condition %}{% condition "c" description="Scalar details" unit="kg" source="weight" %}{% case gt=1 %}large{% /case %}{% /condition %}{% /calc %}`;
 const assert = (condition: unknown, message: string) => {

@@ -1,15 +1,8 @@
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 
-import {
-	parseCalcComponents,
-	renderCalcComponentHtml,
-} from "../tiptap-extension/editorNodes/calcTag/calc-tag";
-import {
-	parseCaseElements,
-	readTagPrimary,
-	renderCaseElements,
-} from "../tiptap-extension/editorNodes/case-items";
+import { parseCalcComponents, renderCalcComponentHtml } from "./calc-components";
+import { parseCaseElements, readTagPrimary, renderCaseElements } from "./cases";
 
 type Attributes = Record<string, any>;
 type Visitor = (kind: string, attrs: Attributes) => Attributes;

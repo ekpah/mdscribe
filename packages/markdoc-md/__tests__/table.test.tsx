@@ -2,24 +2,9 @@ import { expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { renderTipTapHTML } from "../editor";
 import { validateMarkdocTemplate } from "../parse/validate-markdoc-template";
 import { DynamicMarkdocRenderer } from "../react";
 import renderMarkdocAsReact from "../render/utils/render-markdoc-as-react";
-
-test("native tables retain merged cells with inline formatting and line breaks", () => {
-	const source = `{% table %}
-* A
-* B
----
-* **Assessment**  
-  Stable.{% colspan=2 %}
-{% /table %}`;
-	expect(validateMarkdocTemplate(source)).toEqual([]);
-	expect(renderTipTapHTML(source)).toContain(
-		'<td colspan="2"><strong>Assessment</strong><br>Stable.</td>',
-	);
-});
 
 test("template tables carry borders and header styling into rich copies", () => {
 	const source = `{% table %}

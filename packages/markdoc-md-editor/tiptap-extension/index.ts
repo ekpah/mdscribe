@@ -5,19 +5,19 @@ import type { AnyExtension } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
 
 import { getMarkdocEditorPlugins } from "../plugins";
-import { CalcTag } from "./editorNodes/calcTag/calc-tag";
-import type { CalcTagAttrs } from "./editorNodes/calcTag/calc-tag";
-import { CaseTag } from "./editorNodes/caseTag/case-tag";
-import type { CaseTagOptions } from "./editorNodes/caseTag/case-tag";
-import { CiteMark } from "./editorNodes/cite-mark";
-import { ConditionTag } from "./editorNodes/conditionTag/condition-tag";
-import { DetailsTag } from "./editorNodes/detailsTag/details-tag";
-import type { DetailsTagAttrs } from "./editorNodes/detailsTag/details-tag";
-import { InfoTag } from "./editorNodes/infoTag/info-tag";
-import type { InfoTagAttrs } from "./editorNodes/infoTag/info-tag";
-import { ListTag } from "./editorNodes/listTag/list-tag";
-import { SwitchTag } from "./editorNodes/switchTag/switch-tag";
-import type { SwitchTagAttrs } from "./editorNodes/switchTag/switch-tag";
+import { CaseTag } from "../tags/branching/case-tag";
+import type { CaseTagOptions } from "../tags/branching/case-tag";
+import { ConditionTag } from "../tags/branching/condition-tag";
+import { SwitchTag } from "../tags/branching/switch-tag";
+import type { SwitchTagAttrs } from "../tags/branching/switch-tag";
+import { CalcTag } from "../tags/calc/calc-tag";
+import type { CalcTagAttrs } from "../tags/calc/calc-tag";
+import { CiteMark } from "../tags/cite/cite-mark";
+import { DetailsTag } from "../tags/details/details-tag";
+import type { DetailsTagAttrs } from "../tags/details/details-tag";
+import { InfoTag } from "../tags/info/info-tag";
+import type { InfoTagAttrs } from "../tags/info/info-tag";
+import { ListTag } from "../tags/list/list-tag";
 import { TagGapCaret } from "./tag-gap-caret";
 
 export const shouldInsertLineBreak = (state: EditorState): boolean => {

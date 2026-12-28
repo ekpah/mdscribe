@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { ensureCalcFormulaComponents } from "markdoc-md-editor/editor-helpers/calc-components";
 import { getPrimaryFromSelection } from "markdoc-md-editor/editor-helpers/get-primary-from-selection";
 import {
 	FOCUS_INSERTED_TAG_PRIMARY_META,
@@ -13,7 +14,6 @@ import {
 	updateMarkdocTagAttributesInTransaction,
 } from "markdoc-md-editor/tag-inspector/use-selected-markdoc-tag";
 import { shouldInsertLineBreak } from "markdoc-md-editor/tiptap-extension";
-import { ensureCalcFormulaComponents } from "markdoc-md-editor/tiptap-extension/editorNodes/calcTag/calc-tag";
 
 type SelectionState = Parameters<typeof getPrimaryFromSelection>[0];
 

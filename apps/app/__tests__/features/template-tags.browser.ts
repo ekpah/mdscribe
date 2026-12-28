@@ -1,7 +1,7 @@
 // Browser regression (real DOMParser): the app's tags survive the template editor's round-trip.
 // bun build __tests__/features/template-tags.browser.ts --target browser --format=iife --outfile /tmp/template-tags.js
 // agent-browser eval --stdin < /tmp/template-tags.js
-import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md/editor";
+import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md-editor/conversion";
 
 import { appMarkdocConfig } from "../../features/template-tags/config";
 import { templateTagRenderers } from "../../features/template-tags/editor/renderers";

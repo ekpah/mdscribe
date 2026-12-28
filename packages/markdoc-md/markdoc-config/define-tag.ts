@@ -119,11 +119,13 @@ export type DiagnosticOf<T> = T extends { check: (context: TagCheckContext) => (
 	? D
 	: never;
 
-const definitionsBySchema = new WeakMap<Schema, TagDefinition>();
+// A global symbol, so a schema built by one copy of this package (such as the
+// published build) is still recognised by another (such as the sources).
+const DEFINITION = Symbol.for("markdoc-md.tag-definition");
 
 /** The definition behind a catalog schema, or undefined for a plain Markdoc schema. */
 export const definitionOf = (schema: Schema | undefined): TagDefinition | undefined =>
-	schema ? definitionsBySchema.get(schema) : undefined;
+	(schema as { [DEFINITION]?: TagDefinition } | undefined)?.[DEFINITION];
 
 /** The tag definitions behind a config's tags, once each, keyed by tag name. */
 export const tagDefinitionsOf = (config: Config): Map<string, TagDefinition> => {
@@ -311,7 +313,7 @@ export const createTagCatalog = (
 		if (definition.transform) {
 			schema.transform = definition.transform;
 		}
-		definitionsBySchema.set(schema, definition);
+		Object.defineProperty(schema, DEFINITION, { value: definition });
 		return schema;
 	};
 

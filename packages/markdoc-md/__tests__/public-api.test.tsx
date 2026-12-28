@@ -5,7 +5,6 @@ import React from "react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { htmlToMarkdoc, isHtmlToMarkdocSupported } from "../editor";
 import {
 	analyzeMarkdocTemplate,
 	markdocConfig,
@@ -99,11 +98,6 @@ describe("public integration APIs", () => {
 				validateMarkdocTemplate(`{% info "value" type="number" round=${round} /%}`),
 			).toContainEqual(expect.objectContaining({ id: "round-value-invalid" }));
 		}
-	});
-
-	test("fails explicitly when the browser-only HTML converter is unavailable", () => {
-		expect(isHtmlToMarkdocSupported()).toBe(false);
-		expect(() => htmlToMarkdoc("<p>hello</p>")).toThrow("htmlToMarkdoc requires a DOM environment");
 	});
 
 	test("reports malformed calc formulas through validation and analysis", () => {

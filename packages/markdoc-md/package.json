@@ -44,10 +44,6 @@
 			"types": "./dist/config.d.ts",
 			"import": "./dist/config.js"
 		},
-		"./editor": {
-			"types": "./dist/editor.d.ts",
-			"import": "./dist/editor.js"
-		},
 		"./parse": {
 			"types": "./dist/parse.d.ts",
 			"import": "./dist/parse.js"

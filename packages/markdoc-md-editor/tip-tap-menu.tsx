@@ -35,7 +35,7 @@ import {
 import { getPrimaryFromSelection } from "./editor-helpers/get-primary-from-selection";
 import { selectInsertedInlineTag } from "./editor-helpers/select-inserted-inline-tag";
 import { getMarkdocEditorPlugins } from "./plugins";
-import { focusDetailsSummary } from "./tiptap-extension/editorNodes/detailsTag/details-tag-view";
+import { focusDetailsSummary } from "./tags/details/details-tag-view";
 
 /**
  * Turns a selection into valid block content for a container tag: whole blocks

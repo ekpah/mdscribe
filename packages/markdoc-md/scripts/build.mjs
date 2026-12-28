@@ -75,7 +75,6 @@ runBun([
 	"index.ts",
 	"citations.ts",
 	"config.ts",
-	"editor.ts",
 	"parse.ts",
 	"sources.ts",
 ]);

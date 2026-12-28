@@ -17,6 +17,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { ensureCalcFormulaComponents } from "./editor-helpers/calc-components";
+import { formatCaseConditionLabel } from "./editor-helpers/case-condition";
+import type { SwitchCase } from "./editor-helpers/cases";
 import {
 	getPluginRenderNames,
 	getPluginTagNames,
@@ -37,9 +40,6 @@ import {
 } from "./tag-inspector/use-selected-markdoc-tag";
 import TipTapMenu from "./tip-tap-menu";
 import { MarkdocMD } from "./tiptap-extension";
-import { ensureCalcFormulaComponents } from "./tiptap-extension/editorNodes/calcTag/calc-tag";
-import { formatCaseConditionLabel } from "./tiptap-extension/editorNodes/case-condition";
-import type { SwitchCase } from "./tiptap-extension/editorNodes/switchTag/switch-tag";
 import { NativeTable } from "./tiptap-extension/native-table";
 
 /** Tags whose cases expand inline as tabs with nested case editors. */

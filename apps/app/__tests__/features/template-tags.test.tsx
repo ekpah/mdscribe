@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { renderTipTapHTML } from "markdoc-md-editor/conversion";
 import { createTagCatalog, defineTag, variable } from "markdoc-md/config";
-import { renderTipTapHTML } from "markdoc-md/editor";
 import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "markdoc-md/parse";
 import { renderMarkdocAsReact } from "markdoc-md/react";
 import { renderToStaticMarkup } from "react-dom/server";

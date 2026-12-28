@@ -5,6 +5,7 @@
 	"license": "Apache-2.0",
 	"type": "module",
 	"exports": {
+		"./conversion": "./conversion/index.ts",
 		"./editor-helpers/get-primary-from-selection": "./editor-helpers/get-primary-from-selection.ts",
 		"./editor-helpers/select-inserted-inline-tag": "./editor-helpers/select-inserted-inline-tag.ts",
 		"./markdown-editor": "./markdown-editor.tsx",
@@ -14,12 +15,14 @@
 		"./tag-inspector/use-selected-markdoc-tag": "./tag-inspector/use-selected-markdoc-tag.ts",
 		"./tip-tap": "./tip-tap.tsx",
 		"./tiptap-extension": "./tiptap-extension/index.ts",
-		"./tiptap-extension/editorNodes/calcTag/calc-tag": "./tiptap-extension/editorNodes/calcTag/calc-tag.ts"
+		"./editor-helpers/calc-components": "./editor-helpers/calc-components.ts"
 	},
 	"scripts": {
+		"test": "bun test",
 		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
+		"@markdoc/markdoc": "^0.7.0",
 		"@repo/design-system": "workspace:*",
 		"@tiptap/core": "^3.35.3",
 		"@tiptap/extension-table": "3.35.3",
@@ -33,6 +36,7 @@
 		"react-dom": "catalog:"
 	},
 	"devDependencies": {
+		"@types/bun": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"typescript": "catalog:"

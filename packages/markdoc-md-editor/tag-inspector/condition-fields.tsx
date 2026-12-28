@@ -8,14 +8,14 @@ import { Separator } from "@repo/design-system/components/ui/separator";
 import { ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import type { MemberCondition } from "../tiptap-extension/editorNodes/case-condition";
+import type { MemberCondition } from "../editor-helpers/case-condition";
 import {
 	CASE_CONDITION_KEYS as operators,
 	formatCaseConditionLabel,
 	getMemberCondition,
 	setMemberCondition,
-} from "../tiptap-extension/editorNodes/case-condition";
-import type { SwitchCase } from "../tiptap-extension/editorNodes/case-items";
+} from "../editor-helpers/case-condition";
+import type { SwitchCase } from "../editor-helpers/cases";
 
 type Comparison = "any" | "eq" | "gt" | "gte" | "lt" | "lte" | "range";
 

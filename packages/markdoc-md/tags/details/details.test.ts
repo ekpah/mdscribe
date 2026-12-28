@@ -4,7 +4,6 @@ import Markdoc from "@markdoc/markdoc";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { markdocConfig } from "../../config";
-import { renderTipTapHTML } from "../../editor";
 import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "../../index";
 import renderMarkdocAsReact from "../../render/utils/render-markdoc-as-react";
 import { DEFAULT_DETAILS_SUMMARY } from "../../tags/details/tag";
@@ -84,15 +83,6 @@ describe("details tag", () => {
 		expect([...variables].map((variable) => variable.name)).toEqual(["Kreatinin"]);
 	});
 
-	test("renders the editor HTML the TipTap node parses", () => {
-		expect(
-			renderTipTapHTML('{% details summary="Laborwerte" open=true %}\nText\n{% /details %}'),
-		).toBe('<article><Details open="true" summary="Laborwerte"><p>Text</p></Details></article>');
-		expect(renderTipTapHTML("{% details %}\nText\n{% /details %}")).toBe(
-			'<article><Details open="false"><p>Text</p></Details></article>',
-		);
-	});
-
 	describe("line flow", () => {
 		const lineFlow = (source: string) =>
 			[...render(source).matchAll(/<details([^>]*)>/g)].map(([, attributes]) => ({
@@ -149,16 +139,6 @@ describe("details tag", () => {
 				"{% details joinPrevious=true %}\nText\n{% /details %}",
 			);
 			expect(diagnostic).toMatchObject({ code: "markdoc-schema", severity: "error" });
-		});
-
-		test("shows blank lines next to sections as empty editor lines", () => {
-			expect(
-				renderTipTapHTML(
-					'Intro\n{% details summary="A" %}\nText\n{% /details %}\n\nOutro\n\n{% details summary="B" %}\nb\n{% /details %}\n\n{% details summary="C" %}\nc\n{% /details %}',
-				),
-			).toBe(
-				'<article><p>Intro</p><Details open="false" summary="A"><p>Text</p></Details><p></p><p>Outro</p><p></p><Details open="false" summary="B"><p>b</p></Details><p></p><Details open="false" summary="C"><p>c</p></Details></article>',
-			);
 		});
 	});
 });

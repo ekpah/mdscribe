@@ -200,6 +200,7 @@
       "name": "markdoc-md-editor",
       "version": "0.0.0",
       "dependencies": {
+        "@markdoc/markdoc": "^0.7.0",
         "@repo/design-system": "workspace:*",
         "@tiptap/core": "^3.35.3",
         "@tiptap/extension-table": "3.35.3",
@@ -213,6 +214,7 @@
         "react-dom": "catalog:",
       },
       "devDependencies": {
+        "@types/bun": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "typescript": "catalog:",

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { renderTipTapHTML } from "markdoc-md/editor";
+import { renderTipTapHTML } from "markdoc-md-editor/conversion";
 import {
 	calculateCalcValue,
 	parseMarkdocToInputs,
