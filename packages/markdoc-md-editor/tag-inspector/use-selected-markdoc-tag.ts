@@ -10,17 +10,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { normalizeBooleanSwitchCases } from "../editor-helpers/cases";
 import { mapNestedTagAttributes } from "../editor-helpers/nested-tag-attributes";
 import { FOCUS_INSERTED_TAG_PRIMARY_META } from "../editor-helpers/select-inserted-inline-tag";
+import { tagEditorNodes } from "../tags/catalog";
 
 const CLEAR_SELECTED_TAG_META = "markdoc-clear-selected-tag";
 
-export type MarkdocTagKind =
-	| "calcTag"
-	| "caseTag"
-	| "conditionTag"
-	| "detailsTag"
-	| "infoTag"
-	| "listTag"
-	| "switchTag";
+/** Tiptap node name of a tag with an inspector panel, such as `infoTag`. */
+export type MarkdocTagKind = string;
 
 export interface SelectedMarkdocTag {
 	kind: MarkdocTagKind;
@@ -35,33 +30,11 @@ export interface SelectedMarkdocTag {
 	selectPrimary: boolean;
 }
 
-const MARKDOC_TAG_NODE_NAMES = new Set<MarkdocTagKind>([
-	"calcTag",
-	"caseTag",
-	"conditionTag",
-	"detailsTag",
-	"infoTag",
-	"listTag",
-	"switchTag",
-]);
-
 const asMarkdocTagKind = (name: string): MarkdocTagKind | null =>
-	MARKDOC_TAG_NODE_NAMES.has(name as MarkdocTagKind) ? (name as MarkdocTagKind) : null;
+	Object.hasOwn(tagEditorNodes, name) ? name : null;
 
-const SHARED_ATTRIBUTES: Record<MarkdocTagKind, ReadonlySet<string>> = {
-	calcTag: new Set(["components", "description", "formula", "label", "primary", "source", "unit"]),
-	caseTag: new Set(),
-	// A condition only references variables; its member names and group
-	// metadata are local to each occurrence.
-	conditionTag: new Set(),
-	// A details section has no shared variable identity; label and default
-	// state are local to each occurrence.
-	detailsTag: new Set(),
-	infoTag: new Set(["description", "label", "primary", "source", "type", "unit"]),
-	// A list's entry fields are its own; nothing is shared with other tags.
-	listTag: new Set(),
-	switchTag: new Set(["description", "primary", "source", "type", "unit"]),
-};
+const sharedAttributesOf = (kind: MarkdocTagKind): readonly string[] =>
+	tagEditorNodes[kind]?.sharedAttributes ?? [];
 
 /**
  * Applies a visitor to every tag in the document: editor nodes, calc
@@ -109,7 +82,7 @@ const applySharedTagEdit = (tr: Transaction, { attributes, kind, primary }: Shar
 			: attrs,
 	);
 	const renamed = attributes.primary;
-	if (VARIABLE_KINDS.has(kind) && typeof renamed === "string" && renamed && renamed !== primary) {
+	if (isVariableKind(kind) && typeof renamed === "string" && renamed && renamed !== primary) {
 		renameVariableReferences(tr, primary, renamed);
 	}
 };
@@ -140,7 +113,8 @@ export const renameMarkdocVariable = (
 };
 
 /** Tags whose primary names a variable that formulas and conditions can reference. */
-const VARIABLE_KINDS = new Set<MarkdocTagKind>(["calcTag", "infoTag", "switchTag"]);
+// Read when used: the tag panels import this module while the catalog loads.
+const isVariableKind = (kind: string): boolean => sharedAttributesOf(kind).includes("primary");
 
 /** Points calc formulas and condition fields at a renamed variable, wherever they are. */
 const renameVariableReferences = (tr: Transaction, from: string, to: string): void => {
@@ -149,7 +123,7 @@ const renameVariableReferences = (tr: Transaction, from: string, to: string): vo
 		let next = attrs;
 		// Every declaration of the variable, whatever its tag kind (e.g. an info
 		// showing a renamed calc, or a calc's component for it).
-		if (VARIABLE_KINDS.has(kind as MarkdocTagKind) && attrs.primary === from) {
+		if (isVariableKind(kind) && attrs.primary === from) {
 			next = { ...next, primary: to };
 		}
 		if (kind === "calcTag" && typeof next.formula === "string") {
@@ -606,7 +580,7 @@ export const updateMarkdocTagAttributesInTransaction = (
 	const sharedAttributes = Object.fromEntries(
 		Object.entries(attributes).filter(
 			([attribute]) =>
-				SHARED_ATTRIBUTES[kind].has(attribute) &&
+				sharedAttributesOf(kind).includes(attribute) &&
 				!(
 					attribute === "components" &&
 					(hasConditionComponents(node.attrs.components) ||

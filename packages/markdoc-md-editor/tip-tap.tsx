@@ -38,6 +38,7 @@ import {
 	type SharedTagEdit,
 	updateMarkdocTagAttributes,
 } from "./tag-inspector/use-selected-markdoc-tag";
+import { tagEditors } from "./tags/catalog";
 import TipTapMenu from "./tip-tap-menu";
 import { MarkdocMD } from "./tiptap-extension";
 import { NativeTable } from "./tiptap-extension/native-table";
@@ -48,15 +49,19 @@ const BRANCHING_TAG_NAMES = new Set(["conditionTag", "listTag", "switchTag"]);
 /** Marks automatic normalization of loaded content, which is kept out of undo history. */
 const NORMALIZATION_META = "markdoc-normalization";
 
+/** Markdoc tags whose pasted source becomes editor tags. */
+const pasteTags = () => tagEditors.flatMap((editor) => editor.pasteTags ?? []);
+const toElementName = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
+
 /** Tags pasted as Markdoc text become editor tags, including the tags plugins add. */
 const markdocInputTagPattern = () =>
 	new RegExp(
-		String.raw`\{%\s*(?:${["calc", "condition", "details", "info", "list", "score", "switch", "table", ...getPluginTagNames()].join("|")})\b`,
+		String.raw`\{%\s*(?:${["table", ...pasteTags(), ...getPluginTagNames()].join("|")})\b`,
 		"iu",
 	);
 const tiptapInputElementPattern = () =>
 	new RegExp(
-		String.raw`<(?:${["Calc", "Condition", "Details", "Info", "List", "Score", "Switch", "table", ...getPluginRenderNames()].join("|")})\b`,
+		String.raw`<(?:${["table", ...pasteTags().map(toElementName), ...getPluginRenderNames()].join("|")})\b`,
 		"iu",
 	);
 

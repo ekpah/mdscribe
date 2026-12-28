@@ -10,7 +10,8 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { TAG_PANEL_META, TagPanelBody } from "./tag-inspector";
+import { tagEditorNodes } from "../tags/catalog";
+import { TagPanelBody } from "./tag-inspector";
 import { useSelectedMarkdocTag } from "./use-selected-markdoc-tag";
 
 const useIsBelowViewportWidth = (width: number | null): boolean => {
@@ -76,7 +77,7 @@ export const TagInspectorSheet = ({
 		return null;
 	}
 
-	const meta = TAG_PANEL_META[selectedTag.kind];
+	const meta = tagEditorNodes[selectedTag.kind];
 	// A chip tap on a phone shows the settings without opening the keyboard over them;
 	// a newly inserted tag still starts in its name field.
 	const focusesFirstField =

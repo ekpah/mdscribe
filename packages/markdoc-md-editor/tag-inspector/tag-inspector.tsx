@@ -5,78 +5,14 @@ import { Card } from "@repo/design-system/components/ui/card";
 import { ScrollArea } from "@repo/design-system/components/ui/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import type { Editor } from "@tiptap/react";
-import type { LucideIcon } from "lucide-react";
-import {
-	Calculator,
-	ChevronsDownUp,
-	Code2,
-	CornerDownRight,
-	GitBranch,
-	Info,
-	List,
-	X,
-} from "lucide-react";
+import { X } from "lucide-react";
 
-import { CaseTagPanel } from "../tags/branching/case-tag-panel";
-import { ConditionTagPanel } from "../tags/branching/condition-tag-panel";
-import { SwitchTagPanel } from "../tags/branching/switch-tag-panel";
-import { CalcTagPanel } from "../tags/calc/calc-tag-panel";
-import { DetailsTagPanel } from "../tags/details/details-tag-panel";
-import { InfoTagPanel } from "../tags/info/info-tag-panel";
-import { ListTagPanel } from "../tags/list/list-tag-panel";
+import { tagEditorNodes } from "../tags/catalog";
 import { TagInspectorHelp } from "./help-content";
-import type { MarkdocTagKind, SelectedMarkdocTag } from "./use-selected-markdoc-tag";
+import type { SelectedMarkdocTag } from "./use-selected-markdoc-tag";
 import { useSelectedMarkdocTag } from "./use-selected-markdoc-tag";
 
 export type { Editor as TagInspectorEditor } from "@tiptap/react";
-
-export const TAG_PANEL_META: Record<
-	MarkdocTagKind,
-	{ icon: LucideIcon; iconClassName: string; iconWrapClassName: string; label: string }
-> = {
-	calcTag: {
-		icon: Calculator,
-		iconClassName: "text-solarized-orange",
-		iconWrapClassName: "bg-solarized-orange/15",
-		label: "Calc",
-	},
-	caseTag: {
-		icon: CornerDownRight,
-		iconClassName: "text-solarized-cyan",
-		iconWrapClassName: "bg-solarized-cyan/15",
-		label: "Case",
-	},
-	conditionTag: {
-		icon: GitBranch,
-		iconClassName: "text-solarized-cyan",
-		iconWrapClassName: "bg-solarized-cyan/15",
-		label: "Condition",
-	},
-	detailsTag: {
-		icon: ChevronsDownUp,
-		iconClassName: "text-solarized-violet",
-		iconWrapClassName: "bg-solarized-violet/15",
-		label: "Details",
-	},
-	infoTag: {
-		icon: Info,
-		iconClassName: "text-solarized-blue",
-		iconWrapClassName: "bg-solarized-blue/15",
-		label: "Info",
-	},
-	listTag: {
-		icon: List,
-		iconClassName: "text-solarized-yellow",
-		iconWrapClassName: "bg-solarized-yellow/15",
-		label: "Liste",
-	},
-	switchTag: {
-		icon: Code2,
-		iconClassName: "text-solarized-green",
-		iconWrapClassName: "bg-solarized-green/15",
-		label: "Switch",
-	},
-};
 
 export const TagPanelBody = ({
 	editor,
@@ -85,59 +21,15 @@ export const TagPanelBody = ({
 	editor: Editor;
 	selectedTag: SelectedMarkdocTag;
 }) => {
-	switch (selectedTag.kind) {
-		case "calcTag":
-			return (
-				<CalcTagPanel
-					editor={editor}
-					node={selectedTag.node}
-					pos={selectedTag.pos}
-					selectPrimary={selectedTag.selectPrimary}
-				/>
-			);
-		case "caseTag":
-			return <CaseTagPanel editor={editor} node={selectedTag.node} pos={selectedTag.pos} />;
-		case "conditionTag":
-			return <ConditionTagPanel editor={editor} node={selectedTag.node} pos={selectedTag.pos} />;
-		case "detailsTag":
-			return (
-				<DetailsTagPanel
-					editor={editor}
-					node={selectedTag.node}
-					pos={selectedTag.pos}
-					selectPrimary={selectedTag.selectPrimary}
-				/>
-			);
-		case "infoTag":
-			return (
-				<InfoTagPanel
-					editor={editor}
-					node={selectedTag.node}
-					pos={selectedTag.pos}
-					selectPrimary={selectedTag.selectPrimary}
-				/>
-			);
-		case "listTag":
-			return (
-				<ListTagPanel
-					editor={editor}
-					node={selectedTag.node}
-					pos={selectedTag.pos}
-					selectPrimary={selectedTag.selectPrimary}
-				/>
-			);
-		case "switchTag":
-			return (
-				<SwitchTagPanel
-					editor={editor}
-					node={selectedTag.node}
-					pos={selectedTag.pos}
-					selectPrimary={selectedTag.selectPrimary}
-				/>
-			);
-		default:
-			return null;
-	}
+	const Panel = tagEditorNodes[selectedTag.kind]?.Panel;
+	return Panel ? (
+		<Panel
+			editor={editor}
+			node={selectedTag.node}
+			pos={selectedTag.pos}
+			selectPrimary={selectedTag.selectPrimary}
+		/>
+	) : null;
 };
 
 /**
@@ -152,7 +44,7 @@ export const TagInspector = ({
 	editor: Editor | null;
 }) => {
 	const { clearSelectedTag, selectedTag } = useSelectedMarkdocTag(editor);
-	const meta = selectedTag ? TAG_PANEL_META[selectedTag.kind] : null;
+	const meta = selectedTag ? tagEditorNodes[selectedTag.kind] : null;
 
 	return (
 		<Card className={cn("flex h-full flex-col overflow-hidden", className)}>

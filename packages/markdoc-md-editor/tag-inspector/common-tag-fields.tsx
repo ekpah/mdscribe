@@ -138,7 +138,7 @@ export const CommonTagFields = ({
 									pending.current = {
 										editor,
 										from: node.attrs.primary,
-										kind: node.type.name as MarkdocTagKind,
+										kind: node.type.name,
 										pos,
 										to: null,
 									};

@@ -18,6 +18,7 @@
 		"./editor-helpers/calc-components": "./editor-helpers/calc-components.ts"
 	},
 	"scripts": {
+		"generate": "node scripts/generate-tag-editors.mjs",
 		"test": "bun test",
 		"typecheck": "bun check --no-script"
 	},
