@@ -20,6 +20,10 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 - [ ] `timeline`: proposal, depends on `list` (thread T-01a246af-7ed0-757d-8396-344f6bfd38a8).
 - [ ] `checklist`, `breakdown`, `textdiff`: proposals (thread T-01a246af-94aa-766d-9f32-be5a61a29711; the live checklist in thread T-01a24334-dd0c-730c-b96b-0135ed3cb45f).
 - [ ] `label` on `condition`: `switch`, `info` and `calc` have one; a condition's menu still shows the variable name. Open whether a condition label titles its one field or, for an array primary, the group.
+- [ ] Tags as folders follow-ups (thread T-01a2be7a-a6fd-73e2-923f-2d578475a756):
+  - Replace `parseMarkdocToInputs` with an object of the values a template needs, which the AI fills (working name `parseMarkdocToValues`); input extraction still names the built-in tags.
+  - The app's prompts (`orpc/scribe/context/template/guidance.ts`, `orpc/template-agent/prompt.ts`) and German diagnostics (`lib/user-messages.ts`) still keep their own copies of the texts in the tag definitions' `prompt`, `authoring` and `message`.
+  - The tag pages of these docs stay in `src/content/docs/tags/`, outside the tag folders, because Nimbus reads its content from there.
 - [ ] `ai` as an editable text field whose placeholder is the instruction, `info` `options` and `optional`, value origins: designed in the docs draft, not yet owned by a thread.
 
 ## Shipping the site

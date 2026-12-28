@@ -18,7 +18,7 @@ import {
 	isAsideSection,
 	removeAsideSections,
 	splitSectionOutput,
-} from "../../features/template-tags/sections";
+} from "../../features/template-tags/section/sections";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
 {% ai %}Hauptdiagnose{% /ai %}

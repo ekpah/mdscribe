@@ -8,7 +8,7 @@ import {
 	getTemplateAsides,
 	getTemplateSections,
 	splitSectionOutput,
-} from "@/features/template-tags/sections";
+} from "@/features/template-tags/section/sections";
 import { doctorsNoteAgentFlag, unifiedAiscribeFlag } from "@/flags";
 import { getQueryClient } from "@/lib/get-query-client";
 import { orpc } from "@/lib/orpc";

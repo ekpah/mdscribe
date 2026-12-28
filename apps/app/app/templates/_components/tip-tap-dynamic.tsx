@@ -10,7 +10,7 @@ const TipTap = dynamic(
 		// The app's tags register before the editor creates its extensions.
 		const [mod] = await Promise.all([
 			import("markdoc-md-editor/tip-tap"),
-			import("@/features/template-tags/editor/plugin"),
+			import("@/features/template-tags/editor"),
 		]);
 		return mod.default;
 	},

@@ -1,8 +1,11 @@
 // Prompt for generating text straight from a template: one clinical core
 // prompt plus the template itself (content, instructions, examples). All
 // document-specific rules live in the template, so there is no harness.
-import { getTemplateSections, removeAsideSections } from "@/features/template-tags/sections";
-import type { TemplateSection } from "@/features/template-tags/sections";
+import {
+	getTemplateSections,
+	removeAsideSections,
+} from "@/features/template-tags/section/sections";
+import type { TemplateSection } from "@/features/template-tags/section/sections";
 import { hasContent, toTrimmedString, todaysDateDE } from "@/orpc/scribe/_lib/text";
 import { MARKDOC_TAG_GUIDANCE } from "@/orpc/scribe/context/template/guidance";
 import type { PromptMessage } from "@/orpc/scribe/types";

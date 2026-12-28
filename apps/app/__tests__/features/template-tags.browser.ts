@@ -4,11 +4,11 @@
 import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md-editor/conversion";
 
 import { appMarkdocConfig } from "../../features/template-tags/config";
-import { templateTagRenderers } from "../../features/template-tags/editor/renderers";
+import { templateTagEditors } from "../../features/template-tags/editor";
 
 const roundTrip = (source: string) =>
 	htmlToMarkdoc(renderTipTapHTML(source, { config: appMarkdocConfig }), {
-		renderers: templateTagRenderers,
+		renderers: Object.assign({}, ...templateTagEditors.map((plugin) => plugin.renderers)),
 	});
 
 for (const source of [

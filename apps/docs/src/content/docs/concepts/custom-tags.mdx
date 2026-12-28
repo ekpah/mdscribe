@@ -50,7 +50,15 @@ Pass the same merged config to validation and rendering, and add the components 
 | `transform` | function | Passed to the Markdoc schema |
 | `validate` | function | Rules for the whole node, such as rules across its children. Runs before the placement rules |
 | `render` | string | Component name, resolved through the host's component map |
-| `prompt` | string | Guidance line for a model; tags without one are not described |
+| `prompt` | string | Guidance line for a model that fills a template; tags without one are not described |
+| `authoring` | string | Guidance for a model that writes templates, such as syntax and rules with an example |
+| `variables` | function | The shared variables a node mentions, with domain, role and settings such as `unit`. The [variable contracts](/concepts/values) are built from them |
+| `scope` | function | The scope a node opens for the tags inside it, such as a list's name |
+| `check` | function | Rules across the whole template for this tag's nodes, with the variable contracts; returns the tag's own diagnostics |
+| `message` | function | German text for one of the tag's diagnostics or schema errors |
+| `sanitize` | function | Repairs the source before rendering |
+| `lineFlow` | boolean | A block of this tag reads as one more line of the surrounding paragraphs, as `details` does |
+| `layout` | function | Rewrites a rendered node for the portable template layout, unless the host supplies the component |
 
 `variable({ domain, description, required })` returns an attribute schema of type `String`. `domain` is one of `text`, `enum`, `number`, `boolean`, `date` and `list`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
 
@@ -75,8 +83,16 @@ Only the **host** registers tags. A template cannot bring its own tags or code. 
 | Output | Used for |
 | --- | --- |
 | `tags` | The Markdoc `Config["tags"]` entries, with the placement rules |
-| `guidance` | Every definition's `prompt`, in catalog order, for models that write or fill templates |
+| `guidance` | Every definition's `prompt`, in catalog order, for models that fill templates |
+| `authoring` | Every definition's `authoring`, in catalog order, for models that write templates |
+| `message(diagnostic)` | The German text a definition gives one of its diagnostics |
 | `variableReferences(template)` | Each variable a `variable()` attribute names, with its tag, attribute, domain and location |
 | `definitions` | The definitions, as given |
 
 Variables named by `variable()` attributes do not take part in the variable contracts or in input extraction yet. A host that needs them as inputs reads them from `variableReferences`. Two definitions with the same name make `createTagCatalog` throw.
+
+## The built-in tags are written the same way
+
+Every built-in tag is a `defineTag` definition in its own folder of the package, `tags/<name>`, with its components and tests. Tags that only work together share one folder: `switch`, `condition` and `case` are the package `tags/branching`. The list of built-in tags is generated from the folders, so deleting a folder removes the tag; validation and the variable contracts read everything tag-specific from the definitions.
+
+markdoc-md itself has no editor code. The template editor, `markdoc-md-editor`, has a matching folder per tag with its editor node, its properties panel and its toolbar button, and converts between templates and editor HTML. A host adds the editor part of its own tags with `registerMarkdocEditorPlugin`, as MDScribe does for `ai` and `section`.

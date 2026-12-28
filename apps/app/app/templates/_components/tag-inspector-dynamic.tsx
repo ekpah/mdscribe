@@ -9,7 +9,7 @@ export const TagInspector = dynamic(
 	async () => {
 		const [mod] = await Promise.all([
 			import("markdoc-md-editor/tag-inspector/tag-inspector"),
-			import("@/features/template-tags/editor/plugin"),
+			import("@/features/template-tags/editor"),
 		]);
 		return mod.TagInspector;
 	},
@@ -23,7 +23,7 @@ export const TagInspectorSheet = dynamic(
 	async () => {
 		const [mod] = await Promise.all([
 			import("markdoc-md-editor/tag-inspector/tag-inspector-sheet"),
-			import("@/features/template-tags/editor/plugin"),
+			import("@/features/template-tags/editor"),
 		]);
 		return mod.TagInspectorSheet;
 	},

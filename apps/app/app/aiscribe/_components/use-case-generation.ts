@@ -15,7 +15,7 @@ import type {
 	InputContextTextContext,
 } from "@/app/_components/input-context/types";
 import type { ScribeCitation, ScribeCitationSource } from "@/features/response-citations/markup";
-import { splitSectionOutput } from "@/features/template-tags/sections";
+import { splitSectionOutput } from "@/features/template-tags/section/sections";
 import { getAiscribeErrorMessage } from "@/lib/aiscribe-errors";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { orpc } from "@/lib/orpc";

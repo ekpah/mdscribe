@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { getTemplateSections } from "@/features/template-tags/sections";
+import { getTemplateSections } from "@/features/template-tags/section/sections";
 import { getQueryClient } from "@/lib/get-query-client";
 import { orpc } from "@/lib/orpc";
 import { getServerSession } from "@/lib/server-session";
