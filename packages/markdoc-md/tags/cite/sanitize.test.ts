@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { sanitizeMarkdocForRendering } from "../render/utils/sanitize-markdoc-for-rendering";
+import { sanitizeMarkdocForRendering } from "../../render/utils/sanitize-markdoc-for-rendering";
 
 describe("tolerant cite rendering sanitizer", () => {
 	test("preserves a valid inline cite", () => {

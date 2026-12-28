@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { resolveCalculatedValues } from "../parse/calculated-values";
-import { renameFormulaVariable } from "../parse/formula";
-import { analyzeMarkdocTemplate } from "../parse/parse-markdoc-to-inputs";
-import { isBranchVisible } from "../parse/switch-selection";
-import { DynamicMarkdocRenderer } from "../react";
+import { resolveCalculatedValues } from "../../parse/calculated-values";
+import { renameFormulaVariable } from "../../parse/formula";
+import { analyzeMarkdocTemplate } from "../../parse/parse-markdoc-to-inputs";
+import { isBranchVisible } from "../../parse/switch-selection";
+import { DynamicMarkdocRenderer } from "../../react";
 
 describe("condition input extraction", () => {
 	test("one-member arrays keep aligned predicates and group metadata stays local", () => {

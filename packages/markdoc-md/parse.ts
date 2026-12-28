@@ -44,11 +44,10 @@ export type {
 } from "./parse/case-conditions";
 export {
 	buildVariableContracts,
-	deriveSwitchDomain,
 	validateMarkdocTagContracts,
 } from "./parse/validate-markdoc-tag-contracts";
 export type {
-	CaseConditionIssue,
+	VariableContractDiagnostic,
 	MarkdocContractAttribute,
 	MarkdocSettingConflict,
 	MarkdocTagDiagnostic,
@@ -61,3 +60,4 @@ export { validateMarkdocTemplate } from "./parse/validate-markdoc-template";
 export type { MarkdocTemplateDiagnostic } from "./parse/validate-markdoc-template";
 export { serializeMarkdocTable } from "./parse/serialize-markdoc-table";
 export type { MarkdocTableCell } from "./parse/serialize-markdoc-table";
+export * from "./tags/catalog";

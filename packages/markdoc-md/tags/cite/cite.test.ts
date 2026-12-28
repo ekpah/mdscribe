@@ -4,10 +4,10 @@ import Markdoc from "@markdoc/markdoc";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { readCiteCitations } from "../citations/cite-attributes";
-import { validateMarkdocTemplate } from "../parse/validate-markdoc-template";
-import { MarkdocInteractionProvider } from "../render/context/markdoc-interaction-context";
-import renderMarkdocAsReact from "../render/utils/render-markdoc-as-react";
+import { readCiteCitations } from "../../citations/cite-attributes";
+import { validateMarkdocTemplate } from "../../parse/validate-markdoc-template";
+import { MarkdocInteractionProvider } from "../../render/context/markdoc-interaction-context";
+import renderMarkdocAsReact from "../../render/utils/render-markdoc-as-react";
 
 const render = (content: string): string =>
 	renderToStaticMarkup(

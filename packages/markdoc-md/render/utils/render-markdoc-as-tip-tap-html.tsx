@@ -2,7 +2,7 @@ import Markdoc from "@markdoc/markdoc";
 import type { Config, RenderableTreeNode } from "@markdoc/markdoc";
 
 import { markdocConfig as config } from "../../markdoc-config";
-import { showLineGapsAsEmptyLines } from "../../markdoc-config/tags/helpers/details-line-flow";
+import { showLineGapsAsEmptyLines } from "./line-flow";
 import { sanitizeMarkdocForRendering } from "./sanitize-markdoc-for-rendering";
 
 const CASE_LITERAL_ATTRIBUTES = new Set(["eq", "gt", "gte", "lt", "lte", "value"]);
@@ -54,8 +54,11 @@ export const renderTipTapHTML = (
 	markdocString: string,
 	options: { config?: Config; sanitize?: boolean } = {},
 ): string => {
+	const editorConfig = options.config ?? config;
 	const source =
-		options.sanitize === false ? markdocString : sanitizeMarkdocForRendering(markdocString);
+		options.sanitize === false
+			? markdocString
+			: sanitizeMarkdocForRendering(markdocString, editorConfig);
 	const ast = Markdoc.parse(source);
 	// Markdown has no empty paragraphs or leading/trailing hard breaks. The
 	// HTML serializer pads empty lines with &nbsp; so the parser retains them.
@@ -76,7 +79,6 @@ export const renderTipTapHTML = (
 			}
 		}
 	}
-	const editorConfig = options.config ?? config;
 	const content = Markdoc.transform(ast, {
 		...editorConfig,
 		nodes: {
@@ -86,7 +88,7 @@ export const renderTipTapHTML = (
 			softbreak: { render: "br" },
 		},
 	});
-	showLineGapsAsEmptyLines(content);
+	showLineGapsAsEmptyLines(content, editorConfig);
 	encodeLiteralAttributes(content);
 	return Markdoc.renderers.html(content);
 };

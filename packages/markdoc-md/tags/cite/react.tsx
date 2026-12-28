@@ -72,3 +72,6 @@ export const Cite = ({ children, citations, quote, source }: CiteProps) => {
 		</mark>
 	);
 };
+
+/** Components by render name. */
+export default { Cite };

@@ -42,11 +42,10 @@ export type {
 } from "./parse/case-conditions";
 export {
 	buildVariableContracts,
-	deriveSwitchDomain,
 	validateMarkdocTagContracts,
 } from "./parse/validate-markdoc-tag-contracts";
 export type {
-	CaseConditionIssue,
+	VariableContractDiagnostic,
 	MarkdocContractAttribute,
 	MarkdocSettingConflict,
 	MarkdocTagDiagnostic,
@@ -81,15 +80,22 @@ export {
 	parseExternalCitationUrl,
 } from "./render/utils/citation-source";
 export type { CitationSourceReference } from "./render/utils/citation-source";
-export { markdocConfig } from "./markdoc-config";
+export { builtinTagCatalog, markdocConfig } from "./markdoc-config";
 export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
 export type {
+	DiagnosticOf,
+	ScopedTagNode,
 	TagCatalog,
 	TagCatalogOptions,
+	TagCheckContext,
 	TagDefinition,
+	TagDiagnostic,
+	TagSchemaDiagnostic,
+	TagVariable,
 	TagVariableAttribute,
 	TagVariableReference,
 } from "./markdoc-config/define-tag";
+export * from "./tags/catalog";
 export { sanitizeMarkdocForRendering } from "./render/utils/sanitize-markdoc-for-rendering";
 export { inspectMarkdocSources, resolveMarkdocSources } from "./sources/resolve-markdoc-sources";
 export type {

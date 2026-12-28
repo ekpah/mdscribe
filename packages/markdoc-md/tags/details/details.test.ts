@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import Markdoc from "@markdoc/markdoc";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { markdocConfig } from "../config";
-import { renderTipTapHTML } from "../editor";
-import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "../index";
-import { DEFAULT_DETAILS_SUMMARY } from "../markdoc-config/tags/helpers/config";
-import renderMarkdocAsReact from "../render/utils/render-markdoc-as-react";
+import { markdocConfig } from "../../config";
+import { renderTipTapHTML } from "../../editor";
+import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "../../index";
+import renderMarkdocAsReact from "../../render/utils/render-markdoc-as-react";
+import { DEFAULT_DETAILS_SUMMARY } from "../../tags/details/tag";
 
 const render = (source: string): string => renderToStaticMarkup(renderMarkdocAsReact(source));
 

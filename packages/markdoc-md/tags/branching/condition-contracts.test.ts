@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { validateMarkdocTemplate } from "../parse/validate-markdoc-template";
+import { validateMarkdocTemplate } from "../../parse/validate-markdoc-template";
 
 const contractDiagnostics = validateMarkdocTemplate;
 

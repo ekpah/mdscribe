@@ -1,12 +1,12 @@
 "use client";
 
+import { CALC_PLACEHOLDER } from "../../markdoc-config/attributes";
+import type { RoundValue } from "../../parse/round";
+import { roundNumber } from "../../parse/round";
+import { InteractiveTag } from "../../render/components/interactive-tag";
 import type { VariableValue } from "../../render/context/variable-context";
 import { useResolvedVariable } from "../../render/hooks/use-resolved-variable";
 import type { ResolvedVariable } from "../../render/hooks/use-resolved-variable";
-import { CALC_PLACEHOLDER } from "./helpers/config";
-import { InteractiveTag } from "./helpers/interactive-tag";
-import { roundNumber } from "./helpers/round";
-import type { RoundValue } from "./helpers/round";
 
 export interface InfoProps {
 	primary: string;
@@ -63,3 +63,6 @@ export const Info = (props: InfoProps) => {
 		</InteractiveTag>
 	);
 };
+
+/** Components by render name. */
+export default { Info };

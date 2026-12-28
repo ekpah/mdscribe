@@ -4,8 +4,8 @@ import React from "react";
 import type { ReactNode } from "react";
 
 import { markdocConfig } from "../../markdoc-config";
-import { components } from "../../markdoc-config/tags/helpers/components";
-import type { MarkdocComponentMap } from "../../markdoc-config/tags/helpers/components";
+import { components } from "../components/component-map";
+import type { MarkdocComponentMap } from "../components/component-map";
 import { sanitizeMarkdocForRendering } from "./sanitize-markdoc-for-rendering";
 import { applyTemplateLayout, toTemplateConfig } from "./template-layout";
 
@@ -30,13 +30,14 @@ export default function renderMarkdocAsReact(
 	content: string,
 	options: RenderMarkdocReactOptions = {},
 ): ReactNode {
-	const source = options.sanitize === false ? content : sanitizeMarkdocForRendering(content);
+	const config = options.config ?? markdocConfig;
+	const source =
+		options.sanitize === false ? content : sanitizeMarkdocForRendering(content, config);
 	const ast = Markdoc.parse(source);
 	const isTemplate = options.layout === "template";
-	const config = options.config ?? markdocConfig;
 	const note = Markdoc.transform(ast, isTemplate ? toTemplateConfig(config) : config);
 	if (isTemplate) {
-		applyTemplateLayout(note, options.components);
+		applyTemplateLayout(note, config, options.components);
 	}
 	return Markdoc.renderers.react(note, React, {
 		components: { ...components, ...options.components },

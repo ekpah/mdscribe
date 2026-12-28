@@ -2,6 +2,7 @@
 
 Scope: everything under `packages/markdoc-md`. Root rules still apply.
 
+- Each built-in tag lives in its own folder under `tags/` (`tag.ts` with the `defineTag` definition, `react.tsx` with its components, its tests, `docs.mdx` or `<tag>.mdx` doc pages); tags that only work together share one folder, like `tags/branching` (`switch`, `condition`, `case`). Everything specific to a tag belongs in its folder, and code outside `tags/` must not import from a tag folder or branch on a tag name; give `defineTag` a field instead. `tags/catalog.ts` and `tags/catalog-react.ts` are generated from the folders: run `bun run generate` after adding or deleting one.
 - Always update this package's `CHANGELOG.md` under the `[Unpublished]` section when creating a commit that touches `packages/markdoc-md`.
 - Add each change under the appropriate `Added`, `Changed`, or `Fixed` heading.
 - Every named `info`, `switch`, `condition`, or `calc` tag mentions one shared variable identified by its `primary` name (each member of an array `condition` primary is one variable). Each variable has a single contract (`buildVariableContracts`): one value domain (`text`, `enum`, `number`, `boolean`, `date`), agreeing identity settings (`unit`, `label`, `description`, `source`, `formula`), and one or more roles (field, selector, computed). Validate through `validateMarkdocTagContracts`; do not add caller-specific duplicate handling.

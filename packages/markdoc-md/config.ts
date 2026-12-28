@@ -1,11 +1,23 @@
-export { markdocConfig, markdocConfig as default } from "./markdoc-config";
-export { CALC_PLACEHOLDER, DEFAULT_DETAILS_SUMMARY } from "./markdoc-config/tags/helpers/config";
-export { default as tags } from "./markdoc-config/tags/helpers/config";
+import { builtinTagCatalog } from "./markdoc-config";
+
+export { builtinTagCatalog, markdocConfig, markdocConfig as default } from "./markdoc-config";
+export { CALC_PLACEHOLDER, roundAttribute } from "./markdoc-config/attributes";
+export { immediateChildTags } from "./markdoc-config/child-tags";
 export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
 export type {
+	DiagnosticOf,
+	ScopedTagNode,
 	TagCatalog,
 	TagCatalogOptions,
+	TagCheckContext,
 	TagDefinition,
+	TagDiagnostic,
+	TagSchemaDiagnostic,
+	TagVariable,
 	TagVariableAttribute,
 	TagVariableReference,
 } from "./markdoc-config/define-tag";
+export * from "./tags/catalog";
+
+/** The built-in tags' Markdoc schemas, keyed by tag name. */
+export const tags = builtinTagCatalog.tags;

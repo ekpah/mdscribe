@@ -5,10 +5,16 @@ import type {
 	Schema,
 	SchemaAttribute,
 	SchemaChild,
+	Tag,
 	ValidationError,
 } from "@markdoc/markdoc";
 
-import type { VariableDomain } from "../parse/validate-markdoc-tag-contracts";
+import type {
+	MarkdocContractAttribute,
+	VariableContract,
+	VariableDomain,
+	VariableRoles,
+} from "../parse/validate-markdoc-tag-contracts";
 
 /**
  * An attribute that names a template variable it only reads, e.g. the value a
@@ -18,8 +24,49 @@ export interface TagVariableAttribute extends SchemaAttribute {
 	variable: { domain: VariableDomain };
 }
 
+/** One mention of a shared variable by a tag, from which the variable's contract is built. */
+export interface TagVariable {
+	/** The variable name as written; a scope such as a list prefixes it. */
+	name: string;
+	domain: VariableDomain;
+	role: keyof VariableRoles;
+	/** Identity settings that must agree across all mentions; unset ones are ignored. */
+	settings?: Partial<Record<MarkdocContractAttribute, string | undefined>>;
+}
+
+/** A tag node with the scope (the name of the list) it stands in. */
+export interface ScopedTagNode {
+	node: Node;
+	scope?: string;
+}
+
+/** What a tag's template-wide `check` sees. */
+export interface TagCheckContext {
+	/** This tag's nodes in document order. */
+	nodes: readonly ScopedTagNode[];
+	/** Every tag node of the template in document order, for rules that read other tags. */
+	all: readonly ScopedTagNode[];
+	/** The template's variable contracts, keyed by scoped name. */
+	contracts: ReadonlyMap<string, VariableContract>;
+	/** The variables a node names, before scoping; empty for tags without `variables`. */
+	variablesOf: (node: Node) => TagVariable[];
+}
+
+/** A diagnostic a tag's `check` reports: a code and its own fields. */
+export interface TagDiagnostic {
+	code: string;
+	severity: "error" | "warning";
+}
+
+/** A Markdoc schema error, e.g. from a tag's attribute `validate`, as tag `messages` receive it. */
+export interface TagSchemaDiagnostic {
+	code: "markdoc-schema";
+	id: string;
+	message: string;
+}
+
 /** One tag, from which its Markdoc schema, placement rules and model guidance are derived. */
-export interface TagDefinition {
+export interface TagDefinition<D extends TagDiagnostic = TagDiagnostic> {
 	/** Markdoc tag name, e.g. `section`. */
 	name: string;
 	/** One line for docs and the schema's `description`. */
@@ -42,9 +89,53 @@ export interface TagDefinition {
 	/** Component name; the host supplies the component in its component map. */
 	render: string;
 	transform?: Schema["transform"];
-	/** Guidance line for the model; tags without one are not described to it. */
+	/** Guidance line for a model that fills a template; tags without one are not described to it. */
 	prompt?: string;
+	/** Guidance for a model that writes templates, e.g. syntax and rules with an example. */
+	authoring?: string;
+	/** The shared variables a node of this tag mentions; they make up the variable contracts. */
+	variables?: (node: Node) => TagVariable[];
+	/** The scope a node opens for the tags inside it, e.g. a list's name; their variables become `scope.name`. */
+	scope?: (node: Node) => string | undefined;
+	/** Template-wide rules for this tag's nodes, run with the variable contracts at validation. */
+	check?: (context: TagCheckContext) => D[];
+	/** German text for one of this tag's diagnostics or schema errors; undefined for others. */
+	// Method syntax keeps definitions with their own diagnostic types assignable to `TagDefinition`.
+	message?(diagnostic: D | TagSchemaDiagnostic): string | undefined;
+	/** Repairs source before rendering, e.g. strips tags that would swallow the text. */
+	sanitize?: (content: string) => string;
+	/**
+	 * A block of this tag reads as one more line of the surrounding paragraphs: the
+	 * renderers mark it with `joinPrevious`/`joinNext` from the source layout and
+	 * show the blank line between line blocks as an empty line.
+	 */
+	lineFlow?: boolean;
+	/** Rewrites a rendered node of this tag for the portable template layout, unless the host supplies its component. */
+	layout?: (tag: Tag) => void;
 }
+
+/** The diagnostics a definition's `check` reports. */
+export type DiagnosticOf<T> = T extends { check: (context: TagCheckContext) => (infer D)[] }
+	? D
+	: never;
+
+const definitionsBySchema = new WeakMap<Schema, TagDefinition>();
+
+/** The definition behind a catalog schema, or undefined for a plain Markdoc schema. */
+export const definitionOf = (schema: Schema | undefined): TagDefinition | undefined =>
+	schema ? definitionsBySchema.get(schema) : undefined;
+
+/** The tag definitions behind a config's tags, once each, keyed by tag name. */
+export const tagDefinitionsOf = (config: Config): Map<string, TagDefinition> => {
+	const definitions = new Map<string, TagDefinition>();
+	for (const [name, schema] of Object.entries(config.tags ?? {})) {
+		const definition = definitionOf(schema);
+		if (definition) {
+			definitions.set(name, definition);
+		}
+	}
+	return definitions;
+};
 
 /** A read-only mention of a variable by a tag attribute created with `variable()`. */
 export interface TagVariableReference {
@@ -73,12 +164,17 @@ export interface TagCatalog {
 	readonly tags: NonNullable<Config["tags"]>;
 	/** Each definition's `prompt`, in catalog order. */
 	readonly guidance: readonly string[];
+	/** Each definition's `authoring` guidance, in catalog order. */
+	readonly authoring: readonly string[];
+	/** The German text a definition gives a diagnostic, or undefined. */
+	message: (diagnostic: TagDiagnostic | TagSchemaDiagnostic) => string | undefined;
 	/** Variables named by `variable()` attributes, in document order. */
 	variableReferences: (content: string) => TagVariableReference[];
 }
 
 /** Declares a tag; returns the definition unchanged for `createTagCatalog`. */
-export const defineTag = <T extends TagDefinition>(definition: T): T => definition;
+// oxlint-disable-next-line typescript/no-explicit-any -- Any diagnostic type; `DiagnosticOf` recovers it.
+export const defineTag = <T extends TagDefinition<any>>(definition: T): T => definition;
 
 /**
  * An attribute naming a variable the tag reads, e.g. `value="FEV1"`. It does not
@@ -127,7 +223,8 @@ const quoteList = (names: Iterable<string>) => [...names].map((name) => `'${name
  * a host registers its definitions here and merges `tags` into its config.
  */
 export const createTagCatalog = (
-	definitions: readonly TagDefinition[],
+	// oxlint-disable-next-line typescript/no-explicit-any -- Definitions report different diagnostics.
+	definitions: readonly TagDefinition<any>[],
 	options: TagCatalogOptions = {},
 ): TagCatalog => {
 	const byName = new Map<string, TagDefinition>();
@@ -214,6 +311,7 @@ export const createTagCatalog = (
 		if (definition.transform) {
 			schema.transform = definition.transform;
 		}
+		definitionsBySchema.set(schema, definition);
 		return schema;
 	};
 
@@ -238,8 +336,20 @@ export const createTagCatalog = (
 	};
 
 	return {
+		authoring: definitions.flatMap((definition) =>
+			definition.authoring ? [definition.authoring] : [],
+		),
 		definitions,
 		guidance: definitions.flatMap((definition) => (definition.prompt ? [definition.prompt] : [])),
+		message: (diagnostic) => {
+			for (const definition of definitions) {
+				const text = definition.message?.(diagnostic);
+				if (text !== undefined) {
+					return text;
+				}
+			}
+			return undefined;
+		},
 		tags: Object.fromEntries(
 			definitions.map((definition) => [definition.name, toSchema(definition)]),
 		),

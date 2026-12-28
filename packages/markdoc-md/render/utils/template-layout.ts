@@ -2,9 +2,10 @@ import type { Config, RenderableTreeNode } from "@markdoc/markdoc";
 import { Tag } from "@markdoc/markdoc";
 import type { CSSProperties } from "react";
 
-import type { MarkdocComponentMap } from "../../markdoc-config/tags/helpers/components";
-import { DEFAULT_DETAILS_SUMMARY } from "../../markdoc-config/tags/helpers/config";
-import { showLineGapsAsEmptyLines } from "../../markdoc-config/tags/helpers/details-line-flow";
+import { definitionOf } from "../../markdoc-config/define-tag";
+import type { TagDefinition } from "../../markdoc-config/define-tag";
+import type { MarkdocComponentMap } from "../components/component-map";
+import { showLineGapsAsEmptyLines } from "./line-flow";
 
 /** The template layout shows soft breaks, in the package config or a host's extended one. */
 export const toTemplateConfig = (config: Config): Config => ({
@@ -62,11 +63,16 @@ const styles: Record<string, CSSProperties> = {
 	ul: { listStyleType: "disc", margin: "4px 0", paddingLeft: "1.57143em" },
 };
 
-const applyStyles = (node: RenderableTreeNode, components?: MarkdocComponentMap): void => {
+const applyStyles = (
+	node: RenderableTreeNode,
+	layouts: ReadonlyMap<string, NonNullable<TagDefinition["layout"]>>,
+	components?: MarkdocComponentMap,
+): void => {
 	if (!Tag.isTag(node)) {
 		return;
 	}
 	const style = styles[node.name];
+	const layout = layouts.get(node.name);
 	if (node.name === "p") {
 		// Real line blocks avoid the blank paragraph separators browsers add to copied text.
 		node.name = "div";
@@ -74,28 +80,31 @@ const applyStyles = (node: RenderableTreeNode, components?: MarkdocComponentMap)
 		if (node.children.length === 0) {
 			node.children = ["\u00A0"];
 		}
-	} else if (node.name === "Details" && !components?.Details) {
-		const { open, summary } = node.attributes;
-		node.name = "details";
-		node.attributes = { "data-markdoc-details": "", open, style: { margin: 0 } };
-		node.children.unshift(
-			new Tag("summary", { style: { cursor: "pointer" } }, [
-				summary?.trim() || DEFAULT_DETAILS_SUMMARY,
-			]),
-		);
+	} else if (layout && !components?.[node.name]) {
+		layout(node);
 	}
 	if (style) {
 		node.attributes.style = style;
 	}
 	for (const child of node.children) {
-		applyStyles(child, components);
+		applyStyles(child, layouts, components);
 	}
 };
 
+/** Each tag's `layout`, keyed by its render name. */
+const layoutsOf = (config: Config) =>
+	new Map(
+		Object.values(config.tags ?? {}).flatMap((schema) => {
+			const layout = definitionOf(schema)?.layout;
+			return layout && typeof schema.render === "string" ? [[schema.render, layout] as const] : [];
+		}),
+	);
+
 export const applyTemplateLayout = (
 	tree: RenderableTreeNode,
+	config: Config,
 	components?: MarkdocComponentMap,
 ): void => {
-	showLineGapsAsEmptyLines(tree);
-	applyStyles(tree, components);
+	showLineGapsAsEmptyLines(tree, config);
+	applyStyles(tree, layoutsOf(config), components);
 };

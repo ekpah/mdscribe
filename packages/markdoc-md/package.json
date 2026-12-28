@@ -67,6 +67,7 @@
 	},
 	"scripts": {
 		"build": "bun scripts/build.mjs",
+		"generate": "bun scripts/generate-tags.mjs",
 		"check": "bun run build && bun run test && bun run typecheck",
 		"prepack": "bun run build",
 		"test": "bun test",

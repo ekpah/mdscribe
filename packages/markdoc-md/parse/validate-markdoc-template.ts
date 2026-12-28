@@ -1,8 +1,6 @@
 import type { Config, Location, Node } from "@markdoc/markdoc";
 import Markdoc from "@markdoc/markdoc";
 
-import { readCiteCitations } from "../citations/cite-attributes";
-import { MAX_CITATION_QUOTE_LENGTH } from "../citations/resolvers/types";
 import { markdocConfig } from "../markdoc-config";
 import {
 	type MarkdocTagDiagnostic,
@@ -17,28 +15,7 @@ export type MarkdocTemplateDiagnostic =
 			location?: Location;
 			message: string;
 			severity: "error" | "warning";
-	  }
-	| {
-			code: "citation-source-invalid";
-			location?: Location;
-			message: string;
-			severity: "error";
-			source: string;
-	  }
-	| {
-			code: "citation-malformed";
-			location?: Location;
-			message: string;
-			severity: "error";
-	  }
-	| {
-			code: "citation-quote-too-long";
-			location?: Location;
-			message: string;
-			severity: "error";
 	  };
-
-const isCiteTag = (node: Node): boolean => node.type === "tag" && node.tag === "cite";
 
 /**
  * Performs the complete validation required at editor and mutation boundaries.
@@ -70,38 +47,6 @@ export const validateMarkdocTemplateAst = (
 		}),
 	);
 
-	diagnostics.push(...validateMarkdocTagContractsInAst(ast));
-	for (const node of ast.walk()) {
-		if (!isCiteTag(node)) {
-			continue;
-		}
-		for (const problem of readCiteCitations(node.attributes).problems) {
-			if (problem.kind === "source-invalid") {
-				diagnostics.push({
-					code: "citation-source-invalid",
-					location: node.location,
-					message: `Invalid citation source: "${problem.source}".`,
-					severity: "error",
-					source: problem.source,
-				});
-			} else if (problem.kind === "quote-too-long") {
-				diagnostics.push({
-					code: "citation-quote-too-long",
-					location: node.location,
-					message: `Citation quotes may contain at most ${MAX_CITATION_QUOTE_LENGTH} characters.`,
-					severity: "error",
-				});
-			} else {
-				diagnostics.push({
-					code: "citation-malformed",
-					location: node.location,
-					message:
-						"A citation needs either source/quote or a citations list of { source, quote } entries.",
-					severity: "error",
-				});
-			}
-		}
-	}
-
+	diagnostics.push(...validateMarkdocTagContractsInAst(ast, config));
 	return diagnostics;
 };

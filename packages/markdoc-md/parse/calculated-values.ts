@@ -1,8 +1,8 @@
-import { roundNumber } from "../markdoc-config/tags/helpers/round";
 import { toBooleanValue } from "./boolean-coercion";
 import { toNumericValue } from "./case-conditions";
 import { evaluateFormula, getFormulaVariables } from "./formula";
 import type { CalcInputTagType, InputTagType } from "./parse-markdoc-to-inputs";
+import { roundNumber } from "./round";
 
 const hasValue = (value: unknown) => value !== undefined && value !== null && value !== "";
 

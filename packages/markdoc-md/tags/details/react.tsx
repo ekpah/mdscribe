@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { DEFAULT_DETAILS_SUMMARY } from "./helpers/config";
+import { DEFAULT_DETAILS_SUMMARY } from "./tag";
 
 export interface DetailsProps {
 	children?: ReactNode;
@@ -51,3 +51,6 @@ export const Details = ({
 		{children}
 	</details>
 );
+
+/** Components by render name. */
+export default { Details };

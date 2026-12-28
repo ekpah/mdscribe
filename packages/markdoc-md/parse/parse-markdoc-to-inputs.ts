@@ -789,7 +789,7 @@ export const extractTemplateInputs = (
 	ast: Node,
 	markdocConfig: Config = config,
 ): { contracts: Map<string, VariableContract>; inputs: InputTagType[] } => {
-	const { contracts } = buildVariableContracts(ast);
+	const { contracts } = buildVariableContracts(ast, markdocConfig);
 	const nodes = Markdoc.transform(ast, markdocConfig);
 	return { contracts, inputs: applyFieldContracts(parseTagsToInputs({ nodes }), contracts) };
 };

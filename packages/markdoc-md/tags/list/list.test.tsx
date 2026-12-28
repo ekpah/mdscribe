@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { analyzeMarkdocTemplate } from "../parse/parse-markdoc-to-inputs";
-import { DynamicMarkdocRenderer, useInfoTag, useMarkdocInteraction } from "../react";
-import type { InfoProps, MarkdocComponentMap } from "../react";
+import { analyzeMarkdocTemplate } from "../../parse/parse-markdoc-to-inputs";
+import { DynamicMarkdocRenderer, useInfoTag, useMarkdocInteraction } from "../../react";
+import type { InfoProps, MarkdocComponentMap } from "../../react";
 
 const POLYPS = `Polypen bei {% info "patient" /%}:
 

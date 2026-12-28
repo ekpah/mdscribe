@@ -3,9 +3,23 @@ import type { ReactNode } from "react";
 import React from "react";
 
 import { selectSwitchCase } from "../../parse/switch-selection";
+import { InteractiveTag } from "../../render/components/interactive-tag";
 import { useVariables } from "../../render/context/variable-context";
-import type { CaseProps } from "./case";
-import { InteractiveTag } from "./helpers/interactive-tag";
+
+export interface CaseProps {
+	primary?: string;
+	value?: number;
+	default?: boolean;
+	/** Numeric comparisons of condition cases; arrays align with an array primary. */
+	eq?: number | (number | null)[];
+	gt?: number | (number | null)[];
+	gte?: number | (number | null)[];
+	lt?: number | (number | null)[];
+	lte?: number | (number | null)[];
+	/** Injected by the switch transform: position within the parent switch. */
+	index?: number;
+	children?: ReactNode;
+}
 
 /** The index of the case the enclosing switch or condition renders. */
 export type SwitchContextValue = { matchedIndex: number | null } | null;
@@ -87,3 +101,14 @@ export const Switch = (props: SwitchProps) => <Branch {...useBranchTag(props, "s
 
 /** Numeric comparisons belong exclusively to condition. */
 export const Condition = (props: SwitchProps) => <Branch {...useBranchTag(props, "condition")} />;
+
+export const Case = ({ index, children }: CaseProps) => {
+	const context = React.useContext(SwitchContext);
+	if (context === null || typeof index !== "number" || context.matchedIndex !== index) {
+		return null;
+	}
+	return children;
+};
+
+/** Components by render name. */
+export default { Case, Condition, Switch };

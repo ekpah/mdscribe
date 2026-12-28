@@ -42,6 +42,8 @@ const normalizeDeclarationImports = () => {
 	console.log(`Normalized ESM specifiers in ${declarations.length} declaration files.`);
 };
 
+// The tag catalogs list the folders in tags/; a deleted or added folder takes effect here.
+runBun(["scripts/generate-tags.mjs"]);
 rmSync(distDirectory, { force: true, recursive: true });
 
 runBun(["x", "tsc", "-p", "tsconfig.build.json"]);

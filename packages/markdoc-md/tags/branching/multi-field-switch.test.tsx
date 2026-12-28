@@ -3,9 +3,9 @@ import { expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { resolveCalculatedValues } from "../parse/calculated-values";
-import { analyzeMarkdocTemplate } from "../parse/parse-markdoc-to-inputs";
-import { DynamicMarkdocRenderer } from "../react";
+import { resolveCalculatedValues } from "../../parse/calculated-values";
+import { analyzeMarkdocTemplate } from "../../parse/parse-markdoc-to-inputs";
+import { DynamicMarkdocRenderer } from "../../react";
 
 test("exact showcase validates and renders independent asymmetric condition results", async () => {
 	const content = await Bun.file(new URL("./multi-field-showcase.md", import.meta.url)).text();

@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import { Fragment, useMemo } from "react";
 
-import { toScopedName } from "../../parse/validate-markdoc-tag-contracts";
 import type { VariableContract } from "../../parse/validate-markdoc-tag-contracts";
+import { toScopedName } from "../../parse/variables";
 import {
 	MarkdocInteractionProvider,
 	useMarkdocInteraction,
@@ -138,3 +138,6 @@ export const List = (props: ListProps) => {
 		</Fragment>
 	));
 };
+
+/** Components by render name. */
+export default { List };

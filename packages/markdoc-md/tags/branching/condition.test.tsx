@@ -11,8 +11,8 @@ import {
 	selectConditionCase,
 	toNumericValue,
 	validateMarkdocTemplate,
-} from "../index";
-import { DynamicMarkdocRenderer } from "../react";
+} from "../../index";
+import { DynamicMarkdocRenderer } from "../../react";
 
 const reasons = (content: string) =>
 	validateMarkdocTemplate(content).map((diagnostic) =>

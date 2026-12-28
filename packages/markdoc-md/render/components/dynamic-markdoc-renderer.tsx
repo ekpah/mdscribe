@@ -5,7 +5,6 @@ import Markdoc from "@markdoc/markdoc";
 import { useMemo } from "react";
 
 import type { CitationRequest } from "../../citations/resolvers";
-import type { MarkdocComponentMap } from "../../markdoc-config/tags/helpers/components";
 import { resolveCalculatedValues } from "../../parse/calculated-values";
 import { extractTemplateInputs } from "../../parse/parse-markdoc-to-inputs";
 import { MarkdocInteractionProvider } from "../context/markdoc-interaction-context";
@@ -15,6 +14,7 @@ import { VariableContractProvider } from "../context/variable-contract-context";
 import { useCitationModifier } from "../hooks/use-citation-modifier";
 import renderMarkdocAsReact from "../utils/render-markdoc-as-react";
 import { sanitizeMarkdocForRendering } from "../utils/sanitize-markdoc-for-rendering";
+import type { MarkdocComponentMap } from "./component-map";
 
 export interface DynamicMarkdocRendererProps {
 	/** Preserve the template editor's line structure and portable typography. */
@@ -73,7 +73,11 @@ export const DynamicMarkdocRenderer = ({
 		[components, config, layout, markdocContent],
 	);
 	const { contracts: variableContracts, inputs } = useMemo(
-		() => extractTemplateInputs(Markdoc.parse(sanitizeMarkdocForRendering(markdocContent)), config),
+		() =>
+			extractTemplateInputs(
+				Markdoc.parse(sanitizeMarkdocForRendering(markdocContent, config)),
+				config,
+			),
 		[markdocContent, config],
 	);
 	// Every named calculation, including hidden ones, resolves before tags read it.
