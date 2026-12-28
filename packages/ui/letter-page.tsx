@@ -71,6 +71,9 @@ const LETTER = "letter";
 // font, in one size with the AI's texts; on touch screens 16px, like the fields in it.
 const LETTER_TEXT =
 	"prose prose-slate max-w-none [&_article]:font-sans! [&_article]:text-[0.9375rem]! [&_article]:leading-relaxed! pointer-coarse:[&_article]:text-base!";
+// An aside is a working view, as in MDScribe: a dashed, muted box that is never copied.
+const ASIDE =
+	"-mx-3 rounded-md border border-dashed bg-muted/30 px-3 pb-2 text-muted-foreground [&_h2]:text-muted-foreground";
 // ✨ and "Kopieren" are small beside a title, but large enough for a finger.
 const SECTION_BUTTON = "pointer-coarse:h-9 pointer-coarse:min-w-9";
 
@@ -311,6 +314,7 @@ export const LetterPage = ({
 	const texts = Object.fromEntries(Object.entries(shown).map(([name, { value }]) => [name, value]));
 	// The copied letter: one document, each section under its title as a heading.
 	const letterMarkdown = pieces
+		.filter((piece) => !piece.aside)
 		.map((piece) =>
 			piece.id === undefined
 				? withTexts(piece.segments, texts)
@@ -425,13 +429,22 @@ export const LetterPage = ({
 												// oxlint-disable-next-line react/no-array-index-key -- section ids may repeat
 												<section
 													aria-label={piece.title}
-													className="flex flex-col gap-2"
+													className={cn("flex flex-col gap-2", piece.aside && ASIDE)}
+													data-markdoc-aside={piece.aside ? "" : undefined}
 													key={index}
 												>
 													<div className="mt-2 flex items-center gap-1 border-b border-border/40 pb-0.5">
 														<h2 className="mr-auto min-w-0 font-semibold text-[0.9375rem] text-foreground pointer-coarse:text-base">
 															{piece.title}
 														</h2>
+														{piece.aside ? (
+															<span
+																className="rounded-sm border border-dashed px-1.5 text-muted-foreground text-xs"
+																title="Wird beim Kopieren weggelassen"
+															>
+																Arbeitsansicht
+															</span>
+														) : null}
 														{only.length > 0 ? (
 															<Button
 																aria-label={`${piece.title} mit KI füllen`}
@@ -452,20 +465,22 @@ export const LetterPage = ({
 																)}
 															</Button>
 														) : null}
-														<Button
-															className={cn(SECTION_BUTTON, "text-muted-foreground")}
-															onClick={() => copy(String(index), partCopyRefs.current[index])}
-															size="xs"
-															title={`${piece.title} ohne Überschrift kopieren`}
-															variant="ghost"
-														>
-															{copied === String(index) ? (
-																<Check aria-hidden />
-															) : (
-																<Copy aria-hidden />
-															)}
-															Kopieren
-														</Button>
+														{piece.aside ? null : (
+															<Button
+																className={cn(SECTION_BUTTON, "text-muted-foreground")}
+																onClick={() => copy(String(index), partCopyRefs.current[index])}
+																size="xs"
+																title={`${piece.title} ohne Überschrift kopieren`}
+																variant="ghost"
+															>
+																{copied === String(index) ? (
+																	<Check aria-hidden />
+																) : (
+																	<Copy aria-hidden />
+																)}
+																Kopieren
+															</Button>
+														)}
 													</div>
 													{segments}
 												</section>

@@ -6,6 +6,8 @@
 /** One top-level `{% section %}` of a letter. */
 interface TemplateSection {
 	/** The section's text in the template, such as its fields and instructions. */
+	/** A working view beside the letter (`type="aside"`): filled, but never copied or written by the model. */
+	aside?: true;
 	content: string;
 	id: string;
 	title: string;
@@ -14,6 +16,7 @@ interface TemplateSection {
 const SECTION_BLOCK = /\{%\s*section\b([^%]*?)%\}([\s\S]*?)\{%\s*\/section\s*%\}/gu;
 const SECTION_ID = /(?:\bid=\s*"([^"]*)"|#([\w-]+))/u;
 const SECTION_TITLE = /\btitle=\s*"([^"]*)"/u;
+const SECTION_ASIDE = /\btype=\s*"aside"/u;
 
 const readSectionId = (attributes: string): string => {
 	const match = SECTION_ID.exec(attributes);
@@ -21,7 +24,7 @@ const readSectionId = (attributes: string): string => {
 };
 
 /** A piece of a letter in reading order: a `{% section %}`, or the text between sections. */
-export type LetterPart = TemplateSection | { content: string; id?: undefined };
+export type LetterPart = TemplateSection | { aside?: undefined; content: string; id?: undefined };
 
 /**
  * The whole template in reading order, cut at its `{% section %}` tags, so a page can show
@@ -40,6 +43,7 @@ export const letterParts = (content: string): LetterPart[] => {
 		addText(content.slice(rest, match.index));
 		const id = readSectionId(match[1] ?? "");
 		parts.push({
+			...(SECTION_ASIDE.test(match[1] ?? "") ? { aside: true as const } : {}),
 			content: (match[2] ?? "").trim(),
 			id,
 			title: SECTION_TITLE.exec(match[1] ?? "")?.[1]?.trim() || id,
