@@ -22,6 +22,10 @@ export default defineConfig({
 			},
 		],
 		"no-await-in-loop": "off",
+		// Ultracite 8.4 also requires a catch parameter. OCR and provider code
+		// catches without one on purpose: parser errors can hold fragments of
+		// patient documents and must not travel along as `cause`.
+		"preserve-caught-error": ["error", { requireCatchParameter: false }],
 		"prefer-named-capture-group": "off",
 		"require-unicode-regexp": "off",
 		"react/capitalized-calls": "warn",

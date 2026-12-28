@@ -14,9 +14,9 @@ test("Tinfoil OCR uses verified SDK transport for image and structured response,
 		mock.module("@/lib/encryption", () => ({ decrypt: async key => key }));
 		let verified = false, calls = 0, rejectAttestation = false;
 		mock.module("tinfoil", () => ({
-			SecureClient: class {
-				async ready() { if (rejectAttestation) throw Error("attestation failed"); verified = true; }
-				getBaseURL() { return "https://verified-enclave.invalid/v1"; }
+			RouterHTTPClient: class {
+				static async create(options) { assert.deepEqual(options, {}); if (rejectAttestation) throw Error("attestation failed"); verified = true; return new this(); }
+				baseURL = "https://verified-enclave.invalid/";
 				fetch = async (url, init) => {
 					assert.ok(verified);
 					assert.equal(String(url), "https://verified-enclave.invalid/v1/chat/completions");
@@ -27,7 +27,7 @@ test("Tinfoil OCR uses verified SDK transport for image and structured response,
 					calls++;
 					return Response.json({id:"test",model:body.model,created:1,choices:[{index:0,finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({t:"dose",b:[{t:"dose",b:[100,200,300,500]}]})}}],usage:{prompt_tokens:5,completion_tokens:10,total_tokens:15}});
 				};
-			}, TinfoilAI: class {}, toFile: () => {},
+			},
 		}));
 		const { resolveModelByRecordId } = await import("./orpc/scribe/providers");
 		const { createLlmOcrAdapter } = await import("./orpc/scribe/ocr/adapters/llm");
@@ -42,7 +42,7 @@ test("Tinfoil OCR uses verified SDK transport for image and structured response,
 		assert.equal(result.text,"dose");
 		assert.equal(result.page,undefined);
 		rejectAttestation = true;
-		row = {...row,provider:{...row.provider,id:"other",apiKey:"other"}};
+		row = {...row,provider:{...row.provider,id:"other",apiKey:"other",baseUrl:"https://inference.tinfoil.sh/v1"}};
 		await assert.rejects(resolveModelByRecordId("other",db),/attestation failed/);
 		assert.equal(calls,1);
 		console.log("Verified transport, image, structured OCR and fail-closed: OK");

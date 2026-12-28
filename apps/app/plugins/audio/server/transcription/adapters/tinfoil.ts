@@ -1,48 +1,28 @@
-import { TinfoilAI, toFile } from "tinfoil";
+import { OpenAIClient, toFile } from "tinfoil/openai";
+
+import { getTinfoilRoute } from "@/lib/tinfoil";
 
 import { extractTranscriptTiming, requireTranscriptText } from "../adapter";
 import type { TranscriptionAdapter } from "../adapter";
 
-const tinfoilTranscriptionClientCache = new Map<string, TinfoilAI>();
-
-const getTinfoilTranscriptionClient = (
-	apiKey: string | undefined,
-	baseUrl: string | null,
-): TinfoilAI => {
-	const cacheKey = `${apiKey ?? ""}:${baseUrl ?? ""}`;
-	const cached = tinfoilTranscriptionClientCache.get(cacheKey);
-	if (cached) {
-		return cached;
-	}
-
-	const client = new TinfoilAI({
-		apiKey: apiKey ?? "",
-		...(baseUrl ? { baseURL: baseUrl } : {}),
-	});
-	tinfoilTranscriptionClientCache.set(cacheKey, client);
-	return client;
-};
-
-/** Tinfoil's attested client; operator clients are cached, BYOK clients are not. */
+/** Tinfoil's attested client: the verified route is shared, the API key is per request. */
 export const createTinfoilTranscriptionAdapter =
 	({
 		apiKey,
 		baseUrl,
-		isUserCredential,
 		modelId,
 	}: {
 		apiKey: string | undefined;
 		baseUrl: string | null;
-		isUserCredential: boolean;
 		modelId: string;
 	}): TranscriptionAdapter =>
 	async ({ data, filename, mediaType }) => {
-		const client = isUserCredential
-			? new TinfoilAI({
-					apiKey: apiKey ?? "",
-					...(baseUrl ? { baseURL: baseUrl } : {}),
-				})
-			: getTinfoilTranscriptionClient(apiKey, baseUrl);
+		const { apiPath, client: route } = await getTinfoilRoute(baseUrl);
+		// tinfoil 2 no longer reads TINFOIL_API_KEY itself.
+		const client = new OpenAIClient(route, {
+			apiKey: apiKey || process.env.TINFOIL_API_KEY,
+			apiPath,
+		});
 		const file = await toFile(data, filename, { type: mediaType });
 		const result = await client.audio.transcriptions.create({
 			file,

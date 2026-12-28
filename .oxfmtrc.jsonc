@@ -22,6 +22,9 @@
 		"**/packages/design-system/lib/**",
 		"**/packages/design-system/hooks/**",
 		"**/.react-email/**",
+		// oxfmt 0.84 formats Astro. The docs' Astro files are mostly Nimbus starter and
+		// registry files; keep them identical to upstream so `nimbus-docs diff` applies cleanly.
+		"**/*.astro",
 	],
 	"overrides": [
 		{

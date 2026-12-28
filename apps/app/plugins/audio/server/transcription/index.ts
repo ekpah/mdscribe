@@ -75,14 +75,12 @@ export const getTranscriptionAudioFormat = ({
 export const createTranscriptionAdapter = ({
 	apiKey,
 	baseUrl,
-	isUserCredential = false,
 	modelId,
 	options,
 	protocol,
 }: {
 	apiKey: string | undefined;
 	baseUrl: string | null;
-	isUserCredential?: boolean;
 	modelId: string;
 	/** Non-secret provider settings, such as a service's client ID. */
 	options?: Record<string, string>;
@@ -98,7 +96,7 @@ export const createTranscriptionAdapter = ({
 	}
 	switch (protocol) {
 		case "tinfoil": {
-			return createTinfoilTranscriptionAdapter({ apiKey, baseUrl, isUserCredential, modelId });
+			return createTinfoilTranscriptionAdapter({ apiKey, baseUrl, modelId });
 		}
 		case "openai": {
 			return isOpenAITranscriptionModel(modelId)

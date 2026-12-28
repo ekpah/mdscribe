@@ -74,7 +74,7 @@
 	},
 	"dependencies": {
 		"@markdoc/markdoc": "^0.7.0",
-		"fhirpath": "^5.2.3",
+		"fhirpath": "^6.0.0",
 		"fparser": "^4.2.0"
 	},
 	"devDependencies": {
