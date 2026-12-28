@@ -242,6 +242,8 @@ const tags: NonNullable<Config["tags"]> = {
 	switch: {
 		attributes: {
 			description: { required: false, type: String },
+			// Short name for the selector's chip, menu title and input title.
+			label: { required: false, type: String },
 			primary: { required: true, type: [String, Array] },
 			source: { required: false, type: String },
 			type: {

@@ -92,6 +92,7 @@ export const renderCaseElements = (cases: readonly SwitchCase[]): DOMOutputSpec[
 export interface BranchingTagAttrs {
 	cases: SwitchCase[];
 	description?: string | null;
+	label?: string | null;
 	primary: string | string[] | null;
 	source?: string | null;
 	type?: string | null;
@@ -109,6 +110,7 @@ export const renderBranchingTagHtml = (
 		...htmlAttributes,
 		...renderTagPrimary(attrs.primary),
 		description: attrs.description,
+		label: tag === "Switch" ? attrs.label : undefined,
 		source: attrs.source,
 		type: tag === "Switch" ? attrs.type : undefined,
 		unit: attrs.unit,

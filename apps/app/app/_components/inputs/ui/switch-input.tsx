@@ -120,6 +120,8 @@ export const SwitchInput = ({
 		).values(),
 	];
 	const useSelect = options && options.length > 3;
+	// The short name titles the field; the variable name is the fallback.
+	const title = input.attributes.label ?? input.attributes.primary;
 	const isBooleanSwitch = isBooleanSwitchInput(input, options);
 
 	const currentBooleanValue = toBooleanValue(value);
@@ -167,9 +169,7 @@ export const SwitchInput = ({
 						name={input.attributes.primary}
 						onCheckedChange={handleBooleanChange}
 					/>
-					<span className="font-medium text-foreground text-sm leading-none">
-						{input.attributes.primary}
-					</span>
+					<span className="font-medium text-foreground text-sm leading-none">{title}</span>
 				</Label>
 				{shouldShowSuggestion && (
 					<SuggestionBadge
@@ -187,7 +187,7 @@ export const SwitchInput = ({
 	return (
 		<div className="w-full max-w-full space-y-1" key={`switch-${input.attributes.primary}`}>
 			<Label className="font-medium text-foreground" htmlFor={controlId}>
-				{input.attributes.primary}
+				{title}
 			</Label>
 			{useSelect ? (
 				<Select
@@ -202,7 +202,7 @@ export const SwitchInput = ({
 							inputClassName,
 						)}
 					>
-						<SelectValue placeholder={`${input.attributes.primary} auswählen`} />
+						<SelectValue placeholder={`${title} auswählen`} />
 					</SelectTrigger>
 					<SelectContent className="border-input bg-popover text-popover-foreground opacity-100 data-closed:animate-none data-open:animate-none">
 						{options?.map((caseTag) => (

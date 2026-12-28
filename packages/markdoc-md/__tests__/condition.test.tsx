@@ -249,6 +249,34 @@ describe("condition variables", () => {
 		expect(byName.get("ratio")?.attributes).toMatchObject({ label: "Quotient" });
 	});
 
+	test("a switch label titles the selector and must agree across mentions", () => {
+		const template = (secondLabel: string) =>
+			`{% switch "who_fk" %}{% case "I" %}I{% /case %}{% case "II" %}II{% /case %}{% /switch %}\n\n{% switch "who_fk" label="${secondLabel}" %}{% case "III" %}III{% /case %}{% /switch %}`;
+		const { diagnostics, inputs, variables } = analyzeMarkdocTemplate(
+			template("WHO-Funktionsklasse"),
+		);
+		expect(diagnostics).toEqual([]);
+		expect(variables.find((variable) => variable.name === "who_fk")?.label).toBe(
+			"WHO-Funktionsklasse",
+		);
+		// The unlabeled first mention is the one input, and it carries the label.
+		expect(inputs).toHaveLength(1);
+		expect(inputs[0]?.attributes).toMatchObject({
+			label: "WHO-Funktionsklasse",
+			primary: "who_fk",
+		});
+		expect(
+			validateMarkdocTemplate(
+				`{% switch "who_fk" label="WHO-FK" %}{% case "I" %}I{% /case %}{% /switch %}${template("WHO-Funktionsklasse")}`,
+			),
+		).toContainEqual(
+			expect.objectContaining({
+				code: "variable-settings-conflict",
+				conflicts: [expect.objectContaining({ attribute: "label", firstValue: "WHO-FK" })],
+			}),
+		);
+	});
+
 	test("calc and condition may share a variable", () => {
 		expect(
 			validateMarkdocTemplate(

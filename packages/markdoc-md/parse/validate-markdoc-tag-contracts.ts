@@ -33,7 +33,7 @@ export interface VariableContract {
 	description?: string;
 	domain: VariableDomain;
 	formula?: string;
-	/** Short display name of `info`/`calc` for display tags and input titles. */
+	/** Short display name of `info`/`calc`/`switch` for display tags and input titles. */
 	label?: string;
 	/** Canonical shared calc rounding policy; omitted calc round means 2. */
 	round?: string;
@@ -253,7 +253,7 @@ const toUnscopedOccurrences = (node: Node): { name: string; occurrence: Variable
 				domain: deriveSwitchDomain(node),
 				location,
 				role: "selector",
-				settings: identitySettings(node),
+				settings: { ...identitySettings(node), label: toOptionalString(attributes.label) },
 			};
 		}
 		if (node.tag === "condition") {

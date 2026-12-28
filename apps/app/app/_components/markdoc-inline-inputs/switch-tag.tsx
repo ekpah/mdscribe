@@ -97,6 +97,8 @@ export const InlineSwitch = (props: SwitchProps) => {
 	const isCheckbox = contract?.domain === "boolean";
 	const optionLabel = (primary?: string) =>
 		isCheckbox ? (toBooleanValue(primary) ? "Ja" : "Nein") : (primary ?? "Standard");
+	// The short name titles the selector; the variable name is the fallback, also for label="".
+	const label = props.label || contract?.label || name;
 
 	return (
 		<TagPopover
@@ -105,13 +107,13 @@ export const InlineSwitch = (props: SwitchProps) => {
 			isActive={activeTagName === name}
 			kind="select"
 			name={name}
-			title={name}
+			title={label}
 			trigger={({ className, isOpen, onFocus, openPanel, panelId }) => (
 				<BranchTrigger
 					className={className}
 					icon={<ChevronDown aria-hidden className="ml-0.5 inline h-3.5 w-3.5 align-[-0.15em]" />}
 					isOpen={isOpen}
-					label={`${name} auswählen`}
+					label={`${label} auswählen`}
 					onFocus={onFocus}
 					openPanel={openPanel}
 					panelId={panelId}
@@ -127,7 +129,7 @@ export const InlineSwitch = (props: SwitchProps) => {
 							{props.description ?? contract?.description}
 						</p>
 					) : null}
-					<fieldset aria-label={`${name} Optionen`} className="mt-2 flex flex-col gap-1">
+					<fieldset aria-label={`${label} Optionen`} className="mt-2 flex flex-col gap-1">
 						{cases.map((option, index) => (
 							<button
 								aria-pressed={selectedIndex === index}

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Choices (`switch`) take the optional short name `label` too, e.g. `{% switch "who_fk" label="WHO-Funktionsklasse" %}`. The choice's chip in the text ("WHO-Funktionsklasse auswählen"), its menu title, the input form and the editor's "Kurzname" field use it instead of the variable name; templates in AI Scribe asides show it the same way. Without a label everything stays as before. All mentions of a choice must use the same short name.
 - Datalab OCR is available as a document model: add a "Datalab OCR" connection with a Datalab API key under Einstellungen → Modelle and select it as Dokumenten-Modell. PDFs and images go to Datalab's convert API (balanced mode, exact transcription), and the result returns page text plus block boxes for citations. The connection check uses Datalab's key health endpoint, so it starts no billed conversion, and each result is deleted at Datalab once it is read.
 
 - Information fields and calculations take an optional short name (`label="FEV1"`, `label="06/26"`). The inline inputs on template pages, the input form and the calculation details show it as the field title instead of the variable name, and the template editor's inspector edits it as "Kurzname". All mentions of a variable must use the same short name; the description stays the separate, longer hint.

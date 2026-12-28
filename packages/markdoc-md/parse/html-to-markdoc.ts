@@ -297,6 +297,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 			readAttribute(element, "data-primary-json") === "true"
 				? switchPrimary
 				: quoteMarkdocValue(switchPrimary);
+		const labelAttribute = serializeStringAttribute("label", readAttribute(element, "label"));
 		const sourceAttribute = serializeStringAttribute("source", readAttribute(element, "source"));
 		const typeAttribute = serializeStringAttribute("type", readAttribute(element, "type"));
 		const unitAttribute = serializeStringAttribute("unit", readAttribute(element, "unit"));
@@ -304,7 +305,7 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 			"description",
 			readAttribute(element, "description"),
 		);
-		return `{% switch ${primary}${typeAttribute}${unitAttribute}${descriptionAttribute}${sourceAttribute} %}${caseListContent(innerContent)}{% /switch %}`;
+		return `{% switch ${primary}${labelAttribute}${typeAttribute}${unitAttribute}${descriptionAttribute}${sourceAttribute} %}${caseListContent(innerContent)}{% /switch %}`;
 	},
 };
 

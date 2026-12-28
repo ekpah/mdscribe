@@ -62,6 +62,8 @@ export type SwitchInputTagType = BaseInputTag & {
 		type?: "string" | "boolean" | "checkbox";
 		unit?: string;
 		description?: string;
+		/** Short display name; input UIs show it as the field title instead of `primary`. */
+		label?: string;
 	};
 };
 
@@ -361,6 +363,7 @@ const toSwitchTag = (node: MarkdocTagNode, children: InputTagType[]): SwitchInpu
 	return {
 		attributes: {
 			description: toKeyPart(node.attributes.description) || undefined,
+			label: toKeyPart(node.attributes.label) || undefined,
 			primary: node.attributes.primary ?? "",
 			source: toKeyPart(node.attributes.source) || undefined,
 			type,

@@ -89,6 +89,14 @@ equal(
 	htmlToMarkdoc(renderTipTapHTML('{% info "fev1" label="FEV1" type="number" /%}')).trim(),
 	'{% info "fev1" label="FEV1" type="number" /%}',
 );
+equal(
+	htmlToMarkdoc(
+		renderTipTapHTML(
+			'{% switch "who_fk" label="WHO-Funktionsklasse" %}{% case "I" %}I{% /case %}{% /switch %}',
+		),
+	).trim(),
+	'{% switch "who_fk" label="WHO-Funktionsklasse" %}{% case "I" %}I{% /case %}{% /switch %}',
+);
 
 equal(
 	htmlToMarkdoc('<Details summary="Laborwerte" open="true"><p>Text</p></Details>'),

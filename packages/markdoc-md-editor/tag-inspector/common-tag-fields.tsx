@@ -101,7 +101,7 @@ export const CommonTagFields = ({
 					["unit", "Einheit (optional)", "z.B. kg, mmHg"],
 				] as const
 			)
-				// Only info and calc declare a short name; a switch's options label it.
+				// Only info, calc and switch declare a short name.
 				.filter(([attribute]) => attribute !== "label" || "label" in node.attrs)
 				.map(([attribute, label, placeholder]) => (
 					<div className="space-y-1.5" key={attribute}>

@@ -19,7 +19,8 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 - [ ] `plane` and `region`: proposal (thread T-01a246af-759a-7265-94f8-89382fb6ef6d).
 - [ ] `timeline`: proposal, depends on `list` (thread T-01a246af-7ed0-757d-8396-344f6bfd38a8).
 - [ ] `checklist`, `breakdown`, `textdiff`: proposals (thread T-01a246af-94aa-766d-9f32-be5a61a29711; the live checklist in thread T-01a24334-dd0c-730c-b96b-0135ed3cb45f).
-- [ ] `ai` as an editable text field whose placeholder is the instruction, `info` `options` and `optional`, `label` on `switch`, value origins: designed in the docs draft, not yet owned by a thread.
+- [ ] `label` on `condition`: `switch`, `info` and `calc` have one; a condition's menu still shows the variable name. Open whether a condition label titles its one field or, for an array primary, the group.
+- [ ] `ai` as an editable text field whose placeholder is the instruction, `info` `options` and `optional`, value origins: designed in the docs draft, not yet owned by a thread.
 
 ## Shipping the site
 

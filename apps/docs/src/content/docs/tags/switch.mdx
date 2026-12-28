@@ -9,7 +9,7 @@ sidebar:
 <Source slot="code">
 
 ```markdoc-md
-{% switch "smoking" description="Smoking status" %}
+{% switch "smoking" label="Smoking" description="Smoking status" %}
 {% case "current" %}Current smoker.{% /case %}
 {% case "former" %}Former smoker, quit in {% info "smoking_quit" type="number" label="Quit" /%}.{% /case %}
 {% case "never" %}Never smoked.{% /case %}
@@ -21,7 +21,7 @@ sidebar:
 </Source>
 <Doc>
 
-<V kind="switch">Former smoker, quit in <V>2022</V>.</V>
+<V kind="switch" title="Smoking">Former smoker, quit in <V title="Quit">2022</V>.</V>
 
 <V kind="calc">40</V> pack-years.
 
@@ -37,6 +37,8 @@ sidebar:
 ```
 
 A `switch` renders the [`case`](/tags/case) whose key matches the variable's value. Analysis turns it into a choice with one option per case. For numeric thresholds use [`condition`](/tags/condition).
+
+Give the choice a `label` when its name is not readable, such as `label="CAT sleep"` on `cat_sleep`. Input forms and the choice's menu show the label as its title; without one they show the name.
 
 Write a switch that spans several lines on its own lines, after a blank line. Inside a sentence, write the whole switch on one line.
 
@@ -70,7 +72,7 @@ A boolean switch also accepts `true`/`false`, `0`/`1` and the strings `"0"`/`"1"
 <Source slot="code">
 
 ```markdoc-md
-{% switch "cat_sleep" description="CAT item: sleep" %}
+{% switch "cat_sleep" label="CAT sleep" description="CAT item: sleep" %}
 {% case "0" value=0 %}Sleep 0 of 5, sleeps soundly.{% /case %}
 {% case "1" value=1 %}Sleep 1 of 5.{% /case %}
 {% case "2" value=2 %}Sleep 2 of 5.{% /case %}
@@ -122,6 +124,7 @@ The patient was treated as an <V kind="switch">inpatient</V>.
 | --- | --- | --- | --- |
 | `primary` | string | required | The variable name |
 | `type` | `"string"` · `"boolean"` · `"checkbox"` | – | Unset or `"string"` matches string values. `"boolean"` and `"checkbox"` make a yes/no choice with cases `"true"` and `"false"` |
+| `label` | string | – | Short name, the choice's title in input forms and menus, such as `"Smoking"`. Shared |
 | `description` | string | – | The question for people and agents |
 | `source` | string | – | Where the choice can be read. The renderer does not fetch it |
 | `unit` | string | – | Unit metadata of the variable |
@@ -133,6 +136,7 @@ Children: [`case`](/tags/case) tags. Other direct children are dropped when the 
 Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
 
 - A switch that shares its name with a number or a text field is `variable-domain-conflict`. Use [`condition`](/tags/condition) for numbers.
+- Switches with the same name that disagree on `label`, `description`, `source` or `unit` are `variable-settings-conflict`.
 - `type="number"` is `case-condition-invalid` (`number-switch-unsupported`). An array primary is `case-condition-invalid` (`array-switch-unsupported`).
 - A case with `eq`, `gt`, `gte`, `lt` or `lte` is `case-condition-invalid` (`comparison-in-switch`).
 - A case without a key that is not `default=true` is `case-condition-invalid` (`missing-option`). A default case with a key is `case-condition-invalid` (`primary-and-condition`).

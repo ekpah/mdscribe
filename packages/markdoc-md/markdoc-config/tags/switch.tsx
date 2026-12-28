@@ -17,6 +17,8 @@ export interface SwitchProps {
 	source?: string;
 	unit?: string;
 	description?: string;
+	/** Short display name of a switch; conditions have none. */
+	label?: string;
 	children?: ReactNode;
 }
 

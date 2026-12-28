@@ -58,6 +58,8 @@ export interface SwitchTagAttrs {
 	source: string | null;
 	unit: string | null;
 	description: string | null;
+	/** Optional short display name for the selector. */
+	label: string | null;
 	/**
 	 * Cases to render within the switch tag
 	 */
@@ -68,6 +70,7 @@ export const SwitchTag = Node.create<SwitchTagAttrs>({
 	addAttributes() {
 		return {
 			description: { default: null, parseHTML: (element) => element.getAttribute("description") },
+			label: { default: null, parseHTML: (element) => element.getAttribute("label") },
 			unit: { default: null, parseHTML: (element) => element.getAttribute("unit") },
 			cases: {
 				default: [],
