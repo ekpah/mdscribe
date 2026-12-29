@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 
 import { z } from "zod";
 
-import { applyEvent, fillableTags, shownValues } from "../case";
+import { applyEvent, fillableTags, letterPieces, shownValues } from "../case";
 import type { FillEvent, TagValues, Value } from "../case";
 import {
 	ConfigError,
@@ -135,6 +135,21 @@ describe("letter", () => {
 			{ content: "Mit freundlichen Grüßen" },
 		]);
 		expect(letterParts("Nur Text")).toEqual([{ content: "Nur Text" }]);
+	});
+
+	test("writes each ai tag where it stands, named like fill names it, inline when it shares its line", () => {
+		const pieces = letterPieces(
+			'Davor ((eins))\n\n{% section id="b" title="B" %}\n{% ai %}\nzwei\n{% /ai %}\n\nBegleitung: {% switch "x" %}{% case "ja" %}ja, {% ai %}drei{% /ai %}{% /case %}{% case "nein" %}nein{% /case %}{% /switch %} danach\n{% /section %}',
+		);
+		expect(pieces.map((piece) => piece.markdoc)).toEqual([
+			'Davor {% ai name="/1" inline=true /%}',
+			'{% ai name="b/1" /%}\n\nBegleitung: {% switch "x" %}{% case "ja" %}ja, {% ai name="b/2" inline=true /%}{% /case %}{% case "nein" %}nein{% /case %}{% /switch %} danach',
+		]);
+		expect(
+			pieces.flatMap((piece) =>
+				piece.segments.flatMap((segment) => ("name" in segment ? [segment.name] : [])),
+			),
+		).toEqual(["/1", "b/1", "b/2"]);
 	});
 });
 

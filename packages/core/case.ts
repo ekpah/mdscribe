@@ -81,15 +81,36 @@ export const letterSegments = (content: string, section = "", start = 0): Letter
 	return segments;
 };
 
-/** Each part of a letter with its segments; `ai` tags outside sections count across the letter. */
+/**
+ * A part's text with each `ai` tag as `{% ai name="…" /%}`, named as in `letterSegments`,
+ * so a page renders it in place, also inside a `switch` or `condition` case. A tag that shares
+ * its line with other text is marked `inline`.
+ */
+const namedAiTags = (content: string, section: string, start: number) => {
+	let count = start;
+	return content.replaceAll(AI_TAG, (match: string, ...rest: unknown[]) => {
+		const offset = rest.at(-2) as number;
+		const before = content.slice(content.lastIndexOf("\n", offset - 1) + 1, offset);
+		const after = content.slice(offset + match.length).split("\n", 1)[0] ?? "";
+		count += 1;
+		const inline = before.trim() || after.trim() ? " inline=true" : "";
+		return `{% ai name="${section}/${count}"${inline} /%}`;
+	});
+};
+
+/**
+ * Each part of a letter with its segments and its `markdoc`, the text with named `ai` tags;
+ * `ai` tags outside sections count across the letter.
+ */
 export const letterPieces = (content: string) => {
 	let outside = 0;
 	return letterParts(content).map((part) => {
-		const segments = letterSegments(part.content, part.id ?? "", part.id ? 0 : outside);
+		const start = part.id ? 0 : outside;
+		const segments = letterSegments(part.content, part.id ?? "", start);
 		if (!part.id) {
 			outside += segments.filter((segment) => "name" in segment).length;
 		}
-		return { ...part, segments };
+		return { ...part, markdoc: namedAiTags(part.content, part.id ?? "", start), segments };
 	});
 };
 
