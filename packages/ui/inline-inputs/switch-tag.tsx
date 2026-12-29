@@ -18,6 +18,7 @@ import { flushSync } from "react-dom";
 
 import { FieldDetails } from "./field-details";
 import { useLayoutValue } from "./layout-value";
+import { toScalar } from "./shared";
 import { TagPopover } from "./tag-popover";
 
 /** The visible chip of a switch or condition: the selected text, opened as a whole. */
@@ -94,8 +95,8 @@ export const InlineSwitch = (props: SwitchProps) => {
 		return selected;
 	}
 	const toValue = (primary?: string): VariableValue =>
-		contract?.domain === "boolean" ? (toBooleanValue(primary) ?? primary) : (primary ?? "");
-	const isCheckbox = contract?.domain === "boolean";
+		contract?.type === "boolean" ? (toBooleanValue(primary) ?? primary) : (primary ?? "");
+	const isCheckbox = contract?.type === "boolean";
 	const optionLabel = (primary?: string) =>
 		isCheckbox ? (toBooleanValue(primary) ? "Ja" : "Nein") : (primary ?? "Standard");
 	// The short name titles the selector; the variable name is the fallback, also for label="".
@@ -167,7 +168,7 @@ export const InlineSwitch = (props: SwitchProps) => {
 							</button>
 						))}
 					</fieldset>
-					<FieldDetails name={name} value={values[name]} />
+					<FieldDetails name={name} value={toScalar(values[name])} />
 				</>
 			)}
 		</TagPopover>

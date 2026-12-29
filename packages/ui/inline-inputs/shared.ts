@@ -1,5 +1,5 @@
 import { cn } from "@repo/design-system/lib/utils";
-import type { VariableValue } from "markdoc-md/react";
+import type { ListValue, VariableValue } from "markdoc-md/react";
 import type { CSSProperties, MouseEvent } from "react";
 import { useState } from "react";
 
@@ -83,3 +83,7 @@ export const chipFieldPress = {
 		}
 	},
 };
+
+/** The value of a variable shown as one value; a list under that name has none. */
+export const toScalar = (value: VariableValue | ListValue): VariableValue =>
+	Array.isArray(value) ? undefined : value;

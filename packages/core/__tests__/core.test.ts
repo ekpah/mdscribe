@@ -178,16 +178,16 @@ Medikation:
 describe("fillable tags", () => {
 	test("names ai tags by position, fields by name, and gives a calculation's numbers to its section", () => {
 		expect(fillableTags(LETTER)).toEqual([
-			expect.objectContaining({ domain: "date", kind: "field", name: "datum", sections: [] }),
+			expect.objectContaining({ kind: "field", name: "datum", sections: [], type: "date" }),
 			expect.objectContaining({ kind: "field", name: "gold", sections: ["dx"] }),
-			expect.objectContaining({ domain: "enum", name: "gruppe", options: ["A", "E"] }),
+			expect.objectContaining({ name: "gruppe", options: ["A", "E"], type: "enum" }),
 			expect.objectContaining({ name: "fev1", sections: ["lufu"], unit: "l" }),
 			// Only the formula names `soll`; it is a number the section's calculation needs.
 			expect.objectContaining({
-				domain: "number",
 				kind: "field",
 				name: "soll",
 				sections: ["lufu"],
+				type: "number",
 			}),
 			{ instruction: "Einleitung mit Anrede", kind: "ai", name: "/1", sections: [] },
 			{
@@ -200,6 +200,12 @@ describe("fillable tags", () => {
 			// Outside sections, ai tags count across the whole letter.
 			{ instruction: "Gruß", kind: "ai", name: "/2", sections: [] },
 		]);
+	});
+
+	test("leaves out lists and the fields of their entries, which are not filled yet", () => {
+		const template =
+			'{% info "name" /%}\n\n{% section id="med" title="Medikation" %}\n{% list "medikamente" %}{% info "wirkstoff" /%} {% info "dosis" type="number" /%}{% /list %}\n{% /section %}';
+		expect(fillableTags(template).map(({ name }) => name)).toEqual(["name"]);
 	});
 });
 

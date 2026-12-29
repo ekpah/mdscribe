@@ -170,11 +170,11 @@ const readAnswer = (result: { output?: unknown; text?: string }): unknown => {
 
 const fieldPrompt = (tags: FillableTag[]) =>
 	`<felder>\n${JSON.stringify(
-		tags.map(({ description, domain, name, options, unit }) => ({
+		tags.map(({ description, name, options, type, unit }) => ({
 			description,
 			name,
 			options,
-			type: domain,
+			type,
 			unit,
 		})),
 	)}\n</felder>`;

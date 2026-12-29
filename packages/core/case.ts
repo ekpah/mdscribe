@@ -1,5 +1,5 @@
 import { analyzeMarkdocTemplate, getFormulaVariables, toBooleanValue } from "markdoc-md/parse";
-import type { VariableContract } from "markdoc-md/parse";
+import type { VariableType } from "markdoc-md/parse";
 
 import { letterParts, tagBlocks } from "./sections";
 
@@ -25,8 +25,6 @@ export interface Case {
 
 /** A tag `fill` can fill: a field (`info`, `switch` …) or an `{% ai %}` text. */
 export interface FillableTag {
-	/** Field type; `enum` comes with `options`. */
-	domain?: "text" | "enum" | "number" | "boolean" | "date";
 	description?: string;
 	/** What the `ai` tag asks for. */
 	instruction?: string;
@@ -36,6 +34,8 @@ export interface FillableTag {
 	options?: string[];
 	/** Sections the tag stands in, or whose calculations need it. */
 	sections: string[];
+	/** A field's type; `enum` comes with `options`. */
+	type?: Exclude<VariableType, "list">;
 	unit?: string;
 }
 
@@ -124,22 +124,10 @@ const withoutAi = (content: string) => replaceAi(content, () => "");
 export const fillableTags = (content: string): FillableTag[] => {
 	const all = analyzeMarkdocTemplate(withoutAi(content));
 	const contracts = new Map(all.variables.map((variable) => [variable.name, variable]));
-	const options = new Map(
-		all.inputs.flatMap((input) =>
-			input.name === "Switch"
-				? [
-						[
-							input.attributes.primary,
-							(input.children ?? []).flatMap((child) =>
-								typeof child === "object" && child && "attributes" in child
-									? [String(child.attributes?.primary ?? "")]
-									: [],
-							),
-						] as const,
-					]
-				: [],
-		),
-	);
+	// Lists are not filled yet: neither they nor the fields of their entries, named `list.field`.
+	const lists = all.variables.filter(({ type }) => type === "list").map(({ name }) => name);
+	const isInList = (name: string) =>
+		lists.some((list) => name === list || name.startsWith(`${list}.`));
 	// A part's fields with the numbers its calculations need, also through other calculations.
 	const fieldsOf = (text: string): string[] => {
 		const found = new Set<string>();
@@ -153,8 +141,10 @@ export const fillableTags = (content: string): FillableTag[] => {
 				visit(dependency);
 			}
 		};
-		for (const variable of analyzeMarkdocTemplate(text).variables) {
-			visit(variable.name);
+		for (const { name } of analyzeMarkdocTemplate(text).variables) {
+			if (!isInList(name)) {
+				visit(name);
+			}
 		}
 		return [...found].filter((name) => !contracts.get(name)?.roles.computed);
 	};
@@ -168,16 +158,15 @@ export const fillableTags = (content: string): FillableTag[] => {
 		}
 	}
 	const field = (name: string): FillableTag => {
-		const contract: VariableContract | undefined = contracts.get(name);
-		const choices = options.get(name);
+		const contract = contracts.get(name);
 		return {
 			description: contract?.description,
-			// A number only a formula names has no contract of its own.
-			domain: contract?.domain ?? "number",
 			kind: "field",
 			name,
-			options: contract?.domain === "enum" && choices?.length ? choices : undefined,
+			options: contract?.options,
 			sections: sections.get(name) ?? [],
+			// A number only a formula names has no contract of its own.
+			type: contract && contract.type !== "list" ? contract.type : "number",
 			unit: contract?.unit,
 		};
 	};
@@ -253,7 +242,7 @@ export const toFieldValue = (tag: FillableTag, raw: unknown): Value | undefined 
 	if (raw === null || raw === undefined || raw === "") {
 		return undefined;
 	}
-	switch (tag.domain) {
+	switch (tag.type) {
 		case "number": {
 			const number = typeof raw === "number" ? raw : Number(String(raw).replace(",", "."));
 			return Number.isFinite(number) ? number : undefined;

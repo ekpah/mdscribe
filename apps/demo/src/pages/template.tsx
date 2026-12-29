@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { markdocConfig } from "markdoc-md/config";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
-import type { VariableValue } from "markdoc-md/react";
+import type { ListValue, VariableValue } from "markdoc-md/react";
 import { createContext, Fragment, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode, SetStateAction } from "react";
 import { toast } from "sonner";
@@ -138,11 +138,15 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 
 	// `undefined` drops what was typed by hand, so the AI's value shows again.
 	const setManual = useCallback(
-		(key: string, value: VariableValue) =>
-			onValuesChange((current) => ({
-				...current,
-				[key]: { ...current[key], manual: value ?? undefined },
-			})),
+		(key: string, value: VariableValue | ListValue) => {
+			// Core does not fill lists yet, so no component here writes one.
+			if (!Array.isArray(value)) {
+				onValuesChange((current) => ({
+					...current,
+					[key]: { ...current[key], manual: value ?? undefined },
+				}));
+			}
+		},
 		[onValuesChange],
 	);
 
