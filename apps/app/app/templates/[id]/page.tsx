@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { CasePage } from "@/app/_components/input-context/case-context";
 import { TemplateNavigation } from "@/app/templates/_components/template-navigation";
 import { orpc } from "@/lib/orpc";
 import { getServerSession } from "@/lib/server-session";
@@ -40,28 +41,30 @@ const NotePage = async ({ params, searchParams }: PageProps<"/templates/[id]">) 
 
 	return (
 		<div className="flex h-full w-full flex-col">
-			<ContentSection
-				key={doc.id}
-				contentView={contentView}
-				navActions={{
-					author: doc.author?.name ?? undefined,
-					exportTemplate: {
-						content: doc.content,
-						examples: doc.examples,
-						information: doc.information,
-						title: doc.title,
-					},
-					isAuthor,
-					isLoggedIn: !!session?.user?.id,
-					lastEdited: doc.updatedAt,
-					templateId: doc.id,
-					visibility: doc.visibility === "private" ? "private" : "public",
-				}}
-				navigation={<TemplateNavigation entry={{ id: doc.id, kind: "text", title: doc.title }} />}
-				examples={doc.examples}
-				information={doc.information}
-				note={doc.content}
-			/>
+			<CasePage>
+				<ContentSection
+					key={doc.id}
+					contentView={contentView}
+					navActions={{
+						author: doc.author?.name ?? undefined,
+						exportTemplate: {
+							content: doc.content,
+							examples: doc.examples,
+							information: doc.information,
+							title: doc.title,
+						},
+						isAuthor,
+						isLoggedIn: !!session?.user?.id,
+						lastEdited: doc.updatedAt,
+						templateId: doc.id,
+						visibility: doc.visibility === "private" ? "private" : "public",
+					}}
+					navigation={<TemplateNavigation entry={{ id: doc.id, kind: "text", title: doc.title }} />}
+					examples={doc.examples}
+					information={doc.information}
+					note={doc.content}
+				/>
+			</CasePage>
 		</div>
 	);
 };

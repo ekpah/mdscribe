@@ -224,8 +224,6 @@ test("generation OCR replaces existing preview text and boxes without clearing u
 			}));
 			mock.module("@/lib/orpc", () => ({ orpc: {} }));
 			mock.module("sonner", () => ({ toast: {} }));
-			// Signed out: the input context keeps nothing in IndexedDB.
-			mock.module("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 			const { useInputContextState } = await import("./app/_components/input-context/use-input-context-state.ts");
 			const { OcrTextPreview, OcrImagePreview } = await import("./app/_components/input-context/inputs/document/ocr-preview.tsx");
 			const controller = useInputContextState();

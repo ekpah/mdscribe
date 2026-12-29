@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { CasePage } from "@/app/_components/input-context/case-context";
 import ContentSection from "@/app/documents/(library)/[id]/_components/content-section";
 import { NavActions } from "@/app/documents/(library)/[id]/_components/nav-actions";
 import { documentDefinitionSchema, normalizeDocumentDefinition } from "@/app/documents/_lib";
@@ -64,12 +65,14 @@ const DocumentPage = async ({ params }: PageProps<"/documents/[id]">) => {
 					visibility={document.visibility === "private" ? "private" : "public"}
 				/>
 			</div>
-			<ContentSection
-				downloadFileName={`${document.title}.pdf`}
-				documentId={document.id}
-				definition={definition}
-				information={document.information}
-			/>
+			<CasePage>
+				<ContentSection
+					downloadFileName={`${document.title}.pdf`}
+					documentId={document.id}
+					definition={definition}
+					information={document.information}
+				/>
+			</CasePage>
 		</div>
 	);
 };

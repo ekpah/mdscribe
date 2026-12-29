@@ -12,7 +12,7 @@ import {
 	formatTranscriptText,
 	startLiveTranscription,
 } from "@/plugins/audio/ui";
-import type { LiveTranscription, RecordingInProgress } from "@/plugins/audio/ui";
+import type { LiveTranscription } from "@/plugins/audio/ui";
 
 import {
 	addAudioFilesToValue,
@@ -35,17 +35,11 @@ import type {
 	InputContextTextContext,
 	UploadedContextFile,
 } from "./types";
-import { useInputContextPersistence } from "./use-input-context-persistence";
 
 interface UseInputContextStateOptions {
 	/** Agent panels use the agent model's document capability. */
 	agent?: boolean;
 	maxRecordings?: number;
-	/**
-	 * Keeps recordings, transcripts, files and OCR results on this device and
-	 * restores them after a reload or crash. Use a stable ID per screen.
-	 */
-	persistenceScope?: string;
 }
 
 type DocumentInputPolicy = Awaited<ReturnType<typeof orpc.scribe.documentInputPolicy.call>>;
@@ -66,10 +60,11 @@ const getTranscriptName = (index: number) => `Aufnahme ${index + 1}`;
 export const useInputContextState = ({
 	agent = false,
 	maxRecordings = 10,
-	persistenceScope,
 }: UseInputContextStateOptions = {}): InputContextController => {
 	const [audioRecordings, setAudioRecordingsState] = useState<AudioRecording[]>([]);
 	const [contextFiles, setContextFiles] = useState<UploadedContextFile[]>([]);
+	const [caseId, setCaseId] = useState(0);
+	const currentCaseIdRef = useRef(caseId);
 	const [ocrConfigured, setOcrConfigured] = useState(false);
 	const [transcriptionConfigured, setTranscriptionConfigured] = useState(false);
 	// Text of the recording being made, while its live session returns it.
@@ -120,10 +115,17 @@ export const useInputContextState = ({
 			}
 		})();
 	}, [contextFiles.length, loadPolicy]);
-	const commitContextFiles = useCallback((next: UploadedContextFile[]) => {
-		contextFilesRef.current = next;
-		setContextFiles(next);
-	}, []);
+	// Callbacks belong to the case they were created in: what still runs when a new case
+	// starts, such as a recording being stopped or a file being read, cannot reach it.
+	const commitContextFiles = useCallback(
+		(next: UploadedContextFile[]) => {
+			if (currentCaseIdRef.current === caseId) {
+				contextFilesRef.current = next;
+				setContextFiles(next);
+			}
+		},
+		[caseId],
+	);
 	const updateContextFile = useCallback(
 		(id: string, patch: Partial<UploadedContextFile>) =>
 			commitContextFiles(
@@ -141,10 +143,15 @@ export const useInputContextState = ({
 	const hasPendingOcr = contextFiles.some((file) => file.ocrStatus === "pending");
 	const hasAnyContext = hasAudioRecordings || hasTextContext || hasContextFiles;
 
-	const commitAudioRecordings = useCallback((next: AudioRecording[]) => {
-		audioRecordingsRef.current = next;
-		setAudioRecordingsState(next);
-	}, []);
+	const commitAudioRecordings = useCallback(
+		(next: AudioRecording[]) => {
+			if (currentCaseIdRef.current === caseId) {
+				audioRecordingsRef.current = next;
+				setAudioRecordingsState(next);
+			}
+		},
+		[caseId],
+	);
 	const updateAudioRecording = useCallback(
 		(id: string, patch: Partial<AudioRecording>) =>
 			commitAudioRecordings(
@@ -268,44 +275,33 @@ export const useInputContextState = ({
 		}
 	}, [audioRecordings, runTranscription]);
 
-	const { persistRecordingChunk } = useInputContextPersistence({
-		audioRecordings,
-		contextFiles,
-		onRestore: ({ files, recordings }) => {
-			// Anything added before the restore finished stays after the restored items.
-			if (recordings.length > 0) {
-				setAudioRecordings([...recordings, ...audioRecordingsRef.current]);
-			}
-			if (files.length > 0) {
-				commitContextFiles([...files, ...contextFilesRef.current]);
-			}
-		},
-		scope: persistenceScope,
-	});
+	// Recordings live only in this tab's memory, so closing or reloading it would lose them.
+	useEffect(() => {
+		if (!hasAudioRecordings) {
+			return;
+		}
+		const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+		};
+		window.addEventListener("beforeunload", warnBeforeUnload);
+		return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+	}, [hasAudioRecordings]);
 
 	/** With a realtime model, a recording streams to it from its first moment. */
-	const handleRecordingStart = useCallback(
-		(recording: RecordingInProgress, stream: MediaStream) => {
-			const input = transcriptionLiveRef.current;
-			setLiveText(input ? "" : null);
-			if (input) {
-				liveSessionsRef.current.set(
-					recording.id,
-					startLiveTranscription({ input, onText: setLiveText, stream }),
-				);
-			}
-		},
-		[],
-	);
+	const handleRecordingStart = useCallback((recordingId: string, stream: MediaStream) => {
+		const input = transcriptionLiveRef.current;
+		setLiveText(input ? "" : null);
+		if (input) {
+			liveSessionsRef.current.set(
+				recordingId,
+				startLiveTranscription({ input, onText: setLiveText, stream }),
+			);
+		}
+	}, []);
 
-	/** Stores each chunk on this device and hands it to the live session. */
-	const handleRecordingChunk = useCallback(
-		(recording: RecordingInProgress, sequence: number, chunk: Blob) => {
-			persistRecordingChunk(recording, sequence, chunk);
-			liveSessionsRef.current.get(recording.id)?.send(chunk);
-		},
-		[persistRecordingChunk],
-	);
+	const handleRecordingChunk = useCallback((recordingId: string, chunk: Blob) => {
+		liveSessionsRef.current.get(recordingId)?.send(chunk);
+	}, []);
 
 	const retryAudioTranscription = useCallback(
 		(id: string) =>
@@ -491,6 +487,8 @@ export const useInputContextState = ({
 		commitAudioRecordings([]);
 		commitContextFiles([]);
 		setTextContextState({});
+		currentCaseIdRef.current += 1;
+		setCaseId(currentCaseIdRef.current);
 	}, [commitAudioRecordings, commitContextFiles]);
 
 	/** Waits for dictation transcripts; generation then receives text instead of audio. */
@@ -568,7 +566,7 @@ export const useInputContextState = ({
 			(file) => contextFilesRef.current.find((current) => current.id === file.id) ?? file,
 		);
 		// Drafting requests carry only the audio plugin's transcripts, never recordings.
-		// Without an engine the microphone is hidden; this covers restored recordings.
+		// Without an engine the microphone is hidden; this covers one removed since.
 		if (audioRecordingsRef.current.length > 0 && !policy?.transcriptionConfigured) {
 			throw new Error(
 				"Aufnahmen können nicht transkribiert werden. Bitte ein Spracherkennungsmodell oder ein audiofähiges Standardmodell konfigurieren.",
@@ -613,6 +611,7 @@ export const useInputContextState = ({
 		addContextFiles,
 		audioAvailable: transcriptionConfigured || hasAudioRecordings,
 		audioRecordings,
+		caseId,
 		clear,
 		contextFiles,
 		effectiveMaxRecordings,

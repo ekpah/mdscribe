@@ -10,9 +10,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { useCase } from "@/app/_components/input-context/case-context";
 import { authClient, useSession } from "@/lib/auth-client";
 import type { Session } from "@/lib/auth-types";
-import { clearAllDraftsOnSignOut } from "@/lib/input-context-store";
 import type { ActiveSessionView } from "@/lib/session-device";
 import { sessionQueryKey } from "@/lib/session-query";
 
@@ -22,6 +22,7 @@ export default function UserCard(props: {
 }) {
 	const router = useRouter();
 	const queryClient = useQueryClient();
+	const { clear: clearCase } = useCase();
 	const { data: sessionData } = useSession();
 	const session = sessionData ?? props.session;
 	const userDisplayName = session?.user
@@ -42,10 +43,10 @@ export default function UserCard(props: {
 			setIsLoading(activeSession.id);
 
 			if (isCurrentSession) {
-				await clearAllDraftsOnSignOut();
 				await authClient.signOut({
 					fetchOptions: {
 						onSuccess: () => {
+							clearCase();
 							queryClient.setQueryData(sessionQueryKey, null);
 							router.refresh();
 							router.push("/");
@@ -72,7 +73,7 @@ export default function UserCard(props: {
 				setIsLoading(undefined);
 			}
 		},
-		[queryClient, removeActiveSession, router, session?.session?.id],
+		[clearCase, queryClient, removeActiveSession, router, session?.session?.id],
 	);
 
 	const handleRevokeSessionById = useMemo<Record<string, () => Promise<void>>>(() => {

@@ -87,7 +87,10 @@ export const AiscribeTemplate = ({ config }: AiscribeTemplateProps) => {
 		id: `scribe-template-${config.templateId}`,
 		onData: (part) => {
 			if (part.type === "data-ocr-results" && Array.isArray(part.data)) {
-				inputContextController.setContextFileOcrResults(part.data);
+				inputContextController.setContextFileOcrResults(
+					part.data,
+					preparedContextFilesRef.current.map(({ id }) => id),
+				);
 				setCitationOcrResults(
 					new Map(
 						preparedContextFilesRef.current.flatMap((file, index) => {

@@ -1,9 +1,5 @@
 import type { ContextDocument, OcrResult } from "@/lib/ocr-types";
-import type {
-	AudioTranscriptDocument,
-	RecordingInProgress,
-	TranscriptionResult,
-} from "@/plugins/audio/ui";
+import type { AudioTranscriptDocument, TranscriptionResult } from "@/plugins/audio/ui";
 
 export interface AudioRecording {
 	blob: Blob;
@@ -59,10 +55,12 @@ export interface InputContextController {
 	/** Empties text, files and recordings: a new case. */
 	clear: () => void;
 	audioRecordings: AudioRecording[];
+	/** Changes with `clear`, when a new case starts. */
+	caseId: number;
 	/**
 	 * Whether to show the microphone: dictation needs a transcription engine,
-	 * since drafting requests carry only transcripts. Recordings restored from
-	 * this device stay reachable so they can be removed.
+	 * since drafting requests carry only transcripts. Existing recordings stay
+	 * reachable without one so they can be removed.
 	 */
 	audioAvailable: boolean;
 	contextFiles: UploadedContextFile[];
@@ -74,13 +72,10 @@ export interface InputContextController {
 	hasContextFiles: boolean;
 	hasPendingOcr: boolean;
 	hasTextContext: boolean;
-	/**
-	 * Takes each chunk of a running recording: stores it on this device with a
-	 * persistence scope, and streams it to live transcription when available.
-	 */
-	handleRecordingChunk: (recording: RecordingInProgress, sequence: number, chunk: Blob) => void;
+	/** Streams each chunk of a running recording to live transcription when available. */
+	handleRecordingChunk: (recordingId: string, chunk: Blob) => void;
 	/** Starts live transcription of a recording with a realtime model. */
-	handleRecordingStart: (recording: RecordingInProgress, stream: MediaStream) => void;
+	handleRecordingStart: (recordingId: string, stream: MediaStream) => void;
 	/**
 	 * Text of the recording being made, from its live transcription; null when
 	 * it has none and is transcribed after stopping.

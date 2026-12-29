@@ -1,6 +1,6 @@
 /** UI part of the audio plugin: the recording panel, its transcript view and playback. */
 export { AudioInput } from "./audio-input";
-export type { AudioInputHandle, RecordingInProgress } from "./audio-input";
+export type { AudioInputHandle } from "./audio-input";
 export { createTranscriptionWav } from "./transcription-audio";
 export { findRecordingPassage, playRecordingPassage } from "./recording-passage";
 export type { RecordingPassage } from "./recording-passage";

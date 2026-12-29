@@ -2,6 +2,7 @@ import { getTemplateAsides, getTemplateSections, splitSectionOutput } from "mark
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { CasePage } from "@/app/_components/input-context/case-context";
 import { AiscribeTemplate } from "@/app/aiscribe/_components/aiscribe-template";
 import { DoctorsNoteEditor } from "@/app/aiscribe/_components/doctors-note-editor";
 import { redirectLegacyAiscribePath } from "@/app/aiscribe/_lib/legacy-redirect";
@@ -53,43 +54,47 @@ export default async function AiscribeTemplatePage(props: AiscribeTemplatePagePr
 		const asideTemplates = splitSectionOutput(template.content, { asides: true });
 		const asides = getTemplateAsides(template.content);
 		return (
-			<DoctorsNoteEditor
-				asides={asides.map((aside) => ({
-					before: aside.before,
-					id: aside.id,
-					label: aside.title,
-					template: asideTemplates[aside.id] ?? "",
-				}))}
-				sections={sections.map((section) => ({
-					id: section.id,
-					label: section.title,
-					placeholder: `${section.title} eingeben oder diktieren …`,
-					template: sectionTemplates[section.id],
-				}))}
-				// The asides show the template's fields, filled from the case.
-				fieldTemplate={
-					asides.length
-						? {
-								content: template.content,
-								examples: template.examples ?? [],
-								information: template.information ?? "",
-							}
-						: undefined
-				}
-				showAgent={await doctorsNoteAgentFlag()}
-				templateId={template.id}
-				title={template.title}
-			/>
+			<CasePage>
+				<DoctorsNoteEditor
+					asides={asides.map((aside) => ({
+						before: aside.before,
+						id: aside.id,
+						label: aside.title,
+						template: asideTemplates[aside.id] ?? "",
+					}))}
+					sections={sections.map((section) => ({
+						id: section.id,
+						label: section.title,
+						placeholder: `${section.title} eingeben oder diktieren …`,
+						template: sectionTemplates[section.id],
+					}))}
+					// The asides show the template's fields, filled from the case.
+					fieldTemplate={
+						asides.length
+							? {
+									content: template.content,
+									examples: template.examples ?? [],
+									information: template.information ?? "",
+								}
+							: undefined
+					}
+					showAgent={await doctorsNoteAgentFlag()}
+					templateId={template.id}
+					title={template.title}
+				/>
+			</CasePage>
 		);
 	}
 
 	return (
-		<AiscribeTemplate
-			config={{
-				author: template.author?.name ?? "MDScribe",
-				templateId: template.id,
-				title: template.title,
-			}}
-		/>
+		<CasePage>
+			<AiscribeTemplate
+				config={{
+					author: template.author?.name ?? "MDScribe",
+					templateId: template.id,
+					title: template.title,
+				}}
+			/>
+		</CasePage>
 	);
 }

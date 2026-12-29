@@ -476,10 +476,7 @@ export const DoctorsNoteAgentPanel = ({
 	const [isPreparing, setIsPreparing] = useState(false);
 	const preparingRef = useRef(false);
 	const [isDraggingFiles, setIsDraggingFiles] = useState(false);
-	const inputContext = useInputContextState({
-		agent: true,
-		persistenceScope: "doctors-note-agent",
-	});
+	const inputContext = useInputContextState({ agent: true });
 	const composerRef = useRef<AgentComposerHandle>(null);
 
 	// Latest sections/handler read synchronously by the transport + apply effect.

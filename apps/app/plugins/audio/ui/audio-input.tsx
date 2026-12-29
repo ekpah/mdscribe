@@ -17,13 +17,6 @@ import { formatTranscriptTime, getSpeakerTurns } from "@/plugins/audio/transcrip
 import { RecordingPlaybackRow } from "./recording-playback-row";
 import { RecordingTranscript, TranscriptBubble, TranscriptFold } from "./recording-transcript";
 
-/** A recording in progress; its chunks are handed out while it is captured. */
-export interface RecordingInProgress {
-	id: string;
-	mimeType: string;
-	sourceDeviceLabel: string;
-}
-
 interface AudioInputProps {
 	className?: string;
 	disabled?: boolean;
@@ -33,13 +26,10 @@ interface AudioInputProps {
 	 */
 	liveText?: string | null;
 	maxRecordings?: number;
-	/**
-	 * Receives each captured chunk in order while recording, so callers can
-	 * store the recording durably before it is stopped.
-	 */
-	onRecordingChunk?: (recording: RecordingInProgress, sequence: number, chunk: Blob) => void;
+	/** Receives each captured chunk in order while recording, for live transcription. */
+	onRecordingChunk?: (recordingId: string, chunk: Blob) => void;
 	/** The microphone stream of a new recording, for realtime transcription. */
-	onRecordingStart?: (recording: RecordingInProgress, stream: MediaStream) => void;
+	onRecordingStart?: (recordingId: string, stream: MediaStream) => void;
 	onRecordingChange?: (isRecording: boolean) => void;
 	onRetryTranscription?: (id: string) => void;
 	onValueChange?: (recordings: AudioRecording[]) => void;
@@ -60,11 +50,7 @@ const getSupportedMimeType = () => {
 	return preferredAudioTypes.find((type) => MediaRecorder.isTypeSupported(type));
 };
 
-/**
- * MediaRecorder emits a chunk this often: it bounds what a crash can lose and
- * how long live transcription waits for audio. Each chunk is stored on the
- * device, so much shorter chunks would mostly add storage writes.
- */
+/** MediaRecorder emits a chunk this often: it bounds how long live transcription waits for audio. */
 const RECORDING_CHUNK_MS = 1000;
 
 const cleanDeviceLabel = (label: string | undefined) =>
@@ -226,15 +212,11 @@ export const AudioInput = forwardRef<AudioInputHandle, AudioInputProps>(
 			const sourceDeviceLabel = cleanDeviceLabel(
 				selectedDeviceLabelRef.current || stream.getAudioTracks()[0]?.label,
 			);
-			const inProgress: RecordingInProgress = {
-				id: `audio-${crypto.randomUUID()}`,
-				mimeType: mediaRecorder.mimeType || mimeType || "audio/webm",
-				sourceDeviceLabel,
-			};
+			const recordingId = `audio-${crypto.randomUUID()}`;
 
 			mediaRecorder.addEventListener("dataavailable", (event) => {
 				if (event.data.size > 0) {
-					onRecordingChunkRef.current?.(inProgress, audioChunksRef.current.length, event.data);
+					onRecordingChunkRef.current?.(recordingId, event.data);
 					audioChunksRef.current.push(event.data);
 				}
 			});
@@ -248,7 +230,7 @@ export const AudioInput = forwardRef<AudioInputHandle, AudioInputProps>(
 				const recording: AudioRecording = {
 					blob,
 					duration,
-					id: inProgress.id,
+					id: recordingId,
 					mimeType: recordingMimeType,
 					sourceDeviceLabel,
 					url: URL.createObjectURL(blob),
@@ -258,9 +240,9 @@ export const AudioInput = forwardRef<AudioInputHandle, AudioInputProps>(
 				mediaRecorderRef.current = null;
 			});
 
-			// Timesliced: chunks can be stored durably while recording.
+			// Timesliced: live transcription takes the chunks while recording.
 			mediaRecorder.start(RECORDING_CHUNK_MS);
-			onRecordingStartRef.current?.(inProgress, stream);
+			onRecordingStartRef.current?.(recordingId, stream);
 			toast.success("Aufnahme gestartet");
 		}, []);
 

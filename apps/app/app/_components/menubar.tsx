@@ -39,7 +39,6 @@ import { useCase } from "@/app/_components/input-context/case-context";
 import { getTextContextFieldCount } from "@/app/_components/input-context/inputs/text/text-input";
 import { authClient, useSession } from "@/lib/auth-client";
 import type { Session } from "@/lib/auth-types";
-import { clearAllDraftsOnSignOut } from "@/lib/input-context-store";
 import { orpc } from "@/lib/orpc";
 import { sessionQueryKey } from "@/lib/session-query";
 import Logo from "@/public/logo";
@@ -127,7 +126,6 @@ export default function TopMenuBar({
 	}, [clearCase, queryClient, router]);
 
 	const handleSignOut = useCallback(async () => {
-		await clearAllDraftsOnSignOut();
 		await authClient.signOut({
 			fetchOptions: {
 				onSuccess: handleSignOutSuccess,
