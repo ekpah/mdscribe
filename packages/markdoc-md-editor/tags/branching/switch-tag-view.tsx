@@ -5,7 +5,7 @@ import { NodeViewWrapper } from "@tiptap/react";
 import { useMemo } from "react";
 
 import type { SwitchCase, SwitchTagType } from "../../editor-helpers/cases";
-import { isBooleanSwitchType, normalizeBooleanSwitchCases } from "../../editor-helpers/cases";
+import { normalizeBooleanSwitchCases } from "../../editor-helpers/cases";
 import { TagChip, useSelectTagNode } from "../../editor-helpers/tag-chip";
 
 const EMPTY_CASES: SwitchCase[] = [];
@@ -18,7 +18,7 @@ export const SwitchTagView = ({ editor, node, getPos, selected }: NodeViewProps)
 		: EMPTY_CASES;
 	const switchType = (node.attrs.type ?? null) as SwitchTagType | null;
 	const cases = useMemo(
-		() => (isBooleanSwitchType(switchType) ? normalizeBooleanSwitchCases(rawCases) : rawCases),
+		() => (switchType === "boolean" ? normalizeBooleanSwitchCases(rawCases) : rawCases),
 		[switchType, rawCases],
 	);
 

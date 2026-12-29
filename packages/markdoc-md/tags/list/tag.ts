@@ -92,7 +92,7 @@ export default defineTag({
 		return name
 			? [
 					{
-						domain: "list",
+						type: "list",
 						name,
 						role: "field",
 						settings: {

@@ -12,7 +12,7 @@ import type {
 import type {
 	MarkdocContractAttribute,
 	VariableContract,
-	VariableDomain,
+	VariableType,
 	VariableRoles,
 } from "../parse/validate-markdoc-tag-contracts";
 
@@ -21,14 +21,14 @@ import type {
  * display tag shows. Created with `variable()`.
  */
 export interface TagVariableAttribute extends SchemaAttribute {
-	variable: { domain: VariableDomain };
+	variable: { type: VariableType };
 }
 
 /** One mention of a shared variable by a tag, from which the variable's contract is built. */
 export interface TagVariable {
 	/** The variable name as written; a scope such as a list prefixes it. */
 	name: string;
-	domain: VariableDomain;
+	type: VariableType;
 	role: keyof VariableRoles;
 	/** Identity settings that must agree across all mentions; unset ones are ignored. */
 	settings?: Partial<Record<MarkdocContractAttribute, string | undefined>>;
@@ -144,7 +144,7 @@ export const tagDefinitionsOf = (config: Config): Map<string, TagDefinition> => 
 /** A read-only mention of a variable by a tag attribute created with `variable()`. */
 export interface TagVariableReference {
 	attribute: string;
-	domain: VariableDomain;
+	type: VariableType;
 	location?: Node["location"];
 	name: string;
 	tag: string;
@@ -186,11 +186,11 @@ export const defineTag = <T extends TagDefinition<any>>(definition: T): T => def
  */
 export const variable = ({
 	description,
-	domain,
+	type: valueType,
 	required = true,
 }: {
 	description?: string;
-	domain: VariableDomain;
+	type: VariableType;
 	required?: boolean;
 }): TagVariableAttribute => ({
 	description,
@@ -207,7 +207,7 @@ export const variable = ({
 				]
 			: [];
 	},
-	variable: { domain },
+	variable: { type: valueType },
 });
 
 const isVariableAttribute = (
@@ -328,7 +328,7 @@ export const createTagCatalog = (
 				if (definition && isVariableAttribute(schema) && typeof name === "string" && name.trim()) {
 					references.push({
 						attribute,
-						domain: schema.variable.domain,
+						type: schema.variable.type,
 						location: node.location,
 						name: name.trim(),
 						tag: definition.name,

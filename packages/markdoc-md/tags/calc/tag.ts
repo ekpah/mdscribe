@@ -12,7 +12,7 @@ export type CalcDiagnostic =
 	| {
 			calc: string;
 			code: "calc-variable-not-numeric";
-			domain: "date" | "list" | "text";
+			type: "date" | "list" | "string";
 			location?: Location;
 			severity: "error";
 			variable: string;
@@ -67,18 +67,18 @@ const checkCalcVariables = (
 	for (const variable of formulaVariables) {
 		const key = resolveScopedName(contracts, scope, variable);
 		const contract = contracts.get(key);
-		if (contract?.domain === "text" || contract?.domain === "date" || contract?.domain === "list") {
+		if (contract?.type === "string" || contract?.type === "date" || contract?.type === "list") {
 			diagnostics.push({
 				calc,
 				code: "calc-variable-not-numeric",
-				domain: contract.domain,
+				type: contract.type,
 				location: contract.location,
 				severity: "error",
 				variable,
 			});
 			continue;
 		}
-		if (contract?.domain !== "enum") {
+		if (contract?.type !== "enum") {
 			continue;
 		}
 		const occurrences = switches.get(key) ?? [];
@@ -237,8 +237,8 @@ const calc = defineTag({
 		}
 		switch (diagnostic.code) {
 			case "calc-variable-not-numeric": {
-				const field = { date: "ein Datumsfeld", list: "eine Liste", text: "ein Textfeld" }[
-					diagnostic.domain
+				const field = { date: "ein Datumsfeld", list: "eine Liste", string: "ein Textfeld" }[
+					diagnostic.type
 				];
 				return `„${diagnostic.variable}“ wird in der Formel von Calc „${diagnostic.calc}“ verwendet, ist aber ${field} – bitte type="number" ergänzen.`;
 			}
@@ -259,7 +259,7 @@ const calc = defineTag({
 		return name
 			? [
 					{
-						domain: "number",
+						type: "number",
 						name,
 						role: "computed",
 						settings: {

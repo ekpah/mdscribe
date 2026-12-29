@@ -23,7 +23,7 @@ const isBooleanSwitchInput = (
 	input: SwitchInputTagType,
 	options: { attributes: { primary: string } }[] | undefined,
 ): boolean => {
-	if (input.attributes.type === "boolean" || input.attributes.type === "checkbox") {
+	if (input.attributes.type === "boolean") {
 		return true;
 	}
 

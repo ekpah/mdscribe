@@ -43,7 +43,7 @@ const collectCategoricalMappings = (inputs: readonly InputTagType[]) => {
 			return;
 		}
 		const mapping = mappings.get(input.attributes.primary) ?? { boolean: false, values: new Map() };
-		mapping.boolean ||= input.attributes.type === "boolean" || input.attributes.type === "checkbox";
+		mapping.boolean ||= input.attributes.type === "boolean";
 		for (const option of input.children) {
 			if (
 				option.name === "Case" &&

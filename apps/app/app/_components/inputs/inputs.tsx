@@ -215,10 +215,7 @@ export const collectFillInputFields = (inputTags: InputTagType[]) => {
 						.filter(Boolean),
 				),
 			];
-			const switchType =
-				input.attributes.type === "boolean" || input.attributes.type === "checkbox"
-					? "boolean"
-					: "switch";
+			const switchType = input.attributes.type === "boolean" ? "boolean" : "switch";
 			pushField(
 				input.attributes.primary,
 				input.attributes.description,

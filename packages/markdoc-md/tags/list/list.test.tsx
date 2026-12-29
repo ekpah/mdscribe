@@ -20,11 +20,11 @@ describe("list contracts and inputs", () => {
 		const { diagnostics, inputs, variables } = analyzeMarkdocTemplate(POLYPS);
 		expect(diagnostics).toEqual([]);
 		const contracts = Object.fromEntries(variables.map((contract) => [contract.name, contract]));
-		expect(contracts.polypen?.domain).toBe("list");
+		expect(contracts.polypen?.type).toBe("list");
 		expect(contracts.polypen?.description).toBe("Jeder abgetragene Polyp");
-		expect(contracts["polypen.groesse"]?.domain).toBe("number");
+		expect(contracts["polypen.groesse"]?.type).toBe("number");
 		expect(contracts["polypen.groesse"]?.unit).toBe("mm");
-		expect(contracts["polypen.lage"]?.domain).toBe("enum");
+		expect(contracts["polypen.lage"]?.type).toBe("enum");
 		expect(contracts.groesse).toBeUndefined();
 
 		expect(inputs.map((input) => [input.name, input.attributes.primary])).toEqual([

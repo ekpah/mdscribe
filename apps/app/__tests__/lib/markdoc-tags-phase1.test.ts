@@ -198,7 +198,7 @@ describe("markdoc tags phase 1 regressions", () => {
 	test("keeps explicit checkbox calc components and only synthesizes missing variables", () => {
 		const tags = parseMarkdocToInputs(`
 {% calc primary="Risk" formula="[Diabetes]+[Alter]" %}
-{% switch "Diabetes" type="checkbox" %}
+{% switch "Diabetes" type="boolean" %}
 {% case "true" %}Ja{% /case %}
 {% case "false" %}Nein{% /case %}
 {% /switch %}
@@ -381,7 +381,7 @@ describe("markdoc tags phase 1 regressions", () => {
 
 	test("renders an undefined checkbox value as false", () => {
 		const source = `
-{% switch "Aktiv" type="checkbox" %}
+{% switch "Aktiv" type="boolean" %}
 {% case "true" %}Ja{% /case %}
 {% case "false" %}Nein{% /case %}
 {% /switch %}
@@ -407,7 +407,7 @@ describe("markdoc tags phase 1 regressions", () => {
 {% info "Alter" type="number" /%}
 `);
 		const compatibleSwitch = validateMarkdocTagContracts(`
-{% switch "Aktiv" type="checkbox" %}{% case "true" %}Ja{% /case %}{% /switch %}
+{% switch "Aktiv" type="boolean" %}{% case "true" %}Ja{% /case %}{% /switch %}
 {% switch "Aktiv" type="boolean" %}{% case "false" %}Nein{% /case %}{% /switch %}
 `);
 
@@ -415,9 +415,9 @@ describe("markdoc tags phase 1 regressions", () => {
 		expect(compatibleSwitch).toEqual([]);
 		expect(conflictingInfo).toHaveLength(1);
 		expect(conflictingInfo[0]).toMatchObject({
-			code: "variable-domain-conflict",
-			conflictingDomain: "number",
-			firstDomain: "text",
+			code: "variable-type-conflict",
+			conflictingType: "number",
+			firstType: "string",
 			name: "Alter",
 		});
 	});
@@ -431,13 +431,13 @@ describe("markdoc tags phase 1 regressions", () => {
 		expect(diagnostics).toHaveLength(1);
 		const [diagnostic] = diagnostics;
 		expect(diagnostic).toMatchObject({
-			code: "variable-domain-conflict",
-			conflictingDomain: "date",
-			firstDomain: "number",
+			code: "variable-type-conflict",
+			conflictingType: "date",
+			firstType: "number",
 			name: "Gewicht",
 		});
-		if (diagnostic?.code !== "variable-domain-conflict") {
-			throw new Error("Expected domain conflict");
+		if (diagnostic?.code !== "variable-type-conflict") {
+			throw new Error("Expected type conflict");
 		}
 		expect(diagnostic.conflictingLocation?.start.line).toBeDefined();
 		expect(diagnostic.firstLocation?.start.line).toBeDefined();
@@ -451,9 +451,9 @@ describe("markdoc tags phase 1 regressions", () => {
 
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0]).toMatchObject({
-			code: "variable-domain-conflict",
-			conflictingDomain: "enum",
-			firstDomain: "text",
+			code: "variable-type-conflict",
+			conflictingType: "enum",
+			firstType: "string",
 			name: "Status",
 		});
 	});
@@ -479,9 +479,9 @@ describe("markdoc tags phase 1 regressions", () => {
 
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0]).toMatchObject({
-			code: "variable-domain-conflict",
-			conflictingDomain: "boolean",
-			firstDomain: "enum",
+			code: "variable-type-conflict",
+			conflictingType: "boolean",
+			firstType: "enum",
 			name: "Status",
 		});
 	});

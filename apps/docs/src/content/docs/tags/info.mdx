@@ -100,7 +100,7 @@ Shared by every mention of the variable; mentions must agree.
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
 | `primary` | string | required | The variable name. Written first, unnamed |
-| `type` | `"string"` · `"number"` · `"date"` | `"string"` | The [domain](/concepts/values#types) |
+| `type` | `"string"` · `"number"` · `"date"` | `"string"` | The [type](/concepts/values#types) |
 | `unit` | string | – | Unit of the value |
 | `label` | string | – | Short name for input titles and display tags, such as `"FEV1"` or `"09/26"` |
 | `description` | string | – | What belongs in the field, for people and agents |
@@ -117,7 +117,7 @@ Local to this mention.
 
 ## Rules
 
-- Mentions of one variable that disagree on `type` are `variable-domain-conflict`. Mentions that disagree on `unit`, `label`, `description` or `source` are `variable-settings-conflict`.
+- Mentions of one variable that disagree on `type` are `variable-type-conflict`. Mentions that disagree on `unit`, `label`, `description` or `source` are `variable-settings-conflict`.
 - A `round` that is not `false` or a whole number from 0 to 100 is `round-value-invalid`, a `markdoc-schema` diagnostic.
 - A text or date field read by a formula is `calc-variable-not-numeric`. Use `type="number"` for any field a formula reads.
 

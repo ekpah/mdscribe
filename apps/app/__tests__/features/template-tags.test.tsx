@@ -203,7 +203,7 @@ describe("aside sections", () => {
 
 	test("an aside-only display tag is valid in an aside, not in a text section or outside sections", () => {
 		const gauge = defineTag({
-			attributes: { value: variable({ domain: "number" }) },
+			attributes: { value: variable({ type: "number" }) },
 			description: "Test display tag",
 			asideOnly: true,
 			name: "gauge",

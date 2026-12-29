@@ -188,7 +188,7 @@ describe("condition variables", () => {
 		expect(validateMarkdocTemplate(template)).toEqual([]);
 		const contract = buildVariableContracts(Markdoc.parse(template)).contracts.get("psa");
 		expect(contract).toMatchObject({
-			domain: "number",
+			type: "number",
 			roles: { computed: false, field: true, selector: true },
 			unit: "ng/ml",
 		});
@@ -200,16 +200,16 @@ describe("condition variables", () => {
 				`{% condition ["a", "b"] unit="mm" %}{% case gt=[1, null] %}x{% /case %}{% /condition %}`,
 			),
 		);
-		expect(contracts.get("a")?.domain).toBe("number");
+		expect(contracts.get("a")?.type).toBe("number");
 		expect(contracts.get("a")?.unit).toBeUndefined();
 		expect(contracts.get("b")?.roles.selector).toBe(true);
 	});
 
 	test("a text info or a switch conflicts with a condition", () => {
-		expect(reasons(`{% info "psa" /%}\n${PSA_TEMPLATE}`)).toContain("variable-domain-conflict");
+		expect(reasons(`{% info "psa" /%}\n${PSA_TEMPLATE}`)).toContain("variable-type-conflict");
 		expect(
 			reasons(`{% switch "psa" %}{% case "a" %}A{% /case %}{% /switch %}\n${PSA_TEMPLATE}`),
-		).toContain("variable-domain-conflict");
+		).toContain("variable-type-conflict");
 	});
 
 	test("label is shared by info and calc mentions and must agree", () => {

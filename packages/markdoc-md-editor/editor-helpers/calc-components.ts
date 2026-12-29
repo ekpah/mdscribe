@@ -2,8 +2,13 @@ import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { getFormulaVariables } from "markdoc-md/parse";
 
-import type { SwitchCase } from "./cases";
-import { parseCaseElements, readTagPrimary, renderBranchingTagHtml } from "./cases";
+import type { SwitchCase, SwitchTagType } from "./cases";
+import {
+	parseCaseElements,
+	parseSwitchTagType,
+	readTagPrimary,
+	renderBranchingTagHtml,
+} from "./cases";
 import { parseRoundAttribute, renderRoundAttribute } from "./round-attribute";
 
 /*
@@ -34,7 +39,7 @@ export interface CalcSwitchComponent {
 	description?: string | null;
 	unit?: string | null;
 	source?: string | null;
-	type?: "boolean" | "string" | "number" | null;
+	type?: SwitchTagType | null;
 }
 
 /** A numeric condition whose members a calculated tag references. */
@@ -52,13 +57,6 @@ export type CalcComponent = CalcInfoComponent | CalcSwitchComponent | CalcCondit
 /** The variable names a component declares; a condition declares each member. */
 export const calcComponentNames = (component: CalcComponent): string[] =>
 	Array.isArray(component.primary) ? component.primary : [component.primary];
-
-const parseCalcSwitchType = (value: string | null): CalcSwitchComponent["type"] => {
-	if (value === "checkbox") {
-		return "boolean";
-	}
-	return value === "boolean" || value === "string" || value === "number" ? value : null;
-};
 
 export const parseCalcComponents = (element: HTMLElement): CalcComponent[] =>
 	[...element.children].flatMap((child): CalcComponent[] => {
@@ -99,7 +97,7 @@ export const parseCalcComponents = (element: HTMLElement): CalcComponent[] =>
 					...branching,
 					kind: "switch",
 					primary: readTagPrimary(child) ?? "",
-					type: parseCalcSwitchType(child.getAttribute("type")),
+					type: parseSwitchTagType(child.getAttribute("type")),
 				},
 			];
 		}

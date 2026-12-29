@@ -3,8 +3,7 @@ import type { DocumentBinding, DocumentDefinition, DocumentInput } from "./types
 const toInputKey = (inputId: string): string => inputId.trim().toLowerCase();
 
 export const isBooleanDocumentInput = (input: DocumentInput | undefined): boolean =>
-	input?.name === "Switch" &&
-	(input.attributes.type === "boolean" || input.attributes.type === "checkbox");
+	input?.name === "Switch" && input.attributes.type === "boolean";
 
 const normalizeInput = (input: DocumentInput): DocumentInput => {
 	if (input.name === "Info") {

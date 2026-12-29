@@ -130,12 +130,21 @@ export const toBranchingAttrs = (node: ProseMirrorNode): BranchingTagAttrs => ({
 export const nodeToMarkdoc = (node: ProseMirrorNode): string =>
 	toMarkdoc(getHTMLFromFragment(Fragment.from(node), node.type.schema)).trim();
 
-export type SwitchTagType = "string" | "boolean" | "number";
+/** `number` is invalid on a switch; the editor keeps it so validation reports it. */
+export type SwitchTagType = "boolean" | "number";
+
+/**
+ * A switch's written type. Older templates' `checkbox` reads as `boolean` and
+ * `string` as no type, so saving writes the current form.
+ */
+export const parseSwitchTagType = (rawType: string | null): SwitchTagType | null => {
+	if (rawType === "boolean" || rawType === "checkbox") {
+		return "boolean";
+	}
+	return rawType === "number" ? rawType : null;
+};
 
 const SWITCH_BOOLEAN_CASE_PRIMARIES = ["true", "false"] as const;
-
-export const isBooleanSwitchType = (value: SwitchTagType | null | undefined): boolean =>
-	value === "boolean";
 
 export const normalizeBooleanSwitchCases = (cases: SwitchCase[]): SwitchCase[] =>
 	SWITCH_BOOLEAN_CASE_PRIMARIES.map((primary) => {

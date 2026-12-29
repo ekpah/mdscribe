@@ -9,7 +9,7 @@ import { validateMarkdocTemplate } from "../parse/validate-markdoc-template";
 // Test-only display tag: it shows a value and belongs in an aside.
 const gauge = defineTag({
 	asideOnly: true,
-	attributes: { value: variable({ domain: "number" }) },
+	attributes: { value: variable({ type: "number" }) },
 	description: "Shows a number against its range.",
 	name: "gauge",
 	prompt: "{% gauge /%}: Anzeige, nie ausgeben.",
@@ -107,8 +107,8 @@ describe("defineTag catalog", () => {
 		expect(
 			catalog
 				.variableReferences('{% panel %}\n{% gauge value="FEV1" /%}\n{% /panel %}')
-				.map(({ attribute, domain, name, tag }) => ({ attribute, domain, name, tag })),
-		).toEqual([{ attribute: "value", domain: "number", name: "FEV1", tag: "gauge" }]);
+				.map(({ attribute, type, name, tag }) => ({ attribute, type, name, tag })),
+		).toEqual([{ attribute: "value", type: "number", name: "FEV1", tag: "gauge" }]);
 		expect(() => createTagCatalog([gauge, gauge])).toThrow("defined more than once");
 	});
 });

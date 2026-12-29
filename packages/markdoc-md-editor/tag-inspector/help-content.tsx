@@ -82,7 +82,7 @@ export const TagInspectorHelp = () => (
 					<AccordionContent className="space-y-2 pt-1 pb-3">
 						<p className="text-muted-foreground text-xs leading-relaxed">
 							Zeigt je nach ausgewählter Option einen anderen Text, als Auswahl oder mit{" "}
-							<code className="rounded bg-muted px-1 font-mono">type="checkbox"</code> als Häkchen.
+							<code className="rounded bg-muted px-1 font-mono">type="boolean"</code> als Häkchen.
 							Switches mit demselben Namen sind eine Eingabe mit allen ihren Optionen.
 						</p>
 						<p className="text-muted-foreground text-xs leading-relaxed">

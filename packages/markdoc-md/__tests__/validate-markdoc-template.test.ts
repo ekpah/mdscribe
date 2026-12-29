@@ -44,7 +44,7 @@ describe("complete Markdoc template validation", () => {
 
 	test("includes shared variable-contract diagnostics", () => {
 		expect(codes(`{% info "x" type="string" /%}\n{% info "x" type="number" /%}`)).toContain(
-			"variable-domain-conflict",
+			"variable-type-conflict",
 		);
 		expect(codes(`{% info "x" unit="mg" /%}\n{% info "x" unit="ml" /%}`)).toContain(
 			"variable-settings-conflict",
@@ -88,7 +88,7 @@ describe("complete Markdoc template validation", () => {
 		);
 
 		const valid = validateMarkdocTemplate(
-			`{% calc primary="risk" formula="[ageGroup]+[diabetes]" %}{% switch "ageGroup" %}{% case "young" value=0 %}Young{% /case %}{% case "old" value=2 %}Old{% /case %}{% /switch %}{% switch "diabetes" type="checkbox" %}{% case "true" %}Yes{% /case %}{% case "false" %}No{% /case %}{% /switch %}{% /calc %}`,
+			`{% calc primary="risk" formula="[ageGroup]+[diabetes]" %}{% switch "ageGroup" %}{% case "young" value=0 %}Young{% /case %}{% case "old" value=2 %}Old{% /case %}{% /switch %}{% switch "diabetes" type="boolean" %}{% case "true" %}Yes{% /case %}{% case "false" %}No{% /case %}{% /switch %}{% /calc %}`,
 		);
 		expect(valid).toEqual([]);
 	});

@@ -102,6 +102,21 @@ try {
 		`switch case content copied into the calc: ${reusedText}`,
 	);
 	assert(!reusedText.includes('info "PI"'), `formula constant became an input: ${reusedText}`);
+	// Older templates open unchanged and save the current type, also inside a calc.
+	const legacyText = htmlToMarkdoc(
+		create(
+			renderTipTapHTML(
+				`{% switch "smoker" type="checkbox" %}{% case "true" %}ja{% /case %}{% /switch %} {% switch "kind" type="string" %}{% case "a" %}A{% /case %}{% /switch %} {% calc "r" formula="[flag]" %}{% switch "flag" type="checkbox" %}{% case "true" %}x{% /case %}{% /switch %}{% /calc %}`,
+			),
+		).getHTML(),
+	);
+	assert(
+		legacyText.includes('switch "smoker" type="boolean"') &&
+			legacyText.includes('switch "flag" type="boolean"') &&
+			legacyText.includes('switch "kind" %}') &&
+			!/checkbox|"string"/u.test(legacyText),
+		`legacy switch types were not rewritten: ${legacyText}`,
+	);
 	const cited = create(
 		renderTipTapHTML(
 			'Befund: {% cite citations=[{source: "mdscribe://input/anamnese", quote: "seit 2015"}, {source: "https://example.org"}] %}Arterielle **Hypertonie**{% /cite %} und {% cite source="mdscribe://input/befunde" quote="LVEF 55 %" %}LVEF{% /cite %}',

@@ -74,7 +74,7 @@ You can use the same pattern for classification or symptom categories.
 
 ### 4. Add a checkbox for yes/no information
 
-Some choices only need a yes or no. A switch with `type="checkbox"` lets your application
+Some choices only need a yes or no. A switch with `type="boolean"` lets your application
 offer a checkbox—for example, to record whether anticoagulation is taken regularly.
 
 **New: a checkbox switch adds regular intake to the anticoagulation line.**
@@ -84,7 +84,7 @@ offer a checkbox—for example, to record whether anticoagulation is taken regul
 - **Classification:** {% info "classification" /%}; first diagnosed {% info "diagnosed" /%}
 - **Symptoms:** Modified EHRA {% info "ehra" /%}
 - **CHA₂DS₂-VA:** {% info "cha2ds2_va" type="number" unit="points" renderUnit=true /%}
-- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="checkbox" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
+- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="boolean" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
 - **Treatment strategy:** {% switch "strategy" %}{% case "rate" %}Rate control{% /case %}{% case "rhythm" %}Rhythm control{% /case %}{% /switch %}
 ```
 
@@ -116,7 +116,7 @@ formula inputs become number fields automatically.
   {% switch "stroke_tia_thromboembolism" type="boolean" /%}
   {% switch "vascular_disease" type="boolean" /%}
   {% /calc %}
-- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="checkbox" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
+- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="boolean" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
 - **Treatment strategy:** {% switch "strategy" %}{% case "rate" %}Rate control{% /case %}{% case "rhythm" %}Rhythm control{% /case %}{% /switch %}
 ```
 
@@ -165,7 +165,7 @@ Wrap the score's label in a citation and set `source` to the page URL.
   {% switch "stroke_tia_thromboembolism" type="boolean" /%}
   {% switch "vascular_disease" type="boolean" /%}
   {% /calc %}
-- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="checkbox" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
+- **Anticoagulation:** {% info "anticoagulation" /%}; {% switch "anticoagulation_regular" type="boolean" %}{% case "true" %}taken regularly{% /case %}{% case "false" %}not taken regularly{% /case %}{% /switch %}
 - **Treatment strategy:** {% switch "strategy" %}{% case "rate" %}Rate control{% /case %}{% case "rhythm" %}Rhythm control{% /case %}{% /switch %}
 ```
 

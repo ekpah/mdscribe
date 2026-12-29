@@ -44,7 +44,13 @@ const documentSwitchInputSchema = z
 		$$mdtype: z.literal("Tag").optional(),
 		attributes: z.object({
 			primary: z.string().min(1).max(MAX_DOCUMENT_IDENTIFIER_LENGTH),
-			type: z.enum(["string", "boolean", "checkbox"]).optional(),
+			// Older definitions stored "checkbox" for "boolean" and "string" for no type.
+			type: z.preprocess((type) => {
+				if (type === "string") {
+					return;
+				}
+				return type === "checkbox" ? "boolean" : type;
+			}, z.literal("boolean").optional()),
 		}),
 		children: z.array(documentCaseInputSchema).max(MAX_DOCUMENT_OPTIONS),
 		name: z.literal("Switch"),

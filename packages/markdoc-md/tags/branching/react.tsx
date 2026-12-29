@@ -5,6 +5,7 @@ import React from "react";
 import { selectSwitchCase } from "../../parse/switch-selection";
 import { InteractiveTag } from "../../render/components/interactive-tag";
 import { useVariables } from "../../render/context/variable-context";
+import { isBooleanSwitch } from "./tag";
 
 export interface CaseProps {
 	primary?: string;
@@ -27,7 +28,8 @@ export const SwitchContext = React.createContext<SwitchContextValue>(null);
 
 export interface SwitchProps {
 	primary: string | string[];
-	type?: "string" | "boolean" | "checkbox" | "number" | null;
+	/** The written attribute: `boolean`, or legacy `checkbox`/`string`; see `isBooleanSwitch`. */
+	type?: string | null;
 	source?: string;
 	unit?: string;
 	description?: string;
@@ -72,7 +74,7 @@ export const useBranchTag = (
 				{
 					cases: cases as Record<string, unknown>[],
 					primary,
-					type: kind === "condition" ? "number" : (type ?? undefined),
+					type: kind === "condition" ? "number" : isBooleanSwitch(type) ? "boolean" : undefined,
 				},
 				variables,
 			);

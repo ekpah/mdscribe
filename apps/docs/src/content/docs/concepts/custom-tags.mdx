@@ -17,7 +17,7 @@ const gauge = defineTag({
   asideOnly: true,
   selfClosing: true,
   attributes: {
-    value: variable({ domain: "number" }),
+    value: variable({ type: "number" }),
     min: { type: Number },
     max: { type: Number },
   },
@@ -42,7 +42,7 @@ Pass the same merged config to validation and rendering, and add the components 
 | --- | --- | --- |
 | `name` | string | Markdoc tag name, unique within a catalog |
 | `description` | string | One line; becomes the schema's `description` |
-| `attributes` | Markdoc attribute schemas | Such as `{ type: Number }`. `variable({ domain })` marks an attribute that names a variable the tag only reads |
+| `attributes` | Markdoc attribute schemas | Such as `{ type: Number }`. `variable({ type })` marks an attribute that names a variable the tag only reads |
 | `asideOnly` | boolean | The tag may only stand inside a node the catalog's `aside` option accepts, at any depth |
 | `children` | string array | Tags allowed directly inside this one; unset allows any. A tag listed in some definition's `children` may only stand directly inside a tag that lists it |
 | `content` | Markdoc node types | Node types allowed as children, Markdoc's schema `children`, such as `["inline", "text"]` |
@@ -52,7 +52,7 @@ Pass the same merged config to validation and rendering, and add the components 
 | `render` | string | Component name, resolved through the host's component map |
 | `prompt` | string | Guidance line for a model that fills a template; tags without one are not described |
 | `authoring` | string | Guidance for a model that writes templates, such as syntax and rules with an example |
-| `variables` | function | The shared variables a node mentions, with domain, role and settings such as `unit`. The [variable contracts](/concepts/values) are built from them |
+| `variables` | function | The shared variables a node mentions, with type, role and settings such as `unit`. The [variable contracts](/concepts/values) are built from them |
 | `scope` | function | The scope a node opens for the tags inside it, such as a list's name |
 | `check` | function | Rules across the whole template for this tag's nodes, with the variable contracts; returns the tag's own diagnostics |
 | `message` | function | German text for one of the tag's diagnostics or schema errors |
@@ -60,7 +60,7 @@ Pass the same merged config to validation and rendering, and add the components 
 | `lineFlow` | boolean | A block of this tag reads as one more line of the surrounding paragraphs, as `details` does |
 | `layout` | function | Rewrites a rendered node for the portable template layout, unless the host supplies the component |
 
-`variable({ domain, description, required })` returns an attribute schema of type `String`. `domain` is one of `text`, `enum`, `number`, `boolean`, `date` and `list`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
+`variable({ type, description, required })` returns an attribute schema of type `String`. `type` is one of `string`, `enum`, `number`, `boolean`, `date` and `list`. The attribute is required unless `required: false`, and an empty name is reported as `variable-name-empty`.
 
 ## Placement
 
@@ -86,7 +86,7 @@ Only the **host** registers tags. A template cannot bring its own tags or code. 
 | `guidance` | Every definition's `prompt`, in catalog order, for models that fill templates |
 | `authoring` | Every definition's `authoring`, in catalog order, for models that write templates |
 | `message(diagnostic)` | The German text a definition gives one of its diagnostics |
-| `variableReferences(template)` | Each variable a `variable()` attribute names, with its tag, attribute, domain and location |
+| `variableReferences(template)` | Each variable a `variable()` attribute names, with its tag, attribute, type and location |
 | `definitions` | The definitions, as given |
 
 Variables named by `variable()` attributes do not take part in the variable contracts or in input extraction yet. A host that needs them as inputs reads them from `variableReferences`. Two definitions with the same name make `createTagCatalog` throw.

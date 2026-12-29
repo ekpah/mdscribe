@@ -31,11 +31,11 @@ The input list shows one field, `spo2`. Each mention only decides how the value 
 
 ## One contract per variable
 
-All mentions of a name merge into one **contract**. `buildVariableContracts` and `analyzeMarkdocTemplate` return it, and it is what a filler sees: one value domain, one set of identity attributes, and the roles the variable plays.
+All mentions of a name merge into one **contract**. `buildVariableContracts` and `analyzeMarkdocTemplate` return it, and it is what a filler sees: one value type, one set of identity attributes, and the roles the variable plays.
 
 | Part | Meaning |
 | --- | --- |
-| Domain | The kind of value: `text`, `number`, `date`, `boolean` or `enum`. See [Types](/concepts/values#types) |
+| Type | The kind of value: `string`, `number`, `date`, `boolean`, `enum` or `list`. See [Types](/concepts/values#types) |
 | Identity | `unit`, `label`, `description`, `source`, `formula`, `round` on a calc. They describe the value itself, so all mentions must agree |
 | Roles | `field` (an `info` shows it), `selector` (a `switch` or `condition` chooses text with it), `computed` (a `calc` calculates it) |
 
@@ -46,19 +46,19 @@ A mention may leave an identity attribute out and inherit it from another mentio
 {% info "fev1" type="number" unit="ml" /%}
 ```
 
-This gives `variable-settings-conflict`: a value cannot be in litres and millilitres at once. Mixing a number and a date under one name gives `variable-domain-conflict`.
+This gives `variable-settings-conflict`: a value cannot be in litres and millilitres at once. Mixing a number and a date under one name gives `variable-type-conflict`.
 
 ## Which tags can share a variable
 
-| | `info` text/date | `info` number | `switch` | `condition` | `calc` |
+| | `info` string/date | `info` number | `switch` | `condition` | `calc` |
 | --- | --- | --- | --- | --- | --- |
-| **`info` text/date** | same `type` | – | – | – | – |
+| **`info` string/date** | same `type` | – | – | – | – |
 | **`info` number** | – | ✓ | – | ✓ | ✓ |
 | **`switch`** | – | – | ✓ options merge | – | – |
 | **`condition`** | – | ✓ | – | ✓ | ✓ |
 | **`calc`** | – | ✓ | – | ✓ | ✓ same formula |
 
-Numeric `info`, `condition` and `calc` share the `number` domain, so you can show a computed score in the text and branch on it elsewhere. A categorical `switch` never shares a name with a number; use `condition` for thresholds.
+Numeric `info`, `condition` and `calc` share the type `number`, so you can show a computed score in the text and branch on it elsewhere. A categorical `switch` never shares a name with a number; use `condition` for thresholds.
 
 ## Naming
 
@@ -82,20 +82,20 @@ A named `calc` is always evaluated, even inside a case that is not selected, and
 
 ## Types
 
-Every variable has exactly one **domain**. The domain decides which input a filler gets, which tags can read the variable, and how the value takes part in formulas.
+Every variable has exactly one **type**. The type decides which input a filler gets, which tags can read the variable, and how the value takes part in formulas. The names follow JSON Schema, so a filler can turn a contract into a schema for its values directly.
 
-| Domain | Declared by | Example value | Input | In formulas |
+| Type | Declared by | Example value | Input | In formulas |
 | --- | --- | --- | --- | --- |
-| `text` | `info` (default `type`) | `"Beclometasone/formoterol/glycopyrronium 2 puffs twice daily"` | Free text | Not allowed |
+| `string` | `info` (default `type`) | `"Beclometasone/formoterol/glycopyrronium 2 puffs twice daily"` | Free text | Not allowed |
 | `number` | `info type="number"`, `condition`, `calc` | `1.25` | Number with unit | The number |
 | `date` | `info type="date"` | `"14.09.2026"` | Date picker | Not allowed |
-| `boolean` | `switch type="boolean"` or `type="checkbox"` | `true` | Yes / no | `1` or `0` |
-| `enum` | `switch` | `"former"` | Single choice from the cases | The chosen case's `value` |
+| `boolean` | `switch type="boolean"` | `true` | Yes / no | `1` or `0` |
+| `enum` | `switch` (no `type`) | `"former"` | Single choice from the cases | The chosen case's `value` |
 | `list` | `list` | `[{ "date": "08.12.2026", "severity": "severe" }]` | One set of fields per entry | Not allowed |
 
-### text
+### string
 
-Free text, the default for `info`. It is the only domain with nothing to choose from, so it is the slowest to fill and the hardest to check. Text fields are typed by a person, read from a [source](/concepts/sources), or filled by the AI.
+Free text, the default for `info`. It is the only type with nothing to choose from, so it is the slowest to fill and the hardest to check. Text fields are typed by a person, read from a [source](/concepts/sources), or filled by the AI.
 
 <Aside type="tip" title="Prefer a choice over text">
   Many text fields are really categories: an inhaler class, a smoking status, an exacerbation severity. Write them as a [`switch`](/tags/switch). Each one you convert can then be filled with one tap.
@@ -127,7 +127,7 @@ The options of a `switch`, one per `case`. Options from several switches with th
 
 ### list
 
-An array of entries, one object per entry, keyed by the names of the fields inside the [`list`](/tags/list). Each field has its own contract, named `list.field`, such as `exacerbations.severity`, with its own domain. A formula inside the list reads the entry's fields and the template's variables; a formula outside cannot read the list.
+An array of entries, one object per entry, keyed by the names of the fields inside the [`list`](/tags/list). Each field has its own contract, named `list.field`, such as `exacerbations.severity`, with its own type. A formula inside the list reads the entry's fields and the template's variables; a formula outside cannot read the list.
 
 ### Empty values
 

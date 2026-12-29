@@ -9,7 +9,7 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 - [ ] `list` follow-ups, each its own proposal (`list` with `join` ships; thread T-01a24d52-6cc9-746b-86c8-c15f4681335f):
   - A list inside an entry (two levels, fields `outer.inner.field`); today `list-nested`.
   - A last separator for "A, B and C"; today `join` is the same between all entries.
-  - Formulas over all entries (count, sum, min, max); today `calc-variable-not-numeric`. `timeline` will read a list through `variable({ domain: "list" })`.
+  - Formulas over all entries (count, sum, min, max); today `calc-variable-not-numeric`. `timeline` will read a list through `variable({ type: "list" })`.
   - A collection `source` with entry fields read relative to each item; today a list's `source` is metadata only.
 - [ ] `pathway`: built in the app, uncommitted (thread T-01a1d19b-5878-749c-a1bf-d3a95ca4c66c).
 - [ ] Field references in limits, such as `lt="[fev1_lln]"`: proposal (thread T-01a24d52-6490-73e4-a335-6c5385d12367).

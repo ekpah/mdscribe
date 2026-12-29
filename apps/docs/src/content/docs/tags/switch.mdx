@@ -123,7 +123,7 @@ The patient was treated as an <V kind="switch">inpatient</V>.
 | Attribute | Type | Default | Description |
 | --- | --- | --- | --- |
 | `primary` | string | required | The variable name |
-| `type` | `"string"` · `"boolean"` · `"checkbox"` | – | Unset or `"string"` matches string values. `"boolean"` and `"checkbox"` make a yes/no choice with cases `"true"` and `"false"` |
+| `type` | `"boolean"` | – | Unset: a choice among the cases (type `enum`). `"boolean"`: a yes/no choice with cases `"true"` and `"false"` |
 | `label` | string | – | Short name, the choice's title in input forms and menus, such as `"Smoking"`. Shared |
 | `description` | string | – | The question for people and agents |
 | `source` | string | – | Where the choice can be read. The renderer does not fetch it |
@@ -135,8 +135,9 @@ Children: [`case`](/tags/case) tags. Other direct children are dropped when the 
 
 Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
 
-- A switch that shares its name with a number or a text field is `variable-domain-conflict`. Use [`condition`](/tags/condition) for numbers.
+- A switch that shares its name with a number or a string field is `variable-type-conflict`. Use [`condition`](/tags/condition) for numbers.
 - Switches with the same name that disagree on `label`, `description`, `source` or `unit` are `variable-settings-conflict`.
+- Older templates wrote `type="checkbox"` for `"boolean"` and `type="string"` for no type. They still work as before and get the warning `switch-type-legacy`; the editor writes the current form once the template is edited and saved. Any other `type` is `attribute-value-invalid`.
 - `type="number"` is `case-condition-invalid` (`number-switch-unsupported`). An array primary is `case-condition-invalid` (`array-switch-unsupported`).
 - A case with `eq`, `gt`, `gte`, `lt` or `lte` is `case-condition-invalid` (`comparison-in-switch`).
 - A case without a key that is not `default=true` is `case-condition-invalid` (`missing-option`). A default case with a key is `case-condition-invalid` (`primary-and-condition`).

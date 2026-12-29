@@ -138,7 +138,7 @@ const gauge = defineTag({
   description: "Shows a measured value against its range.",
   asideOnly: true,
   selfClosing: true,
-  attributes: { value: variable({ domain: "number" }) },
+  attributes: { value: variable({ type: "number" }) },
   render: "Gauge", // the host's component map supplies the component
   prompt: "{% gauge /%}: display only; never output.",
 });
@@ -163,12 +163,12 @@ const diagnostics = validateMarkdocTemplate(source, config); // includes placeme
 | `asideOnly` | The tag may only stand inside a node the catalog's `aside` option accepts, at any depth. |
 | `children` | Tags allowed directly inside this one; unset allows any. Every tag listed in some definition's `children` becomes child-only: it may stand only directly inside a tag that lists it (non-tag nodes such as paragraphs and list items in between do not count). |
 | `content` | Markdoc node types allowed as children, Markdoc's schema `children`. |
-| `attributes` | Markdoc attribute schemas. `variable({ domain })` marks an attribute that names a variable the tag only reads. |
+| `attributes` | Markdoc attribute schemas. `variable({ type })` marks an attribute that names a variable the tag only reads. |
 | `selfClosing`, `inline`, `transform`, `validate` | Passed to the Markdoc schema; `validate` holds whole-node rules, e.g. across children. |
 | `render` | Component name, resolved through the host's component map. |
 | `prompt` | Guidance line for a model that fills a template; tags without one are not described. |
 | `authoring` | Guidance for a model that writes templates, e.g. syntax and rules with an example. |
-| `variables(node)` | The shared variables a node mentions (name, domain, role, identity settings); `buildVariableContracts` builds the contracts from them. |
+| `variables(node)` | The shared variables a node mentions (name, type, role, identity settings); `buildVariableContracts` builds the contracts from them. |
 | `scope(node)` | The scope a node opens, e.g. a list's name; variables inside become `scope.name`. |
 | `check(context)` | Template-wide rules for the tag's nodes with the variable contracts, run by `validateMarkdocTagContracts`; returns the tag's own diagnostics. |
 | `message(diagnostic)` | German text for one of the tag's diagnostics or schema errors. |
@@ -193,7 +193,7 @@ A catalog returns:
 - `guidance`: every definition's `prompt`, in catalog order.
 - `authoring`: every definition's `authoring`, in catalog order.
 - `message(diagnostic)`: the German text a definition gives the diagnostic, if any.
-- `variableReferences(content)`: each variable a `variable()` attribute names, with its tag, attribute, and domain. These references do not yet take part in `buildVariableContracts` or input extraction; a host that needs them as inputs reads them here.
+- `variableReferences(content)`: each variable a `variable()` attribute names, with its tag, attribute, and type. These references do not yet take part in `buildVariableContracts` or input extraction; a host that needs them as inputs reads them here.
 
 For `info`, `switch`, and `case`, the first positional string is the `primary` attribute. These two
 `info` forms are therefore equivalent:
@@ -465,13 +465,13 @@ only meaningful inside one of those tags.
 | Attribute | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `primary` | Yes | — | Variable/input key. It may be written as the first positional string. |
-| `type` | No | `string` | `string`, `boolean`, or `checkbox`. Numeric and array switches are unsupported. |
+| `type` | No | – | `boolean` for a yes/no choice; left out, a choice among the cases (`enum`). Older templates' `checkbox` reads as `boolean` and `string` as no type, with the warning `switch-type-legacy`. Numeric and array switches are unsupported. |
 | `source` | No | — | Source metadata used by an upstream value-population flow. The renderer itself does not fetch it. |
 | `unit` | No | — | Shared variable unit metadata. |
 | `description` | No | — | Shared variable guidance/metadata. |
 
-For `boolean` and `checkbox`, boolean values, `0`/`1`, and the strings `"false"`/`"true"` or
-`"0"`/`"1"` are normalized to the matching case name. String switches only match string values.
+For `boolean`, boolean values, `0`/`1`, and the strings `"false"`/`"true"` or
+`"0"`/`"1"` are normalized to the matching case name. Switches without `type` match the case name.
 Only immediate `case` children are rendered; unrelated child tags are discarded by the transform.
 
 ### `case` attributes
@@ -537,7 +537,7 @@ empty value resumes calculation. Switch variables use globally merged case mappi
 {% /calc %}
 {% switch "age_group" %}{% case "under-65" value=0 %}Under 65{% /case %}{% /switch %}
 {% switch "age_group" %}{% case "65-plus" value=2 %}65 or older{% /case %}{% /switch %}
-{% switch "smoker" type="checkbox" %}{% case "true" value=1 %}Yes{% /case %}{% case "false" value=0 %}No{% /case %}{% /switch %}
+{% switch "smoker" type="boolean" %}{% case "true" value=1 %}Yes{% /case %}{% case "false" value=0 %}No{% /case %}{% /switch %}
 ```
 
 | Attribute | Required | Default | Meaning |
@@ -552,7 +552,7 @@ empty value resumes calculation. Switch variables use globally merged case mappi
 ## Shared input contracts
 
 Repeated `info`, `switch`, scalar `condition`, or named `calc` tags with the same `primary` refer to one logical value.
-They share a value domain (`text`, `enum`, `number`, `boolean`, or `date`) and must agree on
+They share a value type (`string`, `enum`, `number`, `boolean`, `date`, or `list`) and must agree on
 non-empty identity settings: `unit`, `label` (on `info` and `calc`), `description`, `source`, and `formula`. Repeated enum cases
 must also agree on their numeric weights.
 

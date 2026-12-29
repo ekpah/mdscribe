@@ -3,7 +3,7 @@ import type { Config, Node } from "@markdoc/markdoc";
 
 import { defineTag } from "../../markdoc-config/define-tag";
 import type { TagVariable } from "../../markdoc-config/define-tag";
-import type { VariableDomain } from "../../parse/validate-markdoc-tag-contracts";
+import type { VariableType } from "../../parse/validate-markdoc-tag-contracts";
 import { identitySettings, toOptionalString } from "../../parse/variables";
 import {
 	branchingMessage,
@@ -15,9 +15,16 @@ import {
 
 export type { BranchingDiagnostic, CaseConditionIssue } from "./checks";
 
-/** Derives the value domain a single (categorical) switch occurrence declares. */
-export const deriveSwitchDomain = (node: Node): VariableDomain =>
-	node.attributes.type === "boolean" || node.attributes.type === "checkbox" ? "boolean" : "enum";
+/**
+ * Whether a switch's `type` makes it a yes/no choice. Older templates wrote
+ * `type="checkbox"` for the same thing, which still reads as `boolean`.
+ */
+export const isBooleanSwitch = (type: unknown): boolean =>
+	type === "boolean" || type === "checkbox";
+
+/** A switch chooses one of its options (`enum`), or with `type="boolean"` yes or no. */
+const switchTypeOf = (node: Node): VariableType =>
+	isBooleanSwitch(node.attributes.type) ? "boolean" : "enum";
 
 /**
  * Keeps only a switch's or condition's own cases and gives each its position,
@@ -42,22 +49,44 @@ const switchTag = defineTag({
 		label: { required: false, type: String },
 		primary: { required: true, type: [String, Array] },
 		source: { required: false, type: String },
+		// Only "boolean" is written now. Older templates still read: "checkbox" as
+		// "boolean" and "string" as no type; validation suggests the new form.
 		type: {
-			matches: ["string", "boolean", "checkbox"],
 			required: false,
 			type: String,
+			validate(value) {
+				if (value === "boolean") {
+					return [];
+				}
+				const legacy = { checkbox: 'Write type="boolean".', string: "Leave out type." }[
+					String(value)
+				];
+				return [
+					legacy
+						? {
+								id: "switch-type-legacy",
+								level: "warning",
+								message: `Switch type '${value}' is outdated. ${legacy}`,
+							}
+						: {
+								id: "attribute-value-invalid",
+								level: "error",
+								message: `Attribute 'type' must match one of ["boolean"] or be left out, not "${value}".`,
+							},
+				];
+			},
 		},
 		unit: { required: false, type: String },
 	},
 	authoring:
-		'{% switch "smoking" type="checkbox" %}{% case "true" %}Smoker{% /case %}{% case "false" %}Non-smoker{% /case %}{% /switch %} shows the case of the selected option. Switches are categorical only: type is string (default), boolean, or checkbox. A keyed case may carry a numeric value for calculations, e.g. {% case "severe" value=3 %}; when a formula uses a string switch, every option needs a value (on at least one occurrence of that switch). Checkbox and boolean cases count as 1 and 0 unless a case sets its own value. A {% case default=true %} case is only a text fallback and has no value. Never use type="number" or several fields in a switch; use condition instead.',
+		'{% switch "smoking" %}{% case "current" %}Smoker{% /case %}{% case "never" %}Non-smoker{% /case %}{% /switch %} shows the case of the selected option. A switch chooses one of its options; for a yes/no choice write {% switch "smoker" type="boolean" %} with {% case "true" %} and {% case "false" %}. type is "boolean" or left out. A keyed case may carry a numeric value for calculations, e.g. {% case "severe" value=3 %}; when a formula uses a switch with options, every option needs a value (on at least one occurrence of that switch). Boolean cases count as 1 and 0 unless a case sets its own value. A {% case default=true %} case is only a text fallback and has no value. Never use type="number" or several fields in a switch; use condition instead.',
 	check: ({ nodes }) => checkSwitches(nodes),
 	content: [...BRANCH_CONTENT],
 	description: "Shows the case of the selected option of a categorical variable.",
 	message: branchingMessage,
 	name: "switch",
 	prompt:
-		'{% switch ... %}{% case ... %}{% /switch %}: nur Text des passenden case ausgeben; passt keine Option, den default-Fall (falls vorhanden); falls unklar: [nicht dokumentiert]. Bei {% switch ... type="boolean" %} oder type="checkbox": case "true" für wahr, case "false" für falsch verwenden.',
+		'{% switch ... %}{% case ... %}{% /switch %}: nur Text des passenden case ausgeben; passt keine Option, den default-Fall (falls vorhanden); falls unklar: [nicht dokumentiert]. Bei {% switch ... type="boolean" %}: case "true" für wahr, case "false" für falsch verwenden.',
 	render: "Switch",
 	selfClosing: false,
 	transform: transformBranchingTag("Switch"),
@@ -66,7 +95,7 @@ const switchTag = defineTag({
 		return name
 			? [
 					{
-						domain: deriveSwitchDomain(node),
+						type: switchTypeOf(node),
 						name,
 						role: "selector",
 						settings: {
@@ -105,11 +134,11 @@ const conditionTag = defineTag({
 		if (Array.isArray(primary)) {
 			return primary
 				.filter((name): name is string => typeof name === "string" && name.trim() !== "")
-				.map((name) => ({ domain: "number", name, role: "selector", settings: {} }));
+				.map((name) => ({ type: "number", name, role: "selector", settings: {} }));
 		}
 		const name = toOptionalString(primary);
 		return name
-			? [{ domain: "number", name, role: "selector", settings: identitySettings(node) }]
+			? [{ type: "number", name, role: "selector", settings: identitySettings(node) }]
 			: [];
 	},
 });

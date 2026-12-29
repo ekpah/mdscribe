@@ -172,7 +172,7 @@ export const inspectMarkdocSources = (
 		analysis.diagnostics
 			.filter(
 				(diagnostic) =>
-					diagnostic.code === "variable-domain-conflict" ||
+					diagnostic.code === "variable-type-conflict" ||
 					diagnostic.code === "variable-settings-conflict",
 			)
 			.map((diagnostic) => diagnostic.name),

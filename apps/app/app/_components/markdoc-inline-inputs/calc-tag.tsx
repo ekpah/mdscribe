@@ -80,7 +80,7 @@ export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; un
 	const number = useDraft(value);
 	// Plain number fields are typed here; options and nested calculations have their own tags.
 	const isComputed = Boolean(contract?.roles.computed);
-	const isEditable = !isComputed && (contract?.domain ?? "number") === "number";
+	const isEditable = !isComputed && (contract?.type ?? "number") === "number";
 	const unit = contract?.unit ?? fallbackUnit;
 	const override = useCalcOverride(isComputed ? name : undefined, value, value);
 	const label = contract?.label ?? name;

@@ -59,7 +59,7 @@ Every tag inside the list except `section` belongs to the entry. `hospitalised` 
 }
 ```
 
-`analyzeMarkdocTemplate` returns the list as one `List` input whose children are the inputs of one entry, and one contract of domain `list` plus a contract per entry field, named `list.field`. The entry fields are not inputs of the template.
+`analyzeMarkdocTemplate` returns the list as one `List` input whose children are the inputs of one entry, and one contract of type `list` plus a contract per entry field, named `list.field`. The entry fields are not inputs of the template.
 
 The format can be lines, a bulleted list or running text. Every line break in the format is kept, so write one entry on one line unless it should span lines in the letter. A list written on one line stays inside its sentence; a list around lines stands on its own lines, after a blank line.
 

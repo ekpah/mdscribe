@@ -32,7 +32,7 @@ export const selectSwitchCase = (
 	const raw = values[primary];
 	// Checkbox controls report booleans, also for an untyped "true"/"false" switch.
 	const value =
-		type === "boolean" || type === "checkbox"
+		type === "boolean"
 			? normalizeBooleanToString(raw ?? false)
 			: typeof raw === "boolean"
 				? String(raw)

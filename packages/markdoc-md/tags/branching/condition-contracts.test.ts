@@ -79,19 +79,19 @@ describe("condition and switch contracts", () => {
 		const nonNumeric = (template: string) =>
 			contractDiagnostics(template).flatMap((diagnostic) =>
 				diagnostic.code === "calc-variable-not-numeric"
-					? [`${diagnostic.variable}:${diagnostic.domain}`]
+					? [`${diagnostic.variable}:${diagnostic.type}`]
 					: [],
 			);
 		expect(
 			nonNumeric(`{% info "t" /%}{% info "d" type="date" /%}{% calc "r" formula="[t]+[d]" /%}`),
-		).toEqual(["t:text", "d:date"]);
+		).toEqual(["t:string", "d:date"]);
 		expect(nonNumeric(`{% calc "r" formula="[t]" %}{% info "t" /%}{% /calc %}`)).toEqual([
-			"t:text",
+			"t:string",
 		]);
 		// Number info, condition fields, calcs, checkboxes, and undeclared names are numeric.
 		expect(
 			nonNumeric(
-				`{% info "n" type="number" /%}{% condition "c" %}{% case gt=1 %}x{% /case %}{% /condition %}{% calc "a" formula="1" /%}{% switch "f" type="checkbox" %}{% case "true" %}y{% /case %}{% /switch %}{% calc "r" formula="[n]+[c]+[a]+[f]+[free]" /%}`,
+				`{% info "n" type="number" /%}{% condition "c" %}{% case gt=1 %}x{% /case %}{% /condition %}{% calc "a" formula="1" /%}{% switch "f" type="boolean" %}{% case "true" %}y{% /case %}{% /switch %}{% calc "r" formula="[n]+[c]+[a]+[f]+[free]" /%}`,
 			),
 		).toEqual([]);
 	});
@@ -99,13 +99,36 @@ describe("condition and switch contracts", () => {
 	test("uses boolean defaults independently for each unmapped key", () => {
 		expect(
 			contractDiagnostics(
-				`{% switch "flag" type="checkbox" %}{% case "true" %}yes{% /case %}{% case "false" %}no{% /case %}{% /switch %}{% calc "result" formula="[flag]" /%}`,
+				`{% switch "flag" type="boolean" %}{% case "true" %}yes{% /case %}{% case "false" %}no{% /case %}{% /switch %}{% calc "result" formula="[flag]" /%}`,
 			),
 		).toEqual([]);
 		expect(
 			contractDiagnostics(
-				`{% switch "flag" type="checkbox" %}{% case "true" value=5 %}yes{% /case %}{% case "false" %}no{% /case %}{% /switch %}{% calc "result" formula="[flag]" /%}`,
+				`{% switch "flag" type="boolean" %}{% case "true" value=5 %}yes{% /case %}{% case "false" %}no{% /case %}{% /switch %}{% calc "result" formula="[flag]" /%}`,
 			),
 		).toEqual([]);
+	});
+
+	test("reads older switch types as before and only warns about them", () => {
+		const severities = (content: string) =>
+			contractDiagnostics(content).map(
+				(diagnostic) =>
+					`${"id" in diagnostic ? diagnostic.id : diagnostic.code}:${diagnostic.severity}`,
+			);
+		// A checkbox switch is still boolean: a calc may use it without case values.
+		expect(
+			severities(
+				`{% switch "flag" type="checkbox" %}{% case "true" %}yes{% /case %}{% /switch %}{% calc "r" formula="[flag]" /%}`,
+			),
+		).toEqual(["switch-type-legacy:warning"]);
+		// A string switch is a plain choice, which needs case values in a calc.
+		expect(
+			severities(
+				`{% switch "kind" type="string" %}{% case "a" %}A{% /case %}{% /switch %}{% calc "r" formula="[kind]" /%}`,
+			),
+		).toEqual(["switch-type-legacy:warning", "calc-case-values-missing:error"]);
+		expect(
+			severities(`{% switch "kind" type="text" %}{% case "a" %}A{% /case %}{% /switch %}`),
+		).toEqual(["attribute-value-invalid:error"]);
 	});
 });

@@ -137,4 +137,4 @@ Each rule is a diagnostic id. `case-condition-invalid` carries the reason in bra
 - Two sibling cases with identical comparisons are `case-condition-invalid` (`duplicate-predicate`). Overlapping but different comparisons are allowed.
 - A case with a key is `case-condition-invalid` (`primary-and-condition`). A case with `value` is `case-condition-invalid` (`condition-case-value`).
 - A case after the default case is `case-unreachable`.
-- A condition that shares its name with a text, date or switch variable is `variable-domain-conflict`.
+- A condition that shares its name with a text, date or switch variable is `variable-type-conflict`.

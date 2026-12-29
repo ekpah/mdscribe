@@ -1,7 +1,7 @@
 import type {
 	MarkdocContractAttribute,
 	MarkdocTemplateDiagnostic,
-	VariableDomain,
+	VariableType,
 } from "markdoc-md/parse";
 
 const MARKDOC_ATTRIBUTE_LABELS: Record<MarkdocContractAttribute, string> = {
@@ -13,13 +13,13 @@ const MARKDOC_ATTRIBUTE_LABELS: Record<MarkdocContractAttribute, string> = {
 	unit: "Einheit",
 };
 
-const VARIABLE_DOMAIN_LABELS: Record<VariableDomain, string> = {
+const VARIABLE_TYPE_LABELS: Record<VariableType, string> = {
 	boolean: "Checkbox",
 	date: "Datum",
 	enum: "Auswahl",
 	list: "Liste",
 	number: "Zahl",
-	text: "Text",
+	string: "Text",
 };
 
 // Read at render time: a date fixed at module load goes stale on a long-running
@@ -94,6 +94,10 @@ const MARKDOC_SCHEMA_MESSAGES: Record<
 	"tag-placement-invalid": (name) =>
 		`Tag „${name}“ steht an einer ungültigen Stelle (eigene Zeile oder innerhalb einer Zeile).`,
 	"tag-selfclosing-has-children": (name) => `Tag „${name}“ muss selbstschließend sein (mit /%}).`,
+	"switch-type-legacy": (name) =>
+		name === "checkbox"
+			? 'Switch-Typ „checkbox“ ist veraltet. Bitte type="boolean" schreiben.'
+			: `Switch-Typ „${name}“ ist veraltet. Bitte type weglassen.`,
 	"tag-undefined": (name) => `Unbekannter Tag „${name}“.`,
 	"variable-undefined": (name) => `Unbekannte Variable „${name}“.`,
 };
@@ -124,8 +128,8 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 			const limit = /\d+/u.exec(diagnostic.message)?.[0];
 			return `Zitate dürfen höchstens ${limit ?? "die erlaubte Anzahl"} Zeichen enthalten.`;
 		}
-		case "variable-domain-conflict": {
-			return `„${diagnostic.name}“ wird sowohl als ${VARIABLE_DOMAIN_LABELS[diagnostic.firstDomain]} als auch als ${VARIABLE_DOMAIN_LABELS[diagnostic.conflictingDomain]} verwendet.`;
+		case "variable-type-conflict": {
+			return `„${diagnostic.name}“ wird sowohl als ${VARIABLE_TYPE_LABELS[diagnostic.firstType]} als auch als ${VARIABLE_TYPE_LABELS[diagnostic.conflictingType]} verwendet.`;
 		}
 		case "variable-settings-conflict": {
 			const attributes = diagnostic.conflicts
@@ -165,8 +169,8 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 				: "Ein Case steht außerhalb eines Switch- oder Condition-Tags.";
 		}
 		case "calc-variable-not-numeric": {
-			const field = { date: "ein Datumsfeld", list: "eine Liste", text: "ein Textfeld" }[
-				diagnostic.domain
+			const field = { date: "ein Datumsfeld", list: "eine Liste", string: "ein Textfeld" }[
+				diagnostic.type
 			];
 			return `„${diagnostic.variable}“ wird in der Formel von Calc „${diagnostic.calc}“ verwendet, ist aber ${field} – bitte type="number" ergänzen.`;
 		}
@@ -397,7 +401,7 @@ Die notfallmäßige Vorstellung erfolgt bei Synkope am **XX.XX.XXXX**. Die Synko
 					content: `# Diagnosen
 
 - **I48.0 – Paroxysmales Vorhofflimmern**
-  - CHA₂DS₂-VASc-Score: {% calc "CHA₂DS₂-VASc-Score" formula="[Herzinsuffizienz] + [Hypertonie] + [Alter] + [Diabetes] + [Schlaganfall] * 2 + [Gefaesserkrankung] + [Geschlecht]" unit="Punkte" renderUnit=true %}{% switch "Alter" %}{% case "< 65" value=0 %}Unter 65 Jahre{% /case %}{% case "65–74" value=1 %}65 bis 74 Jahre{% /case %}{% case "≥ 75" value=2 %}Mindestens 75 Jahre{% /case %}{% /switch %}{% switch "Geschlecht" %}{% case "Männlich" value=0 %}Männlich{% /case %}{% case "Weiblich" value=1 %}Weiblich{% /case %}{% /switch %}{% switch "Herzinsuffizienz" type="checkbox" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Hypertonie" type="checkbox" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Diabetes" type="checkbox" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Schlaganfall" type="checkbox" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Gefaesserkrankung" type="checkbox" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% /calc %}
+  - CHA₂DS₂-VASc-Score: {% calc "CHA₂DS₂-VASc-Score" formula="[Herzinsuffizienz] + [Hypertonie] + [Alter] + [Diabetes] + [Schlaganfall] * 2 + [Gefaesserkrankung] + [Geschlecht]" unit="Punkte" renderUnit=true %}{% switch "Alter" %}{% case "< 65" value=0 %}Unter 65 Jahre{% /case %}{% case "65–74" value=1 %}65 bis 74 Jahre{% /case %}{% case "≥ 75" value=2 %}Mindestens 75 Jahre{% /case %}{% /switch %}{% switch "Geschlecht" %}{% case "Männlich" value=0 %}Männlich{% /case %}{% case "Weiblich" value=1 %}Weiblich{% /case %}{% /switch %}{% switch "Herzinsuffizienz" type="boolean" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Hypertonie" type="boolean" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Diabetes" type="boolean" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Schlaganfall" type="boolean" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% switch "Gefaesserkrankung" type="boolean" %}{% case "true" %}Ja{% /case %}{% case "false" %}Nein{% /case %}{% /switch %}{% /calc %}
   - Orale Antikoagulation mit Apixaban
   - Symptomatisch mit Palpitationen und Belastungsdyspnoe`,
 					inputLabel: "Score-Eingabe",

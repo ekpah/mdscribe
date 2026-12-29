@@ -13,7 +13,10 @@ describe("template diagnostic messages", () => {
 		expect(messages(`{% info "a" foo="b" /%}`)).toContain("Unbekanntes Attribut „foo“.");
 		expect(
 			messages(`{% switch "s" type="number" %}{% case "a" %}A{% /case %}{% /switch %}`),
-		).toContain("Attribut „type“ hat einen ungültigen Wert (erlaubt: string, boolean, checkbox).");
+		).toContain("Attribut „type“ hat einen ungültigen Wert (erlaubt: boolean).");
+		expect(
+			messages(`{% switch "s" type="checkbox" %}{% case "true" %}A{% /case %}{% /switch %}`),
+		).toEqual(['Switch-Typ „checkbox“ ist veraltet. Bitte type="boolean" schreiben.']);
 		expect(messages(`{% info "a" description=5 /%}`)).toContain(
 			"Attribut „description“ hat den falschen Typ (erwartet: Text).",
 		);

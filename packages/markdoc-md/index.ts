@@ -51,7 +51,7 @@ export type {
 	MarkdocTagDiagnostic,
 	VariableContract,
 	VariableContractsResult,
-	VariableDomain,
+	VariableType,
 	VariableRoles,
 } from "./parse/validate-markdoc-tag-contracts";
 export { validateMarkdocTemplate } from "./parse/validate-markdoc-template";

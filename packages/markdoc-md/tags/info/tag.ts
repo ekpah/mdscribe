@@ -3,19 +3,12 @@ import type { Node } from "@markdoc/markdoc";
 import { roundAttribute } from "../../markdoc-config/attributes";
 import { defineTag } from "../../markdoc-config/define-tag";
 import type { TagVariable } from "../../markdoc-config/define-tag";
-import type { VariableDomain } from "../../parse/validate-markdoc-tag-contracts";
+import type { VariableType } from "../../parse/validate-markdoc-tag-contracts";
 import { identitySettings, toOptionalString } from "../../parse/variables";
 
-const deriveInfoDomain = (node: Node): VariableDomain => {
-	const { type } = node.attributes;
-	if (type === "number") {
-		return "number";
-	}
-	if (type === "date") {
-		return "date";
-	}
-	return "text";
-};
+/** The value type an info tag declares: its `type` attribute, `string` unless `number` or `date`. */
+const valueTypeOf = ({ attributes: { type } }: Node): VariableType =>
+	type === "number" || type === "date" ? type : "string";
 
 /** Inserts a value: a name, a measurement, a date or a short text. */
 export default defineTag({
@@ -64,7 +57,7 @@ export default defineTag({
 		return name
 			? [
 					{
-						domain: deriveInfoDomain(node),
+						type: valueTypeOf(node),
 						name,
 						role: "field",
 						settings: {

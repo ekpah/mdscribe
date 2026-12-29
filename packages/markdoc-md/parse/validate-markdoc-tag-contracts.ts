@@ -13,11 +13,16 @@ export { toScopedName } from "./variables";
  * Tags mention shared variables through their definition's `variables`, such as
  * the `primary` name of `info`, `switch`, `condition`, `calc` and `list` (each
  * member of an array `condition` primary is one variable). A variable has
- * exactly one contract: a value domain, identity settings that must agree across
+ * exactly one contract: a value type, identity settings that must agree across
  * all mentions, and the roles the template uses it in. Tags inside a scope, such
  * as a `list`, name fields of its entries; their contracts are keyed `list.field`.
  */
-export type VariableDomain = "boolean" | "date" | "enum" | "list" | "number" | "text";
+/**
+ * The kind of value a variable holds, named as in JSON Schema: `string`, `number`,
+ * `boolean`, `date` (JSON Schema's `string` with `format: "date"`), `enum` (one of
+ * a switch's options) and `list` (an array of entry objects).
+ */
+export type VariableType = "boolean" | "date" | "enum" | "list" | "number" | "string";
 
 export interface VariableRoles {
 	/** Declared by `calc`: derived from a formula, manual override allowed. */
@@ -30,7 +35,7 @@ export interface VariableRoles {
 
 export interface VariableContract {
 	description?: string;
-	domain: VariableDomain;
+	type: VariableType;
 	formula?: string;
 	/** Short display name of `info`/`calc`/`switch` for display tags and input titles. */
 	label?: string;
@@ -62,10 +67,10 @@ export interface MarkdocSettingConflict {
 /** Diagnostics of the variable contracts themselves; tags add their own through `check`. */
 export type VariableContractDiagnostic =
 	| {
-			code: "variable-domain-conflict";
-			conflictingDomain: VariableDomain;
+			code: "variable-type-conflict";
+			conflictingType: VariableType;
 			conflictingLocation?: Location;
-			firstDomain: VariableDomain;
+			firstType: VariableType;
 			firstLocation?: Location;
 			name: string;
 			severity: "error";
@@ -108,7 +113,7 @@ const scopedTagNodes = (
 };
 
 interface VariableOccurrence {
-	domain: VariableDomain;
+	type: VariableType;
 	location?: Location;
 	role: keyof VariableRoles;
 	settings: Partial<Record<MarkdocContractAttribute, string | undefined>>;
@@ -134,12 +139,12 @@ const mergeOccurrence = (
 	diagnostics: VariableContractDiagnostic[],
 ): void => {
 	const { contract } = canonical;
-	if (occurrence.domain !== contract.domain) {
+	if (occurrence.type !== contract.type) {
 		diagnostics.push({
-			code: "variable-domain-conflict",
-			conflictingDomain: occurrence.domain,
+			code: "variable-type-conflict",
+			conflictingType: occurrence.type,
 			conflictingLocation: occurrence.location,
-			firstDomain: contract.domain,
+			firstType: contract.type,
 			firstLocation: contract.location,
 			name: contract.name,
 			severity: "error",
@@ -204,14 +209,14 @@ const buildContracts = (
 		for (const variable of variablesOf(definitions, node)) {
 			const name = toScopedName(scope, variable.name);
 			const occurrence: VariableOccurrence = {
-				domain: variable.domain,
+				type: variable.type,
 				location: node.location,
 				role: variable.role,
 				settings: variable.settings ?? {},
 			};
 			const canonical = canonicals.get(name) ?? {
 				contract: {
-					domain: occurrence.domain,
+					type: occurrence.type,
 					location: occurrence.location,
 					name,
 					roles: { computed: false, field: false, selector: false },

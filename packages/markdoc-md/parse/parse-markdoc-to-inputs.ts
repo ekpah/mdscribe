@@ -2,6 +2,7 @@ import type { Config, Node, RenderableTreeNode } from "@markdoc/markdoc";
 import Markdoc from "@markdoc/markdoc";
 
 import { markdocConfig as config } from "../markdoc-config";
+import { isBooleanSwitch } from "../tags/branching/tag";
 import { getFormulaVariables } from "./formula";
 import type { BranchVisibility, SwitchSelection } from "./switch-selection";
 import type { VariableContract } from "./validate-markdoc-tag-contracts";
@@ -59,7 +60,8 @@ export type SwitchInputTagType = BaseInputTag & {
 	attributes: {
 		primary: string;
 		source?: string;
-		type?: "string" | "boolean" | "checkbox";
+		/** `boolean` for a yes/no choice; absent for a choice among options. */
+		type?: "boolean";
 		unit?: string;
 		description?: string;
 		/** Short display name; input UIs show it as the field title instead of `primary`. */
@@ -158,15 +160,9 @@ const toNodeContext = (path: string, type: ValidTagName): NodeContext => ({
 
 const toKeyPart = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const toSwitchType = (value: unknown): "string" | "boolean" | undefined => {
-	if (value === "string" || value === "boolean") {
-		return value;
-	}
-	if (value === "checkbox") {
-		return "boolean";
-	}
-	return undefined;
-};
+/** Older templates' `checkbox` reads as `boolean` and `string` as no type. */
+const toSwitchType = (value: unknown): "boolean" | undefined =>
+	isBooleanSwitch(value) ? "boolean" : undefined;
 
 const assertNeverTagNode = (node: never): never => {
 	throw new Error(`Unsupported Markdoc tag node: ${JSON.stringify(node)}`);

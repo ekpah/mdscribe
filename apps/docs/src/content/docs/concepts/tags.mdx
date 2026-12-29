@@ -30,7 +30,7 @@ Attributes configure a tag. They fall into three kinds, and the kind decides whe
 | **Presentation** | This one place | No | `renderUnit`, `round` on `info` |
 | **Structure** | The tag | Not applicable | `eq`, `gt`, `gte`, `lt`, `lte`, `default`, `id`, `title`, `summary` |
 
-Identity attributes are part of the [variable contract](/concepts/values#one-contract-per-variable). A mention may leave one out and inherit it; two different values block the save. A different `type` under one name is a [domain](/concepts/values#types) conflict and blocks the save too.
+Identity attributes are part of the [variable contract](/concepts/values#one-contract-per-variable). A mention may leave one out and inherit it; two different values block the save. A different `type` under one name is a [type](/concepts/values#types) conflict and blocks the save too.
 
 ### Attribute values
 
@@ -54,8 +54,8 @@ Limits in a `condition` are always numbers. A limit that depends on the patient,
 | Attribute | Type | On | Meaning |
 | --- | --- | --- | --- |
 | `primary` | variable name | `info`, `switch`, `case`, `condition`, `calc`, `list` | The variable. Written first and unnamed: `{% info "fev1" /%}` |
-| `type` | `"string"` · `"number"` · `"date"` | `info` | The [domain](/concepts/values#types) of the field |
-| `type` | `"string"` · `"boolean"` · `"checkbox"` | `switch` | A choice of options, or yes/no |
+| `type` | `"string"` · `"number"` · `"date"` | `info` | The [type](/concepts/values#types) of the field |
+| `type` | `"boolean"` | `switch` | Yes/no; left out, a choice of options (`enum`) |
 | `label` | string | `info`, `calc`, `switch` | Short name, such as `"FEV1"`. Input forms show it as the field title instead of the name |
 | `label` | string | `list` | The name of one entry, such as `"Exacerbation"`. Local to the tag, not part of the contract |
 | `description` | string | `info`, `switch`, `condition`, `list` | What belongs in the field, for people and the AI alike |

@@ -7,21 +7,12 @@ import type { SwitchCase, SwitchTagType } from "../../editor-helpers/cases";
 import {
 	nodeToMarkdoc,
 	parseCaseElements,
+	parseSwitchTagType,
 	readTagPrimary,
 	renderBranchingTagHtml,
 	toBranchingAttrs,
 } from "../../editor-helpers/cases";
 import { SwitchTagView } from "./switch-tag-view";
-
-const parseSwitchTagType = (rawType: string | null): SwitchTagType | null => {
-	if (rawType === "string" || rawType === "boolean" || rawType === "number") {
-		return rawType;
-	}
-	if (rawType === "checkbox") {
-		return "boolean";
-	}
-	return null;
-};
 
 export interface SwitchTagAttrs {
 	/**

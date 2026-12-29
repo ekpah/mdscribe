@@ -93,8 +93,8 @@ export const InlineSwitch = (props: SwitchProps) => {
 		return selected;
 	}
 	const toValue = (primary?: string): VariableValue =>
-		contract?.domain === "boolean" ? (toBooleanValue(primary) ?? primary) : (primary ?? "");
-	const isCheckbox = contract?.domain === "boolean";
+		contract?.type === "boolean" ? (toBooleanValue(primary) ?? primary) : (primary ?? "");
+	const isCheckbox = contract?.type === "boolean";
 	const optionLabel = (primary?: string) =>
 		isCheckbox ? (toBooleanValue(primary) ? "Ja" : "Nein") : (primary ?? "Standard");
 	// The short name titles the selector; the variable name is the fallback, also for label="".
