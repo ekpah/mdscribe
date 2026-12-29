@@ -125,12 +125,12 @@ describe("letter", () => {
 	test("cuts a letter into its sections and the fixed text around them, in reading order", () => {
 		expect(
 			letterParts(
-				'Musterstadt, {% info "datum" /%}\n\n{% section id="dx" title="Diagnosen" %}\n{% info "dx" /%}\n{% /section %}\n\n{% section id="werte" title="Werte" type="aside" %}{% info "fev1" /%}{% /section %}\n\n\n{% section #proc %}Text{% /section %}\nMit freundlichen Grüßen',
+				'Musterstadt, {% info "datum" /%}\n\n{% section id="dx" title="Diagnosen" %}\n{% info "dx" /%}\n{% /section %}\n\n{% section id="werte" title="Werte über 50% {Soll}" type="aside" %}{% info "fev1" /%}{% /section %}\n\n\n{% section #proc %}Text{% /section %}\nMit freundlichen Grüßen',
 			),
 		).toEqual([
 			{ content: 'Musterstadt, {% info "datum" /%}' },
 			{ content: '{% info "dx" /%}', id: "dx", title: "Diagnosen" },
-			{ aside: true, content: '{% info "fev1" /%}', id: "werte", title: "Werte" },
+			{ aside: true, content: '{% info "fev1" /%}', id: "werte", title: "Werte über 50% {Soll}" },
 			{ content: "Text", id: "proc", title: "proc" },
 			{ content: "Mit freundlichen Grüßen" },
 		]);
@@ -139,7 +139,7 @@ describe("letter", () => {
 
 	test("writes each ai tag where it stands, named like fill names it, inline when it shares its line", () => {
 		const pieces = letterPieces(
-			'Davor ((eins))\n\n{% section id="b" title="B" %}\n{% ai %}\nzwei\n{% /ai %}\n\nBegleitung: {% switch "x" %}{% case "ja" %}ja, {% ai %}drei{% /ai %}{% /case %}{% case "nein" %}nein{% /case %}{% /switch %} danach\n{% /section %}',
+			'Davor {% ai %}eins{% /ai %}\n\n{% section id="b" title="B" %}\n{% ai %}\nzwei\n{% /ai %}\n\nBegleitung: {% switch "x" %}{% case "ja" %}ja, {% ai %}drei{% /ai %}{% /case %}{% case "nein" %}nein{% /case %}{% /switch %} danach\n{% /section %}',
 		);
 		expect(pieces.map((piece) => piece.markdoc)).toEqual([
 			'Davor {% ai name="/1" inline=true /%}',
@@ -155,7 +155,7 @@ describe("letter", () => {
 
 const LETTER = `Musterstadt, {% info "datum" type="date" /%}
 
-((Einleitung mit Anrede))
+{% ai %}Einleitung mit Anrede{% /ai %}
 
 {% section id="dx" title="Diagnosen" %}
 COPD GOLD {% info "gold" type="number" /%}, Gruppe {% switch "gruppe" %}{% case "A" %}A{% /case %}{% case "E" %}E{% /case %}{% /switch %}

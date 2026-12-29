@@ -10,8 +10,9 @@ import type { Case } from "./case";
  * - `mdscribe://patient`: all of it, for now the same
  *
  * Without `?regex=` an address yields its whole text. With it, each part yields the
- * first capture group of its first match (the whole match without a group) and cites
- * that match. Templates are trusted, so patterns run without a time limit.
+ * first capture group of its first match (the whole match without a group). Core cites
+ * nothing; citations are a plugin's to add. Templates are trusted, so patterns run
+ * without a time limit.
  */
 export const mdscribeSource = (patient: Pick<Case, "background">): Source => ({
 	scheme: "mdscribe",
@@ -19,42 +20,29 @@ export const mdscribeSource = (patient: Pick<Case, "background">): Source => ({
 		const texts = patientTexts(patient, url);
 		const pattern = url.searchParams.get("regex");
 		if (pattern === null) {
-			return texts
-				.filter(({ text }) => text.trim())
-				.map(({ address, text }) => ({ citation: { source: address }, value: text.trim() }));
+			return texts.filter((text) => text.trim()).map((text) => ({ value: text.trim() }));
 		}
 		const regex = new RegExp(pattern);
-		return texts.flatMap(({ address, text }): SourceMatch[] => {
+		return texts.flatMap((text): SourceMatch[] => {
 			const match = regex.exec(text);
 			if (!match) {
 				return [];
 			}
 			const value = match[1] ?? match[0];
-			return value.trim() ? [{ citation: { quote: match[0], source: address }, value }] : [];
+			return value.trim() ? [{ value }] : [];
 		});
 	},
 });
 
-interface PatientText {
-	address: string;
-	text: string;
-}
-
-const PATIENT = "mdscribe://patient";
-
-const patientTexts = (patient: Pick<Case, "background">, url: URL): PatientText[] => {
+const patientTexts = (patient: Pick<Case, "background">, url: URL): string[] => {
 	if (url.host !== "patient") {
 		throw new Error(
 			`"mdscribe://${url.host}" is not available; Core reads only mdscribe://patient.`,
 		);
 	}
-	const background: PatientText = {
-		address: `${PATIENT}/background`,
-		text: patient.background,
-	};
 	const path = url.pathname.replace(/\/+$/u, "");
 	if (path === "" || path === "/background") {
-		return [background];
+		return [patient.background];
 	}
 	throw new Error(`Unknown patient context path "${url.pathname}".`);
 };

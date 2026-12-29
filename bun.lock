@@ -143,6 +143,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@ai-sdk/openai-compatible": "catalog:",
+        "@markdoc/markdoc": "^0.7.0",
         "ai": "catalog:",
         "kysely": "^0.29.9",
         "markdoc-md": "workspace:*",

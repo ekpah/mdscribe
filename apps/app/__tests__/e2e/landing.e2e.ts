@@ -275,7 +275,7 @@ test.describe("Landing Page Markdoc demos", () => {
 		await expect(aiDemo).toContainText("110/80 96 38,9°C 99%");
 		await expect(aiDemo).toContainText("# Anamnese Notaufnahme");
 		await expect(aiDemo).toContainText(
-			"(( Formuliere aus den Notizen eine strukturierte Anamnese. ))",
+			"{% ai %}Formuliere aus den Notizen eine strukturierte Anamnese.{% /ai %}",
 		);
 		await expect(aiDemo).toContainText(/Vitalparameter bei Aufnahme am \d{2}\.\d{2}\./);
 		await expect(aiDemo.locator("[data-ai-template-vitals]")).toContainText('RR {% info "RR"');

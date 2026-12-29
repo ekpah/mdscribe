@@ -5,7 +5,7 @@ import { splitSectionOutput } from "markdoc-md/parse";
 import { composeTemplatePrompt, evidenceInputs } from "@/orpc/scribe/prompts/template";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
-((Hauptdiagnose))
+{% ai %}Hauptdiagnose{% /ai %}
 {% /section %}
 
 {% section id="epikrise" title="Epikrise" %}
@@ -75,14 +75,19 @@ describe("template prompt", () => {
 	test("templates without sections ask for plain text without Markdoc", () => {
 		const [system] = composeTemplatePrompt({
 			notes: "Notizen",
-			template: { content: "((Text))", examples: [], information: "", title: "Kurz" },
+			template: { content: "{% ai %}Text{% /ai %}", examples: [], information: "", title: "Kurz" },
 		});
 		expect(system?.content).not.toContain("{% section");
 		expect(system?.content).toContain("niemals Markdoc-Syntax aus (kein {% ... %})");
 	});
 
 	test("regenerating a template without sections sends its current text as the draft", () => {
-		const shortTemplate = { content: "((Text))", examples: [], information: "", title: "Kurz" };
+		const shortTemplate = {
+			content: "{% ai %}Text{% /ai %}",
+			examples: [],
+			information: "",
+			title: "Kurz",
+		};
 		const [, user] = composeTemplatePrompt({
 			notes: "Notizen",
 			sections: { text: "bisheriger Entwurf" },

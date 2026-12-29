@@ -20,8 +20,7 @@ export const ai = defineTag({
 	],
 	description: "An instruction for the AI, inline or around paragraphs; never part of the text.",
 	name: "ai",
-	prompt:
-		"{% ai %}...{% /ai %} und ((...)): Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.",
+	prompt: "{% ai %}...{% /ai %}: Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.",
 	render: "Ai",
 	selfClosing: false,
 	transform(node: Node, config: Config) {

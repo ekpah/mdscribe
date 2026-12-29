@@ -357,7 +357,7 @@ export const USER_MESSAGES = {
 						"Vorstellung bei seit drei Tagen bestehender Dyspnoe, Fieber und produktivem Husten. Thoraxschmerzen werden verneint.",
 					templateIntro: `# Anamnese Notaufnahme
 
-(( Formuliere aus den Notizen eine strukturierte Anamnese. ))`,
+{% ai %}Formuliere aus den Notizen eine strukturierte Anamnese.{% /ai %}`,
 					templateLabel: "Vorlage",
 					templateVitals: `## Vitalparameter bei Aufnahme am {% info "Datum" type="date" /%}
 RR {% info "RR" unit="mmHg" renderUnit=true /%}, Puls {% info "Puls" unit="/min" renderUnit=true /%}, Temperatur {% info "Temperatur" unit="°C" renderUnit=true /%}, SpO₂ {% info "SpO2" unit="%" renderUnit=true /%}`,

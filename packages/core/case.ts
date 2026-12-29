@@ -1,7 +1,7 @@
 import { analyzeMarkdocTemplate, getFormulaVariables, toBooleanValue } from "markdoc-md/parse";
 import type { VariableContract } from "markdoc-md/parse";
 
-import { letterParts } from "./sections";
+import { letterParts, tagBlocks } from "./sections";
 
 /**
  * The case and what `fill` sends back, without server dependencies, so hosts keep the
@@ -56,24 +56,18 @@ export type FillEvent =
 /** A piece of a template's text: fixed text, or an `ai` tag with its position. */
 export type LetterSegment = { text: string } | { instruction: string; name: string };
 
-// `((…))` is the short form of `{% ai %}…{% /ai %}`.
-const AI_TAG = /\{%\s*ai\b[^%]*%\}([\s\S]*?)\{%\s*\/ai\s*%\}|\(\(([\s\S]+?)\)\)/gu;
-
 /** A part's text cut at its `ai` tags, each named by its position in `section` (`""` outside). */
 export const letterSegments = (content: string, section = "", start = 0): LetterSegment[] => {
 	const segments: LetterSegment[] = [];
 	let rest = 0;
 	let count = start;
-	for (const match of content.matchAll(AI_TAG)) {
-		if (content.slice(rest, match.index).trim()) {
-			segments.push({ text: content.slice(rest, match.index) });
+	for (const block of tagBlocks(content, "ai")) {
+		if (content.slice(rest, block.start).trim()) {
+			segments.push({ text: content.slice(rest, block.start) });
 		}
 		count += 1;
-		segments.push({
-			instruction: (match[1] ?? match[2] ?? "").trim(),
-			name: `${section}/${count}`,
-		});
-		rest = match.index + match[0].length;
+		segments.push({ instruction: block.content.trim(), name: `${section}/${count}` });
+		rest = block.end;
 	}
 	if (content.slice(rest).trim()) {
 		segments.push({ text: content.slice(rest) });
@@ -81,22 +75,32 @@ export const letterSegments = (content: string, section = "", start = 0): Letter
 	return segments;
 };
 
+/** The text with each `ai` tag replaced; `write` gets its number and its place in `content`. */
+const replaceAi = (
+	content: string,
+	write: (index: number, block: { end: number; start: number }) => string,
+) => {
+	let text = "";
+	let rest = 0;
+	for (const [index, block] of tagBlocks(content, "ai").entries()) {
+		text += content.slice(rest, block.start) + write(index, block);
+		rest = block.end;
+	}
+	return text + content.slice(rest);
+};
+
 /**
  * A part's text with each `ai` tag as `{% ai name="…" /%}`, named as in `letterSegments`,
  * so a page renders it in place, also inside a `switch` or `condition` case. A tag that shares
  * its line with other text is marked `inline`.
  */
-const namedAiTags = (content: string, section: string, start: number) => {
-	let count = start;
-	return content.replaceAll(AI_TAG, (match: string, ...rest: unknown[]) => {
-		const offset = rest.at(-2) as number;
-		const before = content.slice(content.lastIndexOf("\n", offset - 1) + 1, offset);
-		const after = content.slice(offset + match.length).split("\n", 1)[0] ?? "";
-		count += 1;
+const namedAiTags = (content: string, section: string, first: number) =>
+	replaceAi(content, (index, { end, start }) => {
+		const before = content.slice(content.lastIndexOf("\n", start - 1) + 1, start);
+		const after = content.slice(end).split("\n", 1)[0] ?? "";
 		const inline = before.trim() || after.trim() ? " inline=true" : "";
-		return `{% ai name="${section}/${count}"${inline} /%}`;
+		return `{% ai name="${section}/${first + index + 1}"${inline} /%}`;
 	});
-};
 
 /**
  * Each part of a letter with its segments and its `markdoc`, the text with named `ai` tags;
@@ -114,7 +118,7 @@ export const letterPieces = (content: string) => {
 	});
 };
 
-const withoutAi = (content: string) => content.replaceAll(AI_TAG, "");
+const withoutAi = (content: string) => replaceAi(content, () => "");
 
 /** Every tag `fill` can fill. `calc` is markdoc-md's to compute, but the numbers it needs are fields. */
 export const fillableTags = (content: string): FillableTag[] => {

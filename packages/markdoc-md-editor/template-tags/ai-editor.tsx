@@ -36,7 +36,7 @@ const Toolbar = ({
 			disabled={!state.canToggleAi}
 			onClick={() => editor.chain().focus().toggleAiTag().run()}
 			size="sm"
-			title="KI-Anweisung: wird befolgt, aber nicht ausgegeben. Auch ((…)) tippen."
+			title="KI-Anweisung: wird befolgt, aber nicht ausgegeben."
 			type="button"
 			variant="ghost"
 		>
@@ -58,10 +58,9 @@ const Help = () => (
 				<span className="font-medium text-xs">KI-Anweisungen</span>
 			</div>
 			<p className="text-muted-foreground text-xs leading-relaxed">
-				Anweisungen an die KI, etwa wie ein Absatz formuliert wird. Tippen Sie{" "}
-				<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">((Anweisung))</code> oder
-				nutzen Sie den „KI“-Knopf: Der Text wird zur KI-Anweisung. Sie ist ausgegraut sichtbar, wird
-				beim Generieren befolgt und beim Kopieren entfernt.
+				Anweisungen an die KI, etwa wie ein Absatz formuliert wird. Markieren Sie Text und klicken
+				Sie auf „KI“: Er wird zur KI-Anweisung. Sie ist ausgegraut sichtbar, wird beim Generieren
+				befolgt und beim Kopieren entfernt.
 			</p>
 		</div>
 	</div>

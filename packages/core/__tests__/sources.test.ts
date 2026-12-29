@@ -13,14 +13,12 @@ const resolve = (template: string) =>
 	resolveSources(template, { sources: [mdscribeSource(patient)] });
 
 describe("mdscribeSource", () => {
-	test("reads the first capture group from the background and cites the match", async () => {
+	test("reads the first capture group from the background, without citing it", async () => {
 		const result = await resolve(
 			`{% info "crp" type="number" unit="mg/l" source="mdscribe://patient/background?regex=CRP:? ([0-9]%2B)" /%}`,
 		);
 		expect(result.values).toEqual({ crp: 48 });
-		expect(result.citations).toEqual({
-			crp: [{ quote: "CRP 48", source: "mdscribe://patient/background" }],
-		});
+		expect(result.citations).toEqual({});
 	});
 
 	test("reads the whole background without a pattern, also from mdscribe://patient", async () => {
@@ -31,7 +29,6 @@ describe("mdscribeSource", () => {
 			].join("\n"),
 		);
 		expect(result.values).toEqual({ all: patient.background, gold: 3 });
-		expect(result.citations.all).toEqual([{ source: "mdscribe://patient/background" }]);
 	});
 
 	test("reports reserved contexts, unknown paths and invalid patterns", async () => {

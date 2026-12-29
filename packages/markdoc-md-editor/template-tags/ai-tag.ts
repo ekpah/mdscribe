@@ -1,4 +1,4 @@
-import { Mark, Node, markInputRule, mergeAttributes } from "@tiptap/core";
+import { Mark, Node, mergeAttributes } from "@tiptap/core";
 
 declare module "@tiptap/core" {
 	interface Commands<ReturnType> {
@@ -8,12 +8,6 @@ declare module "@tiptap/core" {
 		};
 	}
 }
-
-/**
- * Typed `((…))` becomes an instruction once its closing `))` is typed. Single
- * parentheses inside, like `(extern)`, stay part of it.
- */
-const DOUBLE_PARENTHESES = /(?:^|\s)(\(\(((?:[^()]|\([^()]*\))+)\)\))$/u;
 
 /**
  * An instruction for the AI, `{% ai %}…{% /ai %}`: shown muted, followed during
@@ -27,10 +21,6 @@ export const AiTag = Mark.create({
 				({ commands }) =>
 					commands.toggleMark(this.name),
 		};
-	},
-
-	addInputRules() {
-		return [markInputRule({ find: DOUBLE_PARENTHESES, type: this.type })];
 	},
 
 	name: "aiTag",

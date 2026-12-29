@@ -34,7 +34,7 @@ describe("template context", () => {
 		expect(context).not.toContain("Geheim");
 		expect(context).toContain('{% section id="b" %}');
 		expect(context).toContain(
-			"- {% ai %}...{% /ai %} und ((...)): Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.\n- {% info",
+			"- {% ai %}...{% /ai %}: Anweisung zum Formulieren; befolgen, aber nie selbst ausgeben.\n- {% info",
 		);
 	});
 });

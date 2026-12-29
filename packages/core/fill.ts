@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fillableTags, letterPieces, shownValues, toFieldValue } from "./case";
 import type { Case, FillableTag, FillEvent, Value } from "./case";
 import type { ExchangeTemplate } from "./exchange";
+import { tagTokens } from "./sections";
 
 /**
  * Filling: a template and the case in, values for its tags out. Two model calls run at
@@ -36,10 +37,6 @@ export interface FillOptions {
 
 const hasContent = (value: string | undefined): value is string =>
 	typeof value === "string" && value.trim().length > 0;
-
-// Asides are working views; the model never sees them.
-const ASIDE_SECTION =
-	/\{%\s*section\b[^%]*?\btype=\s*"aside"[^%]*?%\}[\s\S]*?\{%\s*\/section\s*%\}\s*/gu;
 
 const SOURCES_RULES = `<grundregeln>
 - Inhalte stammen AUSSCHLIESSLICH aus den Eingaben: <kontext> und den weiteren Quellen, deren Verwendung unten beschrieben ist, sowie den Werten in <werte>. Keine Spekulationen, keine erfundenen Fakten und keine Standardannahmen (z. B. „keine Allergien“, Normalwerte, unauffällige Befunde), wenn sie nicht belegt sind.
@@ -82,7 +79,9 @@ const todaysDateDE = (): string =>
 
 /** The template as the model reads it, each `ai` tag marked with its name. */
 const renderTemplate = (template: ExchangeTemplate): string => {
-	const content = letterPieces(template.content.replaceAll(ASIDE_SECTION, ""))
+	const content = letterPieces(template.content)
+		// Asides are working views; the model never sees them.
+		.filter((piece) => !piece.aside)
 		.map((piece) => {
 			const text = piece.segments
 				.map((segment) =>
@@ -220,29 +219,25 @@ const fillValues = async function* fillValues(
 	};
 };
 
-const OPEN = /\{%\s*ai\s+id="([^"]*)"\s*%\}/u;
-const CLOSE = /\{%\s*\/ai\s*%\}/u;
-
-/** Text per `ai` tag of a (still streaming) answer; a half-written `{%` at the end is held back. */
+/** Text per `ai` tag of a (still streaming) answer; a half-written tag at the end is held back. */
 const splitAiOutput = (output: string, sole?: string): Record<string, string> => {
-	if (sole && !OPEN.test(output)) {
+	// The model must name each text, so an `ai` tag without an id is part of the text around it.
+	const tokens = tagTokens(output, "ai").filter(
+		({ attributes, isOpening }) => !isOpening || attributes.id !== undefined,
+	);
+	if (sole && !tokens.some((token) => token.isOpening)) {
 		// A single text may come without its frame; a frame being written is no text yet.
 		return output.trimStart().startsWith("{") ? {} : { [sole]: output.trim() };
 	}
 	const texts: Record<string, string> = {};
-	let rest = output;
-	for (let open = OPEN.exec(rest); open; open = OPEN.exec(rest)) {
-		rest = rest.slice(open.index + open[0].length);
-		const close = CLOSE.exec(rest);
-		const next = OPEN.exec(rest);
-		const end = close && (!next || close.index < next.index) ? close.index : next?.index;
-		texts[open[1] ?? ""] = (
-			end === undefined ? rest.replace(/\{(?:%[^%}]*%?)?$/u, "") : rest.slice(0, end)
-		).trim();
-		if (end === undefined) {
-			break;
+	for (const [index, { attributes, end, isOpening }] of tokens.entries()) {
+		if (isOpening) {
+			// The text ends at its closing tag, or at the next text when the model forgot it.
+			const next = tokens[index + 1];
+			texts[String(attributes.id)] = (
+				next ? output.slice(end, next.start) : output.slice(end).replace(/\{(?:%[^%}]*%?)?$/u, "")
+			).trim();
 		}
-		rest = rest.slice(end);
 	}
 	return texts;
 };
