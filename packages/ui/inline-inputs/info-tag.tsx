@@ -6,7 +6,7 @@ import type { DateValue } from "@internationalized/date";
 import { Calendar } from "@repo/design-system/components/ui/calendar-rac";
 import { cn } from "@repo/design-system/lib/utils";
 import { Info } from "lucide-react";
-import { useInfoTag, useMarkdocInteraction } from "markdoc-md/react";
+import { useInfoTag, useMarkdocInteraction, useVariableState } from "markdoc-md/react";
 import type { InfoProps } from "markdoc-md/react";
 import type { CSSProperties } from "react";
 import { useRef } from "react";
@@ -19,7 +19,7 @@ import {
 	parseDateInput,
 } from "./date-utils";
 import { hasFieldActions, FieldDetails } from "./field-details";
-import { useLayoutValue, useFieldState } from "./field-state";
+import { useLayoutValue } from "./layout-value";
 import {
 	chipFieldPress,
 	formatValue,
@@ -54,7 +54,7 @@ export const InlineInfo = (props: InfoProps) => {
 	const isNumber = contract?.domain === "number" || props.type === "number";
 	const isDate = contract?.domain === "date" || props.type === "date";
 	const field = useDraft(useLayoutValue(value));
-	const { state } = useFieldState(name);
+	const state = useVariableState(name);
 	const width = useFrozenWidth();
 	// A click places the caret; reaching the field by keyboard selects its text.
 	const isPointerFocusRef = useRef(false);

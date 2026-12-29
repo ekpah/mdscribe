@@ -8,8 +8,12 @@ import type { CitationRequest } from "../../citations/types";
 import { resolveCalculatedValues } from "../../parse/calculated-values";
 import { extractTemplateInputs } from "../../parse/parse-markdoc-to-inputs";
 import { MarkdocInteractionProvider } from "../context/markdoc-interaction-context";
-import { VariableProvider } from "../context/variable-context";
-import type { ListValue, VariableMap, VariableValue } from "../context/variable-context";
+import {
+	splitVariables,
+	VariableProvider,
+	VariableStateProvider,
+} from "../context/variable-context";
+import type { ListValue, VariableMap, Variables, VariableValue } from "../context/variable-context";
 import { VariableContractProvider } from "../context/variable-contract-context";
 import { useCitationModifier } from "../hooks/use-citation-modifier";
 import renderMarkdocAsReact from "../utils/render-markdoc-as-react";
@@ -24,10 +28,10 @@ export interface DynamicMarkdocRendererProps {
 	 */
 	markdocContent: string;
 	/**
-	 * An object containing key-value pairs for dynamic variables
-	 * used within the Markdoc content (e.g., via custom tags like Info).
+	 * The template's variables by name: a plain value, or `{ value, origin, citations,
+	 * suggestion }` for components that show where a value comes from.
 	 */
-	variables?: Record<string, unknown>;
+	variables?: Record<string, unknown> | Variables;
 	/**
 	 * Optional CSS class name(s) to apply to the wrapping div.
 	 * Defaults to 'prose prose-slate grow' if not provided.
@@ -41,7 +45,10 @@ export interface DynamicMarkdocRendererProps {
 	/** Called with every excerpt of a cite mark when it is clicked or keyboard-activated. */
 	onCitationSelect?: (citations: CitationRequest[]) => void;
 	onTagSelect?: (tagName: string) => void;
-	/** Lets custom tag components edit variables; omit for a read-only document. */
+	/**
+	 * Lets custom tag components edit variables; omit for a read-only document. `undefined`
+	 * drops what was typed by hand, so the host's own value or a calculation shows again.
+	 */
 	onVariableChange?: (name: string, value: VariableValue | ListValue) => void;
 }
 
@@ -81,9 +88,10 @@ export const DynamicMarkdocRenderer = ({
 		[markdocContent, config],
 	);
 	// Every named calculation, including hidden ones, resolves before tags read it.
+	const { states, values } = useMemo(() => splitVariables(variables ?? {}), [variables]);
 	const resolvedVariables = useMemo(
-		() => resolveCalculatedValues(inputs, variables ?? {}) as VariableMap,
-		[inputs, variables],
+		() => resolveCalculatedValues(inputs, values) as VariableMap,
+		[inputs, values],
 	);
 
 	return (
@@ -97,9 +105,11 @@ export const DynamicMarkdocRenderer = ({
 			}}
 		>
 			<VariableContractProvider value={variableContracts}>
-				<VariableProvider value={resolvedVariables}>
-					<div className={className}>{renderedContent}</div>
-				</VariableProvider>
+				<VariableStateProvider value={states}>
+					<VariableProvider value={resolvedVariables}>
+						<div className={className}>{renderedContent}</div>
+					</VariableProvider>
+				</VariableStateProvider>
 			</VariableContractProvider>
 		</MarkdocInteractionProvider>
 	);

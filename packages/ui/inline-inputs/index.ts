@@ -2,8 +2,8 @@
 
 /**
  * The inline inputs of a template page: fields, choices, conditions and calculations
- * edited where they stand in the text. The host keeps the values and passes them through
- * `InlineFieldsProvider`. Copied from `apps/app/app/_components/markdoc-inline-inputs`;
+ * edited where they stand in the text. The host keeps the values and passes them to the
+ * renderer as `variables`, each with its origin and suggestion. Copied from `apps/app/app/_components/markdoc-inline-inputs`;
  * `apps/app` keeps its own copy until MDScribe Cloud switches to `@mdscribe/ui`.
  */
 
@@ -27,6 +27,4 @@ export const inlineInputs: MarkdocComponentMap = {
 };
 
 export { copyInlineSelection } from "./copy-selection";
-export { InlineEditingScope, InlineFieldsProvider } from "./field-state";
-export type { InlineFields } from "./field-state";
 export { copyToClipboard, getRenderedClipboardContent } from "./rendered-clipboard";

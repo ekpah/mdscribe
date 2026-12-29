@@ -259,6 +259,34 @@ const inlineInputs: MarkdocComponentMap = {
 />;
 ```
 
+### Origin and suggestion of a value
+
+A variable is a plain value, or an object with what the host knows about it. Tags, calculations and
+conditions use `value` either way; components read the rest with `useVariableState(name)`, which is
+undefined for a plain value.
+
+```tsx
+<DynamicMarkdocRenderer
+  components={inlineInputs}
+  markdocContent={template}
+  onVariableChange={setValue}
+  variables={{
+    name: "Ada",
+    gold: { value: 4, origin: "manual", suggestion: { value: 3 } },
+  }}
+/>;
+```
+
+| Field | Meaning |
+|---|---|
+| `value` | The value in use |
+| `origin` | `"manual"`, `"ai"` or `"source"`: typed by hand, found by an AI, or read from a source |
+| `suggestion` | `{ value, citations? }`, offered beside the current value and used only once accepted |
+| `citations` | Where the value was found, for hosts that cite their sources |
+
+The host decides which value wins. A component calls `onVariableChange(name, undefined)` to drop what
+was typed by hand, so the host's own value or the calculation shows again.
+
 ## `cite`
 
 Marks inline content as a citation. Clicking the rendered mark invokes `onCitationSelect`; the

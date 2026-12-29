@@ -7,11 +7,17 @@ export {
 	useMarkdocInteraction,
 } from "./render/context/markdoc-interaction-context";
 export type { MarkdocInteractionContextType } from "./render/context/markdoc-interaction-context";
-export { useVariables, VariableProvider } from "./render/context/variable-context";
+export {
+	useVariables,
+	useVariableState,
+	VariableProvider,
+} from "./render/context/variable-context";
 export type {
 	ListEntry,
 	ListValue,
 	VariableMap,
+	Variables,
+	VariableState,
 	VariableValue,
 } from "./render/context/variable-context";
 export {

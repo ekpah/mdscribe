@@ -3,27 +3,25 @@
 /* oxlint-disable eslint/no-nested-ternary */
 
 import { cn } from "@repo/design-system/lib/utils";
-import { Bot, FileSearch, Pencil } from "lucide-react";
-import type { VariableValue } from "markdoc-md/react";
+import { Bot, Database, FileSearch, Pencil } from "lucide-react";
+import { useMarkdocInteraction, useVariableState } from "markdoc-md/react";
+import type { VariableState, VariableValue } from "markdoc-md/react";
 
-import { useFieldState } from "./field-state";
 import { formatValue } from "./shared";
-import type { FieldState, InputSource } from "./types";
 
-const SOURCE_LABELS: Record<InputSource, { className: string; icon: typeof Bot; label: string }> = {
+const ORIGIN_LABELS: Record<
+	NonNullable<VariableState["origin"]>,
+	{ className: string; icon: typeof Bot; label: string }
+> = {
 	ai: { className: "text-solarized-orange", icon: Bot, label: "KI-Erkennung" },
-	"ai-confirmed": {
-		className: "text-solarized-green",
-		icon: Bot,
-		label: "KI-Vorschlag bestätigt",
-	},
 	manual: { className: "text-solarized-green", icon: Pencil, label: "Manuell bearbeitet" },
+	source: { className: "text-solarized-blue", icon: Database, label: "Aus Datenquelle" },
 };
 export const detailButtonClassName =
 	"inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 /** Whether the details offer anything to act on, which makes an info tooltip interactive. */
 export const hasFieldActions = (
-	state: FieldState | undefined,
+	state: VariableState | undefined,
 	value: VariableValue,
 	isCalc = false,
 ) =>
@@ -31,6 +29,25 @@ export const hasFieldActions = (
 		state?.citations?.length ||
 		(!isCalc && state?.suggestion && String(value ?? "") !== String(state.suggestion.value)),
 	);
+/** Origin, citations and differing suggestion of one field; null without any of them. */
+const useProvenance = (name: string | undefined, value: VariableValue) => {
+	const { onCitationSelect, onVariableChange } = useMarkdocInteraction();
+	const state = useVariableState(name);
+	if (!onVariableChange || !state || !name) {
+		return null;
+	}
+	const { suggestion } = state;
+	return {
+		// Drops the value typed by hand, so the suggested one shows.
+		accept: () => onVariableChange(name, undefined),
+		// Without a host that opens them, citations offer nothing to click.
+		citations: (onCitationSelect && state.citations) ?? [],
+		onCitationSelect,
+		origin: state.origin && ORIGIN_LABELS[state.origin],
+		suggestion:
+			suggestion && String(value ?? "") !== String(suggestion.value) ? suggestion : undefined,
+	};
+};
 /**
  * Provenance, AI suggestion and sources of one field, as the form inputs show
  * them. Calculations show their AI value and reset in the result section instead.
@@ -46,45 +63,42 @@ export const FieldDetails = ({
 	unit?: string;
 	value: VariableValue;
 }) => {
-	const { fields, state } = useFieldState(name);
-	if (!fields || !state || !name) {
+	const provenance = useProvenance(name, value);
+	if (!provenance) {
 		return null;
 	}
-	const source = state.source ? SOURCE_LABELS[state.source] : undefined;
-	const { suggestion } = state;
+	const { accept, citations, onCitationSelect, origin } = provenance;
+	const suggestion = isCalc ? undefined : provenance.suggestion;
+	if (!origin && !suggestion && citations.length === 0) {
+		return null;
+	}
 	const hasValue = value !== undefined && value !== null && value !== "";
-	const showSuggestion = !isCalc && suggestion && String(value ?? "") !== String(suggestion.value);
-	const citations = state.citations ?? [];
 	return (
 		<div className="mt-2 space-y-1.5 border-t pt-2 text-xs">
-			{source ? (
-				<p className={cn("flex items-center gap-1.5", source.className)}>
-					<source.icon aria-hidden className="h-3.5 w-3.5" />
-					{source.label}
+			{origin ? (
+				<p className={cn("flex items-center gap-1.5", origin.className)}>
+					<origin.icon aria-hidden className="h-3.5 w-3.5" />
+					{origin.label}
 				</p>
 			) : null}
-			{showSuggestion ? (
+			{suggestion ? (
 				<div className="flex items-center gap-1.5 rounded border border-solarized-orange/20 bg-solarized-orange/10 px-1.5 py-1 text-solarized-orange">
 					<Bot aria-hidden className="h-3.5 w-3.5 shrink-0" />
 					<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-						{state.suggestionLabel}: {formatValue(suggestion.value)}
+						Neuer KI-Wert: {formatValue(suggestion.value)}
 						{unit ? ` ${unit}` : ""}
 					</span>
-					{suggestion.citations?.length ? (
+					{onCitationSelect && suggestion.citations?.length ? (
 						<button
 							aria-label="Quellen des Vorschlags anzeigen"
 							className={detailButtonClassName}
-							onClick={() => fields.showSources(suggestion.citations ?? [])}
+							onClick={() => onCitationSelect(suggestion.citations ?? [])}
 							type="button"
 						>
 							<FileSearch aria-hidden className="h-3.5 w-3.5" />
 						</button>
 					) : null}
-					<button
-						className={detailButtonClassName}
-						onClick={() => fields.clearValue(name)}
-						type="button"
-					>
+					<button className={detailButtonClassName} onClick={accept} type="button">
 						{hasValue ? "Ersetzen" : "Übernehmen"}
 					</button>
 				</div>
@@ -92,7 +106,7 @@ export const FieldDetails = ({
 			{citations.length ? (
 				<button
 					className={cn(detailButtonClassName, "-mx-1.5 w-full items-start text-left")}
-					onClick={() => fields.showSources(citations)}
+					onClick={() => onCitationSelect?.(citations)}
 					type="button"
 				>
 					<FileSearch aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -120,40 +134,37 @@ export const FieldDetails = ({
  * source icon, opening its sources, and its AI suggestion when it differs.
  */
 export const FieldSourceBadge = ({ name, value }: { name: string; value: VariableValue }) => {
-	const { fields, state } = useFieldState(name);
-	if (!fields || !state) {
+	const provenance = useProvenance(name, value);
+	if (!provenance) {
 		return null;
 	}
-	const source = state.source ? SOURCE_LABELS[state.source] : undefined;
-	const { suggestion } = state;
-	const showSuggestion = suggestion && String(value ?? "") !== String(suggestion.value);
-	const citations = state.citations ?? [];
+	const { accept, citations, onCitationSelect, origin, suggestion } = provenance;
 	return (
 		<>
-			{source ? (
+			{origin ? (
 				citations.length ? (
 					<button
-						aria-label={`${source.label} – Quellen anzeigen`}
-						className={cn(detailButtonClassName, "px-1", source.className)}
-						onClick={() => fields.showSources(citations)}
-						title={`${source.label} – Quellen anzeigen`}
+						aria-label={`${origin.label} – Quellen anzeigen`}
+						className={cn(detailButtonClassName, "px-1", origin.className)}
+						onClick={() => onCitationSelect?.(citations)}
+						title={`${origin.label} – Quellen anzeigen`}
 						type="button"
 					>
-						<source.icon aria-hidden className="h-3.5 w-3.5" />
+						<origin.icon aria-hidden className="h-3.5 w-3.5" />
 						<FileSearch aria-hidden className="h-3.5 w-3.5" />
 					</button>
 				) : (
-					<span className={cn("inline-flex", source.className)} title={source.label}>
-						<source.icon aria-hidden className="h-3.5 w-3.5" />
-						<span className="sr-only">{source.label}</span>
+					<span className={cn("inline-flex", origin.className)} title={origin.label}>
+						<origin.icon aria-hidden className="h-3.5 w-3.5" />
+						<span className="sr-only">{origin.label}</span>
 					</span>
 				)
 			) : null}
-			{showSuggestion ? (
+			{suggestion ? (
 				<button
 					className={cn(detailButtonClassName, "px-1 text-solarized-orange")}
-					onClick={() => fields.clearValue(name)}
-					title={`${state.suggestionLabel ?? "Vorschlag"} übernehmen`}
+					onClick={accept}
+					title="Neuen KI-Wert übernehmen"
 					type="button"
 				>
 					<Bot aria-hidden className="h-3.5 w-3.5" />

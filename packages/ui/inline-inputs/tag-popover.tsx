@@ -10,7 +10,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useFieldState } from "./field-state";
 import { fieldClassName, isCoarsePointer } from "./shared";
 import type { TagKind } from "./shared";
 
@@ -79,8 +78,7 @@ export const TagPopover = ({
 	const focusPanelRef = useRef<(() => void) | null>(null);
 	// Returning focus to the tag on Esc must not reopen its details.
 	const suppressFocusOpenRef = useRef(false);
-	const { areCitationsHighlighted } = useMarkdocInteraction();
-	const { fields } = useFieldState();
+	const { areCitationsHighlighted, onCitationSelect } = useMarkdocInteraction();
 
 	// The tag's own control, not one of the tags nested in a selected case.
 	const ownControl = () => {
@@ -266,10 +264,10 @@ export const TagPopover = ({
 			}}
 			onClickCapture={(event) => {
 				// Cmd/Ctrl-click opens the value's sources, as in the form inputs.
-				if ((event.metaKey || event.ctrlKey) && citations?.length && fields) {
+				if ((event.metaKey || event.ctrlKey) && citations?.length && onCitationSelect) {
 					event.preventDefault();
 					event.stopPropagation();
-					fields.showSources(citations);
+					onCitationSelect(citations);
 				}
 			}}
 			onClick={(event) => event.stopPropagation()}

@@ -1,17 +1,14 @@
 import { applyEvent, fillableTags, letterPieces, shownValues } from "@mdscribe/core/case";
-import type { FillEvent, TagValues, Value } from "@mdscribe/core/case";
+import type { FillEvent, TagValues } from "@mdscribe/core/case";
 import { serializeTemplate } from "@mdscribe/core/exchange";
 import {
 	AiText,
 	copyInlineSelection,
 	copyToClipboard,
 	getRenderedClipboardContent,
-	InlineEditingScope,
-	InlineFieldsProvider,
 	inlineInputs,
 	SourcesPanel,
 } from "@mdscribe/ui";
-import type { InlineFields } from "@mdscribe/ui";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import {
@@ -35,6 +32,7 @@ import {
 } from "lucide-react";
 import { markdocConfig } from "markdoc-md/config";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
+import type { VariableValue } from "markdoc-md/react";
 import { createContext, Fragment, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode, SetStateAction } from "react";
 import { toast } from "sonner";
@@ -44,21 +42,6 @@ import { CaseFiles, useCase } from "../case";
 import { useSession } from "../session";
 import type { Template } from "../session";
 
-/** The AI's text for a text changed by hand, while it streams or once it differs. */
-const suggestionOf = (layers: TagValues[string], streamed: string | undefined) => {
-	if (streamed !== undefined) {
-		return streamed;
-	}
-	return layers.ai !== undefined && layers.ai !== layers.manual ? String(layers.ai) : undefined;
-};
-
-/** How an inline field marks its value: typed by hand, or from the AI. */
-const originOf = (layers: TagValues[string]) => {
-	if (layers.manual !== undefined) {
-		return "manual" as const;
-	}
-	return layers.ai === undefined ? undefined : ("ai" as const);
-};
 const LETTER = "letter";
 const NO_VALUES: TagValues = {};
 
@@ -150,49 +133,17 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 	const partCopyRefs = useRef<(HTMLDivElement | null)[]>([]);
 
 	const shown = useMemo(() => shownValues(values), [values]);
-	const variables = Object.fromEntries(
-		Object.entries(shown).map(([name, { value }]) => [name, value]),
-	);
 	const sectionTags = (id: string) =>
 		tags.filter((tag) => tag.sections.includes(id)).map((tag) => tag.name);
 
+	// `undefined` drops what was typed by hand, so the AI's value shows again.
 	const setManual = useCallback(
-		(key: string, value: unknown) =>
+		(key: string, value: VariableValue) =>
 			onValuesChange((current) => ({
 				...current,
-				[key]: { ...current[key], manual: value as Value },
+				[key]: { ...current[key], manual: value ?? undefined },
 			})),
 		[onValuesChange],
-	);
-	// Drops what was typed by hand, so the AI's value shows again.
-	const dropManual = useCallback(
-		(key: string) =>
-			onValuesChange((current) => ({
-				...current,
-				[key]: { ...current[key], manual: undefined },
-			})),
-		[onValuesChange],
-	);
-	const fields = useMemo<InlineFields>(
-		() => ({
-			clearValue: dropManual,
-			setValue: setManual,
-			showSources: () => null,
-			states: Object.fromEntries(
-				Object.entries(values).map(([key, layers]) => [
-					key,
-					{
-						source: originOf(layers),
-						suggestion:
-							layers.manual !== undefined && layers.ai !== undefined && layers.ai !== layers.manual
-								? { source: "ai" as const, value: layers.ai }
-								: undefined,
-						suggestionLabel: "Neuer KI-Wert",
-					},
-				]),
-			),
-		}),
-		[dropManual, setManual, values],
 	);
 
 	const run = async (key: string, only?: string[]) => {
@@ -281,29 +232,30 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 	);
 	const renderAi = useCallback<RenderAi>(
 		(name, inline) => {
-			const layers = values[name] ?? {};
+			const current = shown[name];
+			const byHand = current?.origin === "manual";
 			return (
 				<AiText
 					inline={inline}
 					instruction={instructions.get(name) ?? ""}
-					onAccept={() => dropManual(name)}
+					onAccept={() => setManual(name, undefined)}
 					onChange={(text) => setManual(name, text)}
 					onReject={() =>
-						onValuesChange((current) => ({
-							...current,
-							[name]: { ...current[name], ai: undefined },
+						onValuesChange((all) => ({
+							...all,
+							[name]: { ...all[name], ai: undefined },
 						}))
 					}
 					// A text changed by hand stays; the new AI text arrives beneath it as a suggestion.
-					streaming={layers.manual === undefined ? streaming[name] : undefined}
+					streaming={byHand ? undefined : streaming[name]}
 					suggestion={
-						layers.manual === undefined ? undefined : suggestionOf(layers, streaming[name])
+						byHand ? (streaming[name] ?? current.suggestion?.value.toString()) : undefined
 					}
-					text={String(shown[name]?.value ?? "")}
+					text={String(current?.value ?? "")}
 				/>
 			);
 		},
-		[dropManual, instructions, onValuesChange, setManual, shown, streaming, values],
+		[instructions, onValuesChange, setManual, shown, streaming],
 	);
 	// Copied, a text is what it shows: inside a sentence as it stands, otherwise as Markdown.
 	const copiedAi = useCallback<RenderAi>(
@@ -369,124 +321,120 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 				<div className="flex flex-col gap-2 lg:min-h-0">
 					<Card className="relative flex flex-col lg:min-h-0 lg:flex-1">
 						<div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-							<InlineFieldsProvider value={fields}>
-								<InlineEditingScope>
-									<AiSlot.Provider value={renderAi}>
-										<div className="flex flex-col gap-4" onCopy={copyInlineSelection}>
-											{pieces.map((piece, index) => {
-												const segments = (
-													<DynamicMarkdocRenderer
-														className={LETTER_TEXT}
-														components={LETTER_COMPONENTS}
-														config={LETTER_CONFIG}
-														layout="template"
-														markdocContent={piece.markdoc}
-														onVariableChange={setManual}
-														variables={variables}
-													/>
-												);
-												if (piece.id === undefined) {
-													// oxlint-disable-next-line react/no-array-index-key -- parts have no other identity
-													return <Fragment key={index}>{segments}</Fragment>;
-												}
-												const only = sectionTags(piece.id);
-												return (
-													// oxlint-disable-next-line react/no-array-index-key -- section ids may repeat
-													<section
-														aria-label={piece.title}
-														className={cn("flex flex-col gap-2", piece.aside && ASIDE)}
-														data-markdoc-aside={piece.aside ? "" : undefined}
-														key={index}
-													>
-														<div className="mt-2 flex items-center gap-1 border-b border-border/40 pb-0.5">
-															<h2 className="mr-auto min-w-0 font-semibold text-[0.9375rem] text-foreground pointer-coarse:text-base">
-																{piece.title}
-															</h2>
-															{piece.aside ? (
-																<span
-																	className="rounded-sm border border-dashed px-1.5 text-muted-foreground text-xs"
-																	title="Wird beim Kopieren weggelassen"
-																>
-																	Arbeitsansicht
-																</span>
-															) : null}
-															{only.length > 0 ? (
-																<Button
-																	aria-label={`${piece.title} mit KI füllen`}
-																	className={SECTION_BUTTON}
-																	disabled={!canFill}
-																	onClick={() => run(piece.id ?? "", only)}
-																	size="icon-xs"
-																	title={blocked ?? `${piece.title} mit KI füllen`}
-																	variant="ghost"
-																>
-																	{running === piece.id ? (
-																		<LoaderCircle
-																			aria-hidden
-																			className="animate-spin text-solarized-blue"
-																		/>
-																	) : (
-																		<Sparkles aria-hidden className="text-solarized-blue" />
-																	)}
-																</Button>
-															) : null}
-															{piece.aside ? null : (
-																<Button
-																	className={cn(SECTION_BUTTON, "text-muted-foreground")}
-																	onClick={() => copy(String(index), partCopyRefs.current[index])}
-																	size="xs"
-																	title={`${piece.title} ohne Überschrift kopieren`}
-																	variant="ghost"
-																>
-																	{copied === String(index) ? (
-																		<Check aria-hidden />
-																	) : (
-																		<Copy aria-hidden />
-																	)}
-																	Kopieren
-																</Button>
+							<AiSlot.Provider value={renderAi}>
+								<div className="flex flex-col gap-4" onCopy={copyInlineSelection}>
+									{pieces.map((piece, index) => {
+										const segments = (
+											<DynamicMarkdocRenderer
+												className={LETTER_TEXT}
+												components={LETTER_COMPONENTS}
+												config={LETTER_CONFIG}
+												layout="template"
+												markdocContent={piece.markdoc}
+												onVariableChange={setManual}
+												variables={shown}
+											/>
+										);
+										if (piece.id === undefined) {
+											// oxlint-disable-next-line react/no-array-index-key -- parts have no other identity
+											return <Fragment key={index}>{segments}</Fragment>;
+										}
+										const only = sectionTags(piece.id);
+										return (
+											// oxlint-disable-next-line react/no-array-index-key -- section ids may repeat
+											<section
+												aria-label={piece.title}
+												className={cn("flex flex-col gap-2", piece.aside && ASIDE)}
+												data-markdoc-aside={piece.aside ? "" : undefined}
+												key={index}
+											>
+												<div className="mt-2 flex items-center gap-1 border-b border-border/40 pb-0.5">
+													<h2 className="mr-auto min-w-0 font-semibold text-[0.9375rem] text-foreground pointer-coarse:text-base">
+														{piece.title}
+													</h2>
+													{piece.aside ? (
+														<span
+															className="rounded-sm border border-dashed px-1.5 text-muted-foreground text-xs"
+															title="Wird beim Kopieren weggelassen"
+														>
+															Arbeitsansicht
+														</span>
+													) : null}
+													{only.length > 0 ? (
+														<Button
+															aria-label={`${piece.title} mit KI füllen`}
+															className={SECTION_BUTTON}
+															disabled={!canFill}
+															onClick={() => run(piece.id ?? "", only)}
+															size="icon-xs"
+															title={blocked ?? `${piece.title} mit KI füllen`}
+															variant="ghost"
+														>
+															{running === piece.id ? (
+																<LoaderCircle
+																	aria-hidden
+																	className="animate-spin text-solarized-blue"
+																/>
+															) : (
+																<Sparkles aria-hidden className="text-solarized-blue" />
 															)}
-														</div>
-														{segments}
-													</section>
-												);
-											})}
-										</div>
-									</AiSlot.Provider>
-									{/* The copied text: the same rendering without input controls. It must not
-									    carry `hidden` itself, or its text would lose every line break. */}
-									<AiSlot.Provider value={copiedAi}>
-										<div hidden>
-											<div ref={letterCopyRef}>
-												<DynamicMarkdocRenderer
-													components={LETTER_COMPONENTS}
-													config={LETTER_CONFIG}
-													layout="template"
-													markdocContent={letterMarkdown}
-													variables={variables}
-												/>
-											</div>
-											{pieces.map((piece, index) => (
-												<div
-													// oxlint-disable-next-line react/no-array-index-key -- as above
-													key={index}
-													ref={(element) => {
-														partCopyRefs.current[index] = element;
-													}}
-												>
-													<DynamicMarkdocRenderer
-														components={LETTER_COMPONENTS}
-														config={LETTER_CONFIG}
-														layout="template"
-														markdocContent={piece.markdoc}
-														variables={variables}
-													/>
+														</Button>
+													) : null}
+													{piece.aside ? null : (
+														<Button
+															className={cn(SECTION_BUTTON, "text-muted-foreground")}
+															onClick={() => copy(String(index), partCopyRefs.current[index])}
+															size="xs"
+															title={`${piece.title} ohne Überschrift kopieren`}
+															variant="ghost"
+														>
+															{copied === String(index) ? (
+																<Check aria-hidden />
+															) : (
+																<Copy aria-hidden />
+															)}
+															Kopieren
+														</Button>
+													)}
 												</div>
-											))}
+												{segments}
+											</section>
+										);
+									})}
+								</div>
+							</AiSlot.Provider>
+							{/* The copied text: the same rendering without input controls. It must not
+									    carry `hidden` itself, or its text would lose every line break. */}
+							<AiSlot.Provider value={copiedAi}>
+								<div hidden>
+									<div ref={letterCopyRef}>
+										<DynamicMarkdocRenderer
+											components={LETTER_COMPONENTS}
+											config={LETTER_CONFIG}
+											layout="template"
+											markdocContent={letterMarkdown}
+											variables={shown}
+										/>
+									</div>
+									{pieces.map((piece, index) => (
+										<div
+											// oxlint-disable-next-line react/no-array-index-key -- as above
+											key={index}
+											ref={(element) => {
+												partCopyRefs.current[index] = element;
+											}}
+										>
+											<DynamicMarkdocRenderer
+												components={LETTER_COMPONENTS}
+												config={LETTER_CONFIG}
+												layout="template"
+												markdocContent={piece.markdoc}
+												variables={shown}
+											/>
 										</div>
-									</AiSlot.Provider>
-								</InlineEditingScope>
-							</InlineFieldsProvider>
+									))}
+								</div>
+							</AiSlot.Provider>
 						</div>
 					</Card>
 					<p className="text-center text-muted-foreground text-xs">

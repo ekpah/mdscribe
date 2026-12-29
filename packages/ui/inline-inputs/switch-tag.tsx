@@ -10,13 +10,14 @@ import {
 	useMarkdocInteraction,
 	useVariableContract,
 	useVariables,
+	useVariableState,
 } from "markdoc-md/react";
 import type { SwitchProps, VariableValue } from "markdoc-md/react";
 import type { ReactNode, Ref } from "react";
 import { flushSync } from "react-dom";
 
 import { FieldDetails } from "./field-details";
-import { useLayoutValue, useFieldState } from "./field-state";
+import { useLayoutValue } from "./layout-value";
 import { TagPopover } from "./tag-popover";
 
 /** The visible chip of a switch or condition: the selected text, opened as a whole. */
@@ -87,7 +88,7 @@ export const InlineSwitch = (props: SwitchProps) => {
 	const shownSelected = useLayoutValue(selected);
 	const { activeTagName, onVariableChange } = useMarkdocInteraction();
 	const contract = useVariableContract(name);
-	const { state } = useFieldState(name);
+	const state = useVariableState(name);
 	const values = useVariables();
 	if (!name || !onVariableChange) {
 		return selected;

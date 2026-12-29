@@ -3,20 +3,21 @@
 /* oxlint-disable eslint/no-nested-ternary */
 
 import { cn } from "@repo/design-system/lib/utils";
-import { Bot, Pencil, RotateCcw, Sigma } from "lucide-react";
+import { Bot, Database, Pencil, RotateCcw, Sigma } from "lucide-react";
 import { getFormulaVariables, toNumericValue } from "markdoc-md/parse";
 import {
 	useCalcTag,
 	useMarkdocInteraction,
 	useVariableContract,
 	useVariables,
+	useVariableState,
 } from "markdoc-md/react";
 import type { CalcProps, VariableValue } from "markdoc-md/react";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { useState } from "react";
 
 import { detailButtonClassName, FieldDetails, FieldSourceBadge } from "./field-details";
-import { useLayoutValue, useFieldState } from "./field-state";
+import { useLayoutValue } from "./layout-value";
 import {
 	CALC_PLACEHOLDER,
 	chipFieldPress,
@@ -38,22 +39,22 @@ const useCalcOverride = (
 	value: VariableValue,
 	display: VariableValue,
 ) => {
-	const { fields } = useFieldState(name);
+	const { onVariableChange } = useMarkdocInteraction();
 	const [draft, setDraft] = useState<string | null>(null);
 	const commit = () => {
-		if (draft === null || !name || !fields) {
+		if (draft === null || !name || !onVariableChange) {
 			return;
 		}
 		setDraft(null);
 		const next = toNumericValue(draft);
 		if (next === null) {
-			fields.clearValue(name);
+			onVariableChange(name, undefined);
 		} else if (!Object.is(next, value)) {
-			fields.setValue(name, next);
+			onVariableChange(name, next);
 		}
 	};
 	return {
-		canEdit: Boolean(name && fields),
+		canEdit: Boolean(name && onVariableChange),
 		commit,
 		commitOnEnter: (event: KeyboardEvent<HTMLInputElement>) => {
 			if (event.key === "Enter") {
@@ -163,12 +164,19 @@ const CalcResult = ({
 	unit?: string;
 	value: VariableValue;
 }) => {
-	const { fields, state } = useFieldState(name);
+	const { onVariableChange } = useMarkdocInteraction();
+	const origin = useVariableState(name)?.origin;
 	const override = useCalcOverride(name, value, display);
-	const source = state?.source;
 	const status =
-		source === "manual" ? "Überschrieben" : source === "ai" ? "KI-Vorschlag" : "Berechnet";
-	const StatusIcon = source === "manual" ? Pencil : source === "ai" ? Bot : Sigma;
+		origin === "manual"
+			? "Überschrieben"
+			: origin === "ai"
+				? "KI-Vorschlag"
+				: origin === "source"
+					? "Aus Datenquelle"
+					: "Berechnet";
+	const StatusIcon =
+		origin === "manual" ? Pencil : origin === "ai" ? Bot : origin === "source" ? Database : Sigma;
 	return (
 		<div className="mt-3 rounded border border-solarized-violet/20 bg-solarized-violet/10 p-3 text-solarized-violet">
 			<label className="flex items-center justify-between gap-3">
@@ -177,7 +185,7 @@ const CalcResult = ({
 					{status}
 				</span>
 				<span className="flex items-baseline gap-1.5">
-					{name && fields ? (
+					{name && onVariableChange ? (
 						<input
 							aria-label={`${name} überschreiben`}
 							className={cn(
@@ -198,14 +206,14 @@ const CalcResult = ({
 					{unit ? <small className="text-xs">{unit}</small> : null}
 				</span>
 			</label>
-			{source && name && fields ? (
+			{origin && name && onVariableChange ? (
 				<button
 					className={cn(detailButtonClassName, "mt-2 -ml-1.5")}
-					onClick={() => fields.clearValue(name)}
+					onClick={() => onVariableChange(name, undefined)}
 					type="button"
 				>
 					<RotateCcw aria-hidden className="h-3.5 w-3.5" />
-					{source === "manual" ? "Überschreibung entfernen" : "Wieder aus der Formel berechnen"}
+					{origin === "manual" ? "Überschreibung entfernen" : "Wieder aus der Formel berechnen"}
 				</button>
 			) : (
 				<p className="mt-1 text-xs opacity-80">
@@ -219,7 +227,7 @@ export const InlineCalc = (props: CalcProps) => {
 	const { name, contract, display, formulaLabel, isPending, value } = useCalcTag(props);
 	const shownDisplay = useLayoutValue(display);
 	const shownValue = useLayoutValue(value);
-	const { state } = useFieldState(name);
+	const state = useVariableState(name);
 	const override = useCalcOverride(name, shownValue, shownDisplay);
 	const width = useFrozenWidth();
 	const { activeTagName, onVariableChange } = useMarkdocInteraction();

@@ -202,13 +202,26 @@ export const fillableTags = (content: string): FillableTag[] => {
 
 const ORDER: Origin[] = ["manual", "ai", "source"];
 
-/** The value each tag shows and where it comes from; a tag emptied by hand shows nothing. */
-export const shownValues = (values: TagValues): Record<string, { origin: Origin; value: Value }> =>
+/** What a tag shows, where it comes from, and the AI's value when one typed by hand hides it. */
+export interface ShownValue {
+	origin: Origin;
+	suggestion?: { value: Value };
+	value: Value;
+}
+
+/** What each tag shows; a tag emptied by hand shows `""`, one without a value is missing. */
+export const shownValues = (values: TagValues): Record<string, ShownValue> =>
 	Object.fromEntries(
-		Object.entries(values).flatMap(([name, layers]) => {
+		Object.entries(values).flatMap(([name, layers]): [string, ShownValue][] => {
 			const origin = ORDER.find((key) => layers[key] !== undefined);
-			const value = origin ? layers[origin] : undefined;
-			return origin && value !== undefined && value !== "" ? [[name, { origin, value }]] : [];
+			const value = origin && layers[origin];
+			if (!origin || value === undefined) {
+				return [];
+			}
+			const hidden = origin === "manual" && layers.ai !== undefined && layers.ai !== value;
+			return [
+				[name, { origin, value, ...(hidden ? { suggestion: { value: layers.ai as Value } } : {}) }],
+			];
 		}),
 	);
 

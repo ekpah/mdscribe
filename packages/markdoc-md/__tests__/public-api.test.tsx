@@ -18,6 +18,7 @@ import {
 	useCalcTag,
 	useInfoTag,
 	useMarkdocInteraction,
+	useVariableState,
 } from "../react";
 import type { MarkdocComponentMap, VariableValue } from "../react";
 
@@ -57,6 +58,23 @@ describe("public integration APIs", () => {
 			}),
 		);
 		expect(html).toContain("Ada");
+	});
+
+	test("a variable with its state computes like a plain one and hands components the state", () => {
+		const Info: MarkdocComponentMap["Info"] = ({ primary }) => {
+			const { value } = useInfoTag({ primary });
+			const state = useVariableState(primary);
+			return `[${value}|${state?.origin}|${state?.suggestion?.value}]`;
+		};
+		const html = renderToStaticMarkup(
+			React.createElement(DynamicMarkdocRenderer, {
+				components: { Info },
+				markdocContent: `{% info "gold" type="number" /%}{% info "age" type="number" /%} {% calc formula="[gold] * [age]" /%}`,
+				variables: { age: 5, gold: { origin: "manual", suggestion: { value: 3 }, value: 4 } },
+			}),
+		);
+		expect(html).toContain("[4|manual|3][5|undefined|undefined]");
+		expect(html).toContain(">20<");
 	});
 
 	test("prefers an explicit named calc value over its formula", () => {

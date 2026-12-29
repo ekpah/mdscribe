@@ -113,7 +113,9 @@ const renderTemplate = (template: ExchangeTemplate): string => {
 /** The inputs both calls share, in prod's order: date, template, values, background, plugins. */
 const sharedPrompt = (options: FillOptions, parts: PromptPart[]) => {
 	const shown = shownValues(options.case.values);
-	const known = Object.fromEntries(Object.entries(shown).map(([name, { value }]) => [name, value]));
+	const known = Object.fromEntries(
+		Object.entries(shown).flatMap(([name, { value }]) => (value === "" ? [] : [[name, value]])),
+	);
 	return [
 		`Das heutige Datum ist der ${options.todaysDate ?? todaysDateDE()}.`,
 		renderTemplate(options.template),

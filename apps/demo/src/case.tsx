@@ -21,7 +21,8 @@ interface Case {
 	setLetter: (templateId: string, action: SetStateAction<TagValues>) => void;
 }
 
-const isWritten = (values: TagValues) => Object.keys(shownValues(values)).length > 0;
+const isWritten = (values: TagValues) =>
+	Object.values(shownValues(values)).some(({ value }) => value !== "");
 
 const CaseContext = createContext<Case | null>(null);
 

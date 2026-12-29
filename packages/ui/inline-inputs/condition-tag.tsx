@@ -9,7 +9,7 @@ import type { SwitchProps } from "markdoc-md/react";
 import { useEffect, useState } from "react";
 
 import { DependencyField } from "./calc-tag";
-import { useLayoutValue } from "./field-state";
+import { useLayoutValue } from "./layout-value";
 import { BranchTrigger } from "./switch-tag";
 import { TagPopover } from "./tag-popover";
 

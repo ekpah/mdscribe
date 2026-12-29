@@ -8,9 +8,6 @@ export {
 	copyInlineSelection,
 	copyToClipboard,
 	getRenderedClipboardContent,
-	InlineEditingScope,
-	InlineFieldsProvider,
 	inlineInputs,
 } from "./inline-inputs";
-export type { InlineFields } from "./inline-inputs";
 export { SourcesPanel } from "./sources-panel";

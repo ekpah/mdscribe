@@ -222,18 +222,22 @@ const collect = async (events: AsyncGenerator<FillEvent, void>) => {
 };
 
 describe("case", () => {
-	test("shows manual before AI before source, and an emptied tag as empty", () => {
+	test("shows manual before AI before source, and offers the AI value that a typed one hides", () => {
 		expect(
 			shownValues({
 				a: { ai: 2, manual: 1, source: 3 },
 				b: { ai: 2, source: 3 },
 				c: { source: 3 },
 				d: { ai: 2, manual: "" },
+				e: { ai: 2, manual: 2 },
+				f: {},
 			}),
 		).toEqual({
-			a: { origin: "manual", value: 1 },
+			a: { origin: "manual", suggestion: { value: 2 }, value: 1 },
 			b: { origin: "ai", value: 2 },
 			c: { origin: "source", value: 3 },
+			d: { origin: "manual", suggestion: { value: 2 }, value: "" },
+			e: { origin: "manual", value: 2 },
 		});
 	});
 
@@ -263,7 +267,11 @@ describe("case", () => {
 			typed: { ai: "KI", manual: "von Hand" },
 			untouched: { ai: "bleibt" },
 		});
-		expect(shownValues(values).typed).toEqual({ origin: "manual", value: "von Hand" });
+		expect(shownValues(values).typed).toEqual({
+			origin: "manual",
+			suggestion: { value: "KI" },
+			value: "von Hand",
+		});
 	});
 });
 
