@@ -2,7 +2,6 @@ import type { Config, Node, RenderableTreeNode } from "@markdoc/markdoc";
 import Markdoc from "@markdoc/markdoc";
 
 import { markdocConfig as config } from "../markdoc-config";
-import { isBooleanSwitch } from "../tags/branching/tag";
 import { getFormulaVariables } from "./formula";
 import type { BranchVisibility, SwitchSelection } from "./switch-selection";
 import type { VariableContract } from "./validate-markdoc-tag-contracts";
@@ -159,10 +158,6 @@ const toNodeContext = (path: string, type: ValidTagName): NodeContext => ({
 });
 
 const toKeyPart = (value: unknown): string => (typeof value === "string" ? value : "");
-
-/** Older templates' `checkbox` reads as `boolean` and `string` as no type. */
-const toSwitchType = (value: unknown): "boolean" | undefined =>
-	isBooleanSwitch(value) ? "boolean" : undefined;
 
 const assertNeverTagNode = (node: never): never => {
 	throw new Error(`Unsupported Markdoc tag node: ${JSON.stringify(node)}`);
@@ -345,7 +340,8 @@ const toInfoTag = (node: MarkdocTagNode, children: InputTagType[]): InfoInputTag
 	}) as InfoInputTagType;
 
 const toSwitchTag = (node: MarkdocTagNode, children: InputTagType[]): SwitchInputTagType => {
-	const type = toSwitchType(node.attributes.type);
+	// The switch's transform already reads older types as `boolean` or no type.
+	const type = node.attributes.type === "boolean" ? "boolean" : undefined;
 	// Capture selection before same-field occurrences merge their input controls.
 	const cases = children.filter((child) => child.name === "Case");
 	const selection: SwitchSelection = {

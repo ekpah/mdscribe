@@ -46,8 +46,8 @@ const formatDateDraft = (draft: string, previous: string) => {
 export const InlineInfo = (props: InfoProps) => {
 	const { name, value, display, contract } = useInfoTag(props);
 	const { activeTagName, onVariableChange } = useMarkdocInteraction();
-	const isNumber = contract?.type === "number" || props.type === "number";
-	const isDate = contract?.type === "date" || props.type === "date";
+	const isNumber = contract?.type === "number";
+	const isDate = contract?.type === "date";
 	const field = useDraft(useLayoutValue(value));
 	const { state } = useFieldState(name);
 	const width = useFrozenWidth();

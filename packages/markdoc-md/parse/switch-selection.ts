@@ -8,7 +8,7 @@ import type { SwitchInputTagType } from "./parse-markdoc-to-inputs";
  */
 export interface SwitchSelection {
 	primary: string | string[];
-	type?: string;
+	type?: "boolean" | "number";
 	cases: Record<string, unknown>[];
 }
 

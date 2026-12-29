@@ -133,16 +133,9 @@ export const nodeToMarkdoc = (node: ProseMirrorNode): string =>
 /** `number` is invalid on a switch; the editor keeps it so validation reports it. */
 export type SwitchTagType = "boolean" | "number";
 
-/**
- * A switch's written type. Older templates' `checkbox` reads as `boolean` and
- * `string` as no type, so saving writes the current form.
- */
-export const parseSwitchTagType = (rawType: string | null): SwitchTagType | null => {
-	if (rawType === "boolean" || rawType === "checkbox") {
-		return "boolean";
-	}
-	return rawType === "number" ? rawType : null;
-};
+/** A switch's type; the Markdoc transform already reads older templates' types as the current ones. */
+export const parseSwitchTagType = (rawType: string | null): SwitchTagType | null =>
+	rawType === "boolean" || rawType === "number" ? rawType : null;
 
 const SWITCH_BOOLEAN_CASE_PRIMARIES = ["true", "false"] as const;
 

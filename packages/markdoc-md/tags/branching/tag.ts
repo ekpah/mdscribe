@@ -19,8 +19,7 @@ export type { BranchingDiagnostic, CaseConditionIssue } from "./checks";
  * Whether a switch's `type` makes it a yes/no choice. Older templates wrote
  * `type="checkbox"` for the same thing, which still reads as `boolean`.
  */
-export const isBooleanSwitch = (type: unknown): boolean =>
-	type === "boolean" || type === "checkbox";
+const isBooleanSwitch = (type: unknown): boolean => type === "boolean" || type === "checkbox";
 
 /** A switch chooses one of its options (`enum`), or with `type="boolean"` yes or no. */
 const switchTypeOf = (node: Node): VariableType =>
@@ -35,7 +34,17 @@ const transformBranchingTag = (render: "Condition" | "Switch") => (node: Node, c
 	for (const [index, caseNode] of node.children.entries()) {
 		caseNode.attributes.index = index;
 	}
-	return new Tag(render, node.transformAttributes(config), node.transformChildren(config));
+	const attributes = node.transformAttributes(config);
+	// Renderers and input extraction see the current form: `boolean` or no type.
+	// An invalid `number` stays, so they can treat the switch as invalid.
+	if (render === "Switch" && attributes.type !== "number") {
+		if (isBooleanSwitch(attributes.type)) {
+			attributes.type = "boolean";
+		} else {
+			delete attributes.type;
+		}
+	}
+	return new Tag(render, attributes, node.transformChildren(config));
 };
 
 /** Text, paragraphs and tags, of which only the cases render. */
