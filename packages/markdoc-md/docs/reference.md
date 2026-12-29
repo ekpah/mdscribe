@@ -362,8 +362,7 @@ FEV1 {% info "fev1" type="number" unit="l" /%}
 | `type` | No | `"text"` | `"text"` for a part of the document, `"aside"` for a working view. |
 
 `validateMarkdocTemplate` checks the whole template: sections stand at the top level
-(`section-nested`), have unique ids (`section-duplicate-id`), and once a template has one, all
-content belongs to a section (`section-content-outside`); empty lines between sections are allowed.
+(`section-nested`) and have unique ids (`section-duplicate-id`). Text may stand around them.
 `markdoc-md/parse` reads the structure: `getTemplateSections` returns the text sections in order (none
 for fewer than two), `getTemplateAsides` each aside with the text section it sits above,
 `removeAsideSections` the template without asides, and `splitSectionOutput` the section texts of a

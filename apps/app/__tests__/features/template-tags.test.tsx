@@ -59,7 +59,7 @@ describe("app template tags", () => {
 		expect(names).toEqual(["Raucher", "Packungsjahre"]);
 	});
 
-	test("a section needs a well-formed id, sits at the top level and owns all content", () => {
+	test("a section needs a well-formed id, sits at the top level; text may stand around it", () => {
 		expect(ids("{% section %}\nText\n{% /section %}")).toContain("attribute-missing-required");
 		expect(ids('{% section id="a b" %}\nText\n{% /section %}')).toEqual(["section-id-invalid"]);
 		expect(ids('Text {% section id="a" %}B{% /section %}')).toContain("tag-placement-invalid");
@@ -69,11 +69,7 @@ describe("app template tags", () => {
 		expect(
 			ids('{% section id="a" %}\nA\n{% /section %}\n\n{% section id="a" %}\nB\n{% /section %}'),
 		).toEqual(["section-duplicate-id"]);
-		expect(ids('Vorab\n\n{% section id="a" %}\nA\n{% /section %}')).toEqual([
-			"section-content-outside",
-		]);
-		// Empty lines, such as the editor's trailing &nbsp; paragraph, are not content.
-		expect(ids('{% section id="a" %}\nA\n{% /section %}\n\n&nbsp;\n\n&nbsp;\n\n')).toEqual([]);
+		expect(ids('Vorab\n\n{% section id="a" %}\nA\n{% /section %}\n\nMit Gruß')).toEqual([]);
 	});
 
 	test("instructions render muted and marked for copying, inline and as a block", () => {
@@ -225,11 +221,7 @@ describe("aside sections", () => {
 		const tag = '{% gauge value="FEV1" /%}';
 		expect(placement(WITH_ASIDE.replace("FEV1: ", `${tag}\n`))).toEqual([]);
 		expect(placement(WITH_ASIDE.replace("Text A", tag))).toEqual(["tag-aside-only"]);
-		// Outside the sections it also breaks the section rule, now part of markdoc-md.
-		expect(placement(`${tag}\n\n${WITH_ASIDE}`)).toEqual([
-			"tag-aside-only",
-			"section-content-outside",
-		]);
+		expect(placement(`${tag}\n\n${WITH_ASIDE}`)).toEqual(["tag-aside-only"]);
 	});
 
 	test("the app's tags come from their definitions; section comes from markdoc-md", () => {

@@ -77,9 +77,10 @@ export const SectionTagView = ({ editor, getPos, node, updateAttributes }: NodeV
 
 	return (
 		<NodeViewWrapper as="div" className="my-3" data-section-tag="" data-type="markdoc-section">
-			{/* Between two sections: shown on hover, always on touch screens; hidden above the first. */}
+			{/* Between two sections: shown on hover, always on touch screens; hidden above the first,
+			    also when fixed text stands before it. */}
 			<div
-				className="-mt-2.5 mb-0.5 flex h-5 items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 hover:opacity-100 pointer-coarse:opacity-100 [.ProseMirror>.node-sectionTag:first-child_&]:hidden"
+				className="-mt-2.5 mb-0.5 flex h-5 items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 hover:opacity-100 pointer-coarse:opacity-100 [.ProseMirror>.node-sectionTag:first-child_&]:hidden [.ProseMirror>:not(.node-sectionTag)+.node-sectionTag_&]:hidden"
 				contentEditable={false}
 			>
 				<span className="flex-1 border-t border-dashed" />
@@ -120,7 +121,7 @@ export const SectionTagView = ({ editor, getPos, node, updateAttributes }: NodeV
 				/>
 				<input
 					aria-label="ID des Abschnitts"
-					className="w-40 shrink-0 rounded-sm bg-transparent px-1 text-right font-mono text-muted-foreground text-xs outline-none focus:bg-background"
+					className="w-20 shrink-0 sm:w-40 rounded-sm bg-transparent px-1 text-right font-mono text-muted-foreground text-xs outline-none focus:bg-background"
 					onChange={handleIdChange}
 					placeholder="id"
 					spellCheck={false}

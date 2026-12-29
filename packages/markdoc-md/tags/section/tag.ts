@@ -15,22 +15,11 @@ export type { TemplateAside, TemplateSection } from "./sections";
 /** A rule of the whole template that sections break, reported like a schema error. */
 export interface SectionDiagnostic {
 	code: "markdoc-schema";
-	id: "section-content-outside" | "section-duplicate-id" | "section-nested";
+	id: "section-duplicate-id" | "section-nested";
 	location?: Location;
 	message: string;
 	severity: "error";
 }
-
-/** An empty line between sections, such as the editor's `&nbsp;` paragraph, is not content (trim drops U+00A0). */
-const isBlankParagraph = (node: Node): boolean =>
-	node.type === "paragraph" &&
-	[...node.walk()].every(
-		(child) =>
-			child.type === "inline" ||
-			child.type === "softbreak" ||
-			child.type === "hardbreak" ||
-			(child.type === "text" && !String(child.attributes.content ?? "").trim()),
-	);
 
 const sectionError = (
 	id: SectionDiagnostic["id"],
@@ -45,8 +34,8 @@ const sectionError = (
 });
 
 /**
- * Sections divide a whole document: they sit at the top level, have unique ids,
- * and once a template has one, all of its content belongs to a section.
+ * Sections sit at the top level and have unique ids. Text may stand around them,
+ * such as a letter's greeting.
  */
 const checkSections = (ast: Node): SectionDiagnostic[] => {
 	const diagnostics: SectionDiagnostic[] = [];
@@ -61,9 +50,6 @@ const checkSections = (ast: Node): SectionDiagnostic[] => {
 				),
 			);
 		}
-	}
-	if (topLevel.size === 0) {
-		return diagnostics;
 	}
 	const seen = new Set<string>();
 	for (const node of topLevel) {
@@ -82,23 +68,10 @@ const checkSections = (ast: Node): SectionDiagnostic[] => {
 		}
 		seen.add(id);
 	}
-	for (const node of ast.children) {
-		if (!isSection(node) && !isBlankParagraph(node)) {
-			diagnostics.push(
-				sectionError(
-					"section-content-outside",
-					node,
-					"Content outside a section is never generated. Move it into a section.",
-				),
-			);
-		}
-	}
 	return diagnostics;
 };
 
 const MESSAGES: Record<string, string> = {
-	"section-content-outside":
-		"Text außerhalb der Abschnitte wird nie erzeugt. Bitte in einen Abschnitt verschieben.",
 	"section-id-invalid":
 		"Die ID eines Abschnitts darf nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.",
 	"section-nested":

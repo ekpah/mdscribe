@@ -84,8 +84,6 @@ const MARKDOC_SCHEMA_MESSAGES: Record<
 			: "Ein schließender Tag hat keinen passenden öffnenden Tag.",
 	"parse-error": () => "Ein Tag ist nicht korrekt geschrieben ({% … %}).",
 	"round-value-invalid": () => "„round“ muss false oder eine ganze Zahl von 0 bis 100 sein.",
-	"section-content-outside": () =>
-		"Text außerhalb der Abschnitte wird nie erzeugt. Bitte in einen Abschnitt verschieben.",
 	"section-duplicate-id": (name) => `Die Abschnitts-ID „${name}“ ist mehrfach vergeben.`,
 	"section-id-invalid": () =>
 		"Die ID eines Abschnitts darf nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.",

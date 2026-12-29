@@ -1,8 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 
-import { mergeSection, unwrapSoleSection } from "./section-merge";
+import { mergeSection } from "./section-merge";
 import { SectionTagView } from "./section-tag-view";
 
 export interface SectionTagAttrs {
@@ -24,8 +23,7 @@ export interface SectionTagAttrs {
  * ```
  *
  * Sections belong at the top level; template validation reports misplaced ones.
- * A document has two or more of them or none: one left over, after loading or any
- * edit such as deleting the other, becomes plain text.
+ * Text may stand around them, such as a letter's greeting.
  */
 export const SectionTag = Node.create<SectionTagAttrs>({
 	addAttributes() {
@@ -74,20 +72,6 @@ export const SectionTag = Node.create<SectionTagAttrs>({
 		return ReactNodeViewRenderer(SectionTagView);
 	},
 
-	// Part of the edit that left one section, so undo restores both.
-	addProseMirrorPlugins() {
-		return [
-			new Plugin({
-				appendTransaction: (transactions, _oldState, state) => {
-					const { tr } = state;
-					return transactions.some((transaction) => transaction.docChanged) && unwrapSoleSection(tr)
-						? tr
-						: null;
-				},
-			}),
-		];
-	},
-
 	content: "block+",
 	defining: true,
 	draggable: false,
@@ -95,14 +79,6 @@ export const SectionTag = Node.create<SectionTagAttrs>({
 	isolating: true,
 
 	name: "sectionTag",
-
-	// Content saved with one section loads as plain text; saving keeps it that way.
-	onCreate() {
-		const { tr } = this.editor.state;
-		if (unwrapSoleSection(tr)) {
-			this.editor.view.dispatch(tr.setMeta("addToHistory", false));
-		}
-	},
 
 	// Only Markdoc's editor HTML carries an id; a pasted web page section stays plain content.
 	parseHTML() {

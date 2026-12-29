@@ -5,17 +5,48 @@ import { Input } from "@repo/design-system/components/ui/input";
 import { Label } from "@repo/design-system/components/ui/label";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { Textarea } from "@repo/design-system/components/ui/textarea";
+import type { Editor } from "@tiptap/react";
 import { CopyIcon, PlusIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { browserOnly, useNavigation } from "./navigation";
 
+// `ai` registers before the editor creates its extensions; without it, the editor would
+// drop the tag from a template it saves.
+const registerTemplateTags = async () => {
+	const [{ registerMarkdocEditorPlugin }, { aiEditor }] = await Promise.all([
+		import("markdoc-md-editor/plugins"),
+		import("markdoc-md-editor/template-tags/ai-editor"),
+	]);
+	registerMarkdocEditorPlugin(aiEditor);
+};
+let templateTags: Promise<void> | undefined;
+const withTemplateTags = async <Module,>(load: Promise<Module>) => {
+	templateTags ??= registerTemplateTags();
+	const [module] = await Promise.all([load, templateTags]);
+	return module;
+};
+
 // The editor ships TipTap and Markdoc; load it only on this page, in the browser.
 const TipTap = browserOnly(
-	() => import("markdoc-md-editor/tip-tap"),
+	() => withTemplateTags(import("markdoc-md-editor/tip-tap")),
 	<Skeleton className="h-64 w-full" />,
 );
+// The selected tag's properties, such as a field's name: beside the text, or on narrower
+// screens in a sheet from the bottom.
+const TagInspector = browserOnly(async () => {
+	const { TagInspector: Inspector } = await withTemplateTags(
+		import("markdoc-md-editor/tag-inspector/tag-inspector"),
+	);
+	return { default: Inspector };
+}, null);
+const TagInspectorSheet = browserOnly(async () => {
+	const { TagInspectorSheet: Sheet } = await withTemplateTags(
+		import("markdoc-md-editor/tag-inspector/tag-inspector-sheet"),
+	);
+	return { default: Sheet };
+}, null);
 
 /** What a template holds besides its id. */
 export interface TemplateFields {
@@ -41,6 +72,7 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 	const [values, setValues] = useState(initial);
 	const [pending, startTransition] = useTransition();
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	const [editor, setEditor] = useState<Editor | null>(null);
 	const set = (change: Partial<TemplateFields>) =>
 		setValues((current) => ({ ...current, ...change }));
 
@@ -53,7 +85,7 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 			size="sm"
 			variant="outline"
 		>
-			<CopyIcon /> Vorlage kopieren
+			<CopyIcon /> <span className="max-sm:sr-only">Vorlage kopieren</span>
 		</Button>
 	) : null;
 
@@ -64,7 +96,9 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 				event.preventDefault();
 				startTransition(async () => {
 					try {
-						const savedId = await onSave(values);
+						// TipTap keeps an empty line below a section or table that ends the text.
+						const content = values.content.replace(/(?:\s*&nbsp;)+\s*$/u, "\n");
+						const savedId = await onSave({ ...values, content });
 						toast.success("Gespeichert.");
 						navigate(`/templates/${savedId}`);
 					} catch (error) {
@@ -74,7 +108,7 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 			}}
 		>
 			<div className="flex flex-wrap items-end gap-2">
-				<div className="flex min-w-64 flex-1 flex-col gap-1.5">
+				<div className="mr-auto flex flex-1 flex-col gap-1.5 max-sm:basis-full">
 					<Label htmlFor="title">Titel</Label>
 					<Input
 						id="title"
@@ -95,8 +129,12 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 								return;
 							}
 							startTransition(async () => {
-								await onDelete();
-								navigate("/templates");
+								try {
+									await onDelete();
+									navigate("/templates");
+								} catch (error) {
+									toast.error((error as Error).message || "Löschen fehlgeschlagen.");
+								}
 							});
 						}}
 						size="sm"
@@ -112,13 +150,20 @@ export const TemplateEditor = ({ exportText, initial, onDelete, onSave }: Templa
 			</div>
 			<div className="flex flex-col gap-1.5">
 				<span className="font-medium text-sm">Inhalt</span>
-				<div className="min-h-64 rounded-md border p-3">
-					<TipTap
-						autofocus={false}
-						note={values.content}
-						setContent={(content) => set({ content })}
-					/>
+				<div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+					<div className="min-h-64 min-w-0 rounded-md border">
+						<TipTap
+							autofocus={false}
+							note={values.content}
+							onEditorChange={setEditor}
+							setContent={(content) => set({ content })}
+						/>
+					</div>
+					<div className="sticky top-0 h-[min(36rem,calc(100dvh-4rem))] max-xl:hidden">
+						<TagInspector editor={editor} />
+					</div>
 				</div>
+				<TagInspectorSheet editor={editor} />
 			</div>
 			<div className="flex flex-col gap-1.5">
 				<Label htmlFor="information">Anweisungen an die KI</Label>

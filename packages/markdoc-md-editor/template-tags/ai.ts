@@ -3,7 +3,7 @@ import type { Config, Node } from "@markdoc/markdoc";
 import { defineTag } from "markdoc-md/config";
 
 // An instruction for the AI, inline or around whole paragraphs; never part of the text.
-export default defineTag({
+export const ai = defineTag({
 	content: [
 		"blockquote",
 		"em",

@@ -69,4 +69,4 @@ Both kinds share one set of values. A field that only appears in an aside, such 
 
 ## Sections in general
 
-Every part of a template lives in a top-level [`section`](/tags/section) with a unique `id` made of letters, digits, `-` and `_`. Sections cannot be nested, and once a template has a section, all of its content must be inside one. Sections give the AI a stable key for each part, let MDScribe split its output into those parts as it streams in, and give the editor its outline. A template opens as a letter when it has at least two text sections; with fewer, its asides are not shown.
+A template is divided by top-level [`section`](/tags/section) tags, each with a unique `id` made of letters, digits, `-` and `_`. Sections cannot be nested. Text may stand outside them, such as a letter's greeting. Sections give the AI a stable key for each part, let MDScribe split its output into those parts as it streams in, and give the editor its outline. A template opens as a letter when it has at least two text sections; with fewer, its asides are not shown.

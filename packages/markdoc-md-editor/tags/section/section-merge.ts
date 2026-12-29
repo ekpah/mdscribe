@@ -2,7 +2,6 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Fragment } from "@tiptap/pm/model";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
-import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
 
@@ -12,7 +11,7 @@ const isSection = (node: ProseMirrorNode | null | undefined): node is ProseMirro
 const sectionName = (node: ProseMirrorNode) =>
 	String(node.attrs.title || node.attrs.id || "Abschnitt");
 
-export const isEmptyParagraph = (block: ProseMirrorNode | undefined) =>
+const isEmptyParagraph = (block: ProseMirrorNode | undefined) =>
 	block?.type.name === "paragraph" && block.content.size === 0;
 
 const nodesSize = (nodes: ProseMirrorNode[]) =>
@@ -31,30 +30,9 @@ const trimmedBlocks = (node: ProseMirrorNode): ProseMirrorNode[] => {
 };
 
 /**
- * A document has two or more sections or none: a sole top-level section becomes
- * plain text. Returns whether it changed `tr`.
- */
-export const unwrapSoleSection = (tr: Transaction): boolean => {
-	const sections: { node: ProseMirrorNode; pos: number }[] = [];
-	let pos = 0;
-	for (const node of tr.doc.children) {
-		if (isSection(node)) {
-			sections.push({ node, pos });
-		}
-		pos += node.nodeSize;
-	}
-	const [sole] = sections;
-	if (sections.length !== 1 || !sole) {
-		return false;
-	}
-	tr.replaceWith(sole.pos, sole.pos + sole.node.nodeSize, sole.node.content);
-	return true;
-};
-
-/**
  * Removes the boundary of the top-level section at `pos`: its text joins the
- * section before it, or the one after it when it is first. When one section would
- * remain, it is unwrapped into plain text too. A toast offers to undo it.
+ * section before it, or the one after it when it is first; without a neighbour, it
+ * becomes plain text. A toast offers to undo it.
  */
 export const mergeSection = (editor: Editor, pos: number): boolean => {
 	const { doc } = editor.state;
@@ -93,9 +71,6 @@ export const mergeSection = (editor: Editor, pos: number): boolean => {
 		message = `Abschnitt „${sectionName(node)}“ aufgelöst`;
 	}
 	tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(joinAt, tr.doc.content.size))));
-	if (unwrapSoleSection(tr)) {
-		message = "Abschnitte aufgelöst: Die Vorlage hat wieder keine Abschnitte";
-	}
 	// Its own undo step: not grouped with the typing before or after it.
 	editor.view.dispatch(closeHistory(tr.scrollIntoView()));
 	editor.view.dispatch(closeHistory(editor.state.tr));

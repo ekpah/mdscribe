@@ -1,9 +1,8 @@
 import type { Config } from "@markdoc/markdoc";
+import { ai } from "markdoc-md-editor/template-tags/ai";
 import { createTagCatalog, isAsideSection, markdocConfig } from "markdoc-md/config";
 import { validateMarkdocTemplate } from "markdoc-md/parse";
 import type { MarkdocTemplateDiagnostic } from "markdoc-md/parse";
-
-import ai from "./ai/tag";
 
 /**
  * Tags only this app uses so far, registered the way a host extends markdoc-md:

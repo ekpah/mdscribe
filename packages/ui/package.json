@@ -16,6 +16,7 @@
 		"@internationalized/date": "^3.12.4",
 		"@mdscribe/core": "workspace:*",
 		"@repo/design-system": "workspace:*",
+		"@tiptap/react": "^3.35.1",
 		"lucide-react": "catalog:",
 		"markdoc-md": "workspace:*",
 		"markdoc-md-editor": "workspace:*",
