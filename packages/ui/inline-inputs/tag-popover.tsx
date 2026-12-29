@@ -11,18 +11,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useFieldState } from "./field-state";
-import { fieldClassName, isCoarsePointer, isPhoneLayout } from "./shared";
+import { fieldClassName, isCoarsePointer } from "./shared";
 import type { TagKind } from "./shared";
 
 /** Every inline tag's own keyboard stop, in document order. */
-export const tagFocusSelector = "[data-tag-focus]";
+const tagFocusSelector = "[data-tag-focus]";
 const panelFocusSelector =
 	"button:not([disabled]):not([tabindex='-1']), input:not([disabled]), [tabindex='0']";
 /**
  * Focuses the tag before or after `from` in document order; returns whether one
  * exists. Like native Tab, it skips tags taken out of the tab order.
  */
-export const focusAdjacentTag = (from: Element, step: 1 | -1) => {
+const focusAdjacentTag = (from: Element, step: 1 | -1) => {
 	const tags = [...document.querySelectorAll<HTMLElement>(tagFocusSelector)].filter(
 		(tag) => tag === from || (tag.tabIndex >= 0 && tag.getClientRects().length > 0),
 	);
@@ -34,11 +34,9 @@ export const focusAdjacentTag = (from: Element, step: 1 | -1) => {
 	}
 	return Boolean(next);
 };
-export const toggleDetailsEvent = "inline-tag:toggle-details";
-export const closeDetailsEvent = "inline-tag:close-details";
 /**
- * Placement, dismissal and focus for one inline tag. Information tooltips only
- * show when they fit in full beside the visible field; dialogs scroll instead.
+ * Placement, dismissal and focus for one inline tag. Plain tooltips only
+ * show when they fit in full beside the visible field; details with controls scroll instead.
  */
 export const TagPopover = ({
 	children,
@@ -48,7 +46,6 @@ export const TagPopover = ({
 	kind,
 	interactive = kind !== "info",
 	name,
-	openOnFocus = kind !== "info" || !isPhoneLayout(),
 	title,
 	trigger,
 	unit,
@@ -63,8 +60,6 @@ export const TagPopover = ({
 	isActive: boolean;
 	kind: TagKind;
 	name: string;
-	/** On phones, an info field's details open from the keyboard bar instead. */
-	openOnFocus?: boolean;
 	title: string;
 	trigger: (props: {
 		className: string;
@@ -125,13 +120,12 @@ export const TagPopover = ({
 			?.focus({ preventScroll: true });
 	// Where opened details take focus. A condition has no value of its own and is
 	// edited through its source fields; a choice starts on its chosen or first
-	// option. Calculations and information are typed inline, and phones move
-	// with the keyboard bar instead.
+	// option. Calculations and information are typed inline.
 	const panelEntries: Partial<Record<TagKind, () => void>> = {
 		condition: focusFirstInput,
 		select: focusPanel,
 	};
-	const enterPanel = isPhoneLayout() ? undefined : panelEntries[kind];
+	const enterPanel = panelEntries[kind];
 	const moveToTag = (step: 1 | -1) => {
 		const own = ownControl();
 		setIsOpen(false);
@@ -161,7 +155,7 @@ export const TagPopover = ({
 		setIsOpen(true);
 	};
 	const handleFocus = () => {
-		if (!openOnFocus || suppressFocusOpenRef.current) {
+		if (suppressFocusOpenRef.current) {
 			return;
 		}
 		// Opening by Tab or click moves into the details; focus returning from
@@ -171,18 +165,6 @@ export const TagPopover = ({
 		}
 		setIsOpen(true);
 	};
-
-	useEffect(() => {
-		const anchor = anchorRef.current;
-		const toggle = () => (panelRef.current ? dismiss() : setIsOpen(true));
-		const closeDetails = () => dismiss();
-		anchor?.addEventListener(toggleDetailsEvent, toggle);
-		anchor?.addEventListener(closeDetailsEvent, closeDetails);
-		return () => {
-			anchor?.removeEventListener(toggleDetailsEvent, toggle);
-			anchor?.removeEventListener(closeDetailsEvent, closeDetails);
-		};
-	}, []);
 
 	useLayoutEffect(() => {
 		if (!isOpen) {
@@ -198,13 +180,10 @@ export const TagPopover = ({
 			if (!rect || !panel || !popup) {
 				return;
 			}
-			const visibleTop = viewport?.offsetTop ?? 0;
+			const top = viewport?.offsetTop ?? 0;
 			const left = viewport?.offsetLeft ?? 0;
 			const width = viewport?.width ?? window.innerWidth;
-			const bottom = visibleTop + (viewport?.height ?? window.innerHeight);
-			// Keep clear of the field bar docked at the card's top on phones.
-			const bar = document.querySelector("[data-inline-keyboard-bar]")?.getBoundingClientRect();
-			const top = Math.max(visibleTop, bar?.bottom ?? visibleTop);
+			const bottom = top + (viewport?.height ?? window.innerHeight);
 			const above = Math.max(0, rect.top - top - 20);
 			const below = Math.max(0, bottom - rect.bottom - 20);
 			// Natural content height, so a constrained panel cannot flip back and forth.
@@ -213,13 +192,13 @@ export const TagPopover = ({
 			// where the next tags are; otherwise wherever there is more room.
 			const showBelow = height > above && (height <= below || below >= above);
 			const maxHeight = showBelow ? below : above;
-			const fits = kind !== "info" || height <= maxHeight;
+			const fits = interactive || height <= maxHeight;
 			setPosition({
 				left: Math.max(left + 12, Math.min(rect.left, left + width - popup.width - 12)),
-				maxHeight: kind === "info" ? "none" : maxHeight,
+				maxHeight: interactive ? maxHeight : "none",
 				maxWidth: Math.max(0, width - 24),
 				top: showBelow ? rect.bottom + 8 : rect.top - 8 - Math.min(height, maxHeight),
-				// Never crop an info description or unit; hide it until it fits instead.
+				// A plain tooltip cannot scroll, so it hides until it fits; anything else scrolls.
 				visibility:
 					maxHeight >= 48 && fits && rect.bottom > top && rect.top < bottom ? "visible" : "hidden",
 			});
@@ -250,7 +229,7 @@ export const TagPopover = ({
 			viewport?.removeEventListener("resize", place);
 			viewport?.removeEventListener("scroll", place);
 		};
-	}, [isOpen, kind]);
+	}, [interactive, isOpen]);
 
 	useEffect(() => {
 		if (!isOpen) {
@@ -258,12 +237,7 @@ export const TagPopover = ({
 		}
 		const closeOutside = (event: PointerEvent) => {
 			const target = event.target as Node;
-			const bar = document.querySelector("[data-inline-keyboard-bar]");
-			if (
-				!anchorRef.current?.contains(target) &&
-				!panelRef.current?.contains(target) &&
-				!bar?.contains(target)
-			) {
+			if (!anchorRef.current?.contains(target) && !panelRef.current?.contains(target)) {
 				dismiss();
 			}
 		};
@@ -279,7 +253,6 @@ export const TagPopover = ({
 			className="inline"
 			data-active={isActive ? "true" : undefined}
 			data-markdoc-input={name || undefined}
-			data-tag-title={title}
 			onBlur={(event) => {
 				const next = event.relatedTarget as Node | null;
 				// A mobile tap can blur a button without focusing its destination; keep

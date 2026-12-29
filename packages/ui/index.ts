@@ -1,25 +1,16 @@
 /**
- * The screens of MDScribe as React components: the template library and editor, the letter
- * page with its Quellen box, and the inline inputs that fill a template in its text. They
- * know neither users, nor a server, nor a framework: the host decides who may see a page,
- * passes in the data, the case and the calls that save templates, and may route the links
- * between pages through `NavigationProvider`, as the demo does with wouter.
+ * MDScribe's React components for hosts that build their own pages: the inline inputs that
+ * fill a template in its text, the AI's text in it, and the Quellen box beside it. They know
+ * neither users, nor a server, nor a router.
  */
-export { LetterPage } from "./letter-page";
-export type { RequestFill, TemplateLink } from "./letter-page";
-export { NavigationProvider } from "./navigation";
-export type { Navigation } from "./navigation";
-export type { SourcePanel } from "./sources-panel";
-export { TemplateEditor } from "./template-editor";
-export type { TemplateFields } from "./template-editor";
-export { TemplateLibrary } from "./template-library";
+export { AiText } from "./ai-text";
 export {
 	copyInlineSelection,
 	copyToClipboard,
 	getRenderedClipboardContent,
 	InlineEditingScope,
 	InlineFieldsProvider,
-	InlineKeyboardBar,
-	inlineInputComponents,
-} from "./template-inputs";
-export type { FieldState, InlineFields, InputSource } from "./template-inputs";
+	inlineInputs,
+} from "./inline-inputs";
+export type { InlineFields } from "./inline-inputs";
+export { SourcesPanel } from "./sources-panel";

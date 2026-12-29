@@ -1,7 +1,17 @@
-"use client";
-
 import { applyEvent, fillableTags, letterPieces, shownValues } from "@mdscribe/core/case";
 import type { FillEvent, TagValues, Value } from "@mdscribe/core/case";
+import { serializeTemplate } from "@mdscribe/core/exchange";
+import {
+	AiText,
+	copyInlineSelection,
+	copyToClipboard,
+	getRenderedClipboardContent,
+	InlineEditingScope,
+	InlineFieldsProvider,
+	inlineInputs,
+	SourcesPanel,
+} from "@mdscribe/ui";
+import type { InlineFields } from "@mdscribe/ui";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import {
@@ -18,38 +28,21 @@ import {
 	Eraser,
 	FileDown,
 	LoaderCircle,
+	Paperclip,
 	Pencil,
 	Sparkles,
 	Square,
-	X,
 } from "lucide-react";
 import { markdocConfig } from "markdoc-md/config";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
 import { createContext, Fragment, useCallback, useContext, useMemo, useRef, useState } from "react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ReactNode, SetStateAction } from "react";
 import { toast } from "sonner";
+import { Link } from "wouter";
 
-import { useNavigation } from "./navigation";
-import { SourcesPanel } from "./sources-panel";
-import type { SourcePanel } from "./sources-panel";
-import type { InlineFields } from "./template-inputs";
-import {
-	copyInlineSelection,
-	copyToClipboard,
-	getRenderedClipboardContent,
-	InlineEditingScope,
-	InlineFieldsProvider,
-	InlineKeyboardBar,
-	inlineInputComponents,
-} from "./template-inputs";
-
-/** A template in a list or a link, such as the sidebar's. */
-export interface TemplateLink {
-	id: string;
-	title: string;
-}
-
-const NO_PANELS: SourcePanel[] = [];
+import { CaseFiles, useCase } from "../case";
+import { useSession } from "../session";
+import type { Template } from "../session";
 
 /** The AI's text for a text changed by hand, while it streams or once it differs. */
 const suggestionOf = (layers: TagValues[string], streamed: string | undefined) => {
@@ -67,6 +60,7 @@ const originOf = (layers: TagValues[string]) => {
 	return layers.ai === undefined ? undefined : ("ai" as const);
 };
 const LETTER = "letter";
+const NO_VALUES: TagValues = {};
 
 // The renderer styles its text inline for rich-text copies. On screen the letter uses the app's
 // font, in one size with the AI's texts; on touch screens 16px, like the fields in it.
@@ -78,10 +72,7 @@ const ASIDE =
 // ✨ and "Kopieren" are small beside a title, but large enough for a finger.
 const SECTION_BUTTON = "pointer-coarse:h-9 pointer-coarse:min-w-9";
 
-/** Without `only`, every tag; the host posts it to its route that calls Core's `fill`. */
-export type RequestFill = (only: string[] | undefined, signal: AbortSignal) => Promise<Response>;
-
-// Reads a route's stream of Core's events, one JSON object per line.
+// Reads the stream of Core's events from `/api/fill`, one JSON object per line.
 const readEvents = async function* readEvents(response: Response) {
 	const reader = (response.body ?? new ReadableStream())
 		.pipeThrough(new TextDecoderStream())
@@ -121,117 +112,38 @@ const LETTER_CONFIG: typeof markdocConfig = {
 		},
 	},
 };
-const LETTER_COMPONENTS = { ...inlineInputComponents, LetterAi };
-
-/** One `{% ai %}` text in the letter: written by the AI, editable by hand. */
-const AiText = ({
-	inline,
-	instruction,
-	onChange,
-	onReject,
-	onAccept,
-	streaming,
-	suggestion,
-	text,
-}: {
-	/** In a line of text, such as in a case of a choice; otherwise a paragraph of its own. */
-	inline: boolean;
-	instruction: string;
-	onAccept: () => void;
-	onChange: (text: string) => void;
-	onReject: () => void;
-	/** The text while the AI writes it, or `undefined`. */
-	streaming?: string;
-	/** A new AI text for a text changed by hand, to accept or reject. */
-	suggestion?: string;
-	text: string;
-}) => {
-	// Inside a sentence only phrasing elements may stand, so the text then sits in spans.
-	const Box = inline ? "span" : "div";
-	return (
-		<Box
-			className={cn(
-				"flex flex-col gap-1",
-				inline && "inline-flex max-w-full align-baseline text-foreground",
-			)}
-			// In a choice's chip a click would open the choice's menu instead of the text.
-			onClick={inline ? (event) => event.stopPropagation() : undefined}
-		>
-			<textarea
-				aria-label={instruction || "KI-Text"}
-				className={cn(
-					inline ? "min-w-[24ch] max-w-full py-0! align-baseline" : "w-full",
-					"field-sizing-content resize-none rounded-r-md border-l-3 border-l-solarized-orange/50 bg-solarized-orange/5 px-3 py-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground placeholder:italic focus:ring-1 focus:ring-solarized-orange/40 pointer-coarse:text-base",
-					streaming !== undefined && "animate-pulse",
-				)}
-				onChange={(event) => onChange(event.target.value)}
-				placeholder={instruction}
-				readOnly={streaming !== undefined}
-				value={streaming ?? text}
-			/>
-			{suggestion === undefined ? null : (
-				<Box className="flex flex-col gap-1.5 rounded-md border border-solarized-blue/30 bg-solarized-blue/5 px-3 py-2 text-[0.9375rem] leading-relaxed">
-					<span className="font-medium text-solarized-blue text-xs">
-						Neuer KI-Text zu deiner geänderten Fassung
-					</span>
-					<Box className="whitespace-pre-wrap">{suggestion}</Box>
-					<Box className="flex gap-1.5">
-						<Button className="pointer-coarse:h-9" onClick={onAccept} size="xs">
-							<Check aria-hidden /> Übernehmen
-						</Button>
-						<Button className="pointer-coarse:h-9" onClick={onReject} size="xs" variant="ghost">
-							<X aria-hidden /> Verwerfen
-						</Button>
-					</Box>
-				</Box>
-			)}
-		</Box>
-	);
-};
+const LETTER_COMPONENTS = { ...inlineInputs, LetterAi };
 
 /**
- * The one page for a template, the Arbeitsplatz: the letter as flowing text, where the
- * fixed text stands as written and only the tags are edited, and the case's sources on the
- * right. "Brief füllen" fills every tag through Core's `fill`; each `{% section %}` has ✨,
- * which fills its tags, and "Kopieren", which copies its content without the title. The
- * host keeps the values and the sources, so they outlast the page.
+ * The one page for a template: its text, where the fixed parts stand as written and only the
+ * tags are edited, and the current case's sources on the right. "Brief füllen" fills every tag
+ * through `/api/fill`; each `{% section %}` has ✨, which fills its tags, and "Kopieren", which
+ * copies its content without the title. The case keeps the values, so they outlast the page.
  */
-export const LetterPage = ({
-	background,
-	blocked,
-	canEdit,
-	exportText,
-	onBackgroundChange,
-	onValuesChange,
-	panels = NO_PANELS,
-	requestFill,
-	template,
-	values,
-}: {
-	background: string;
-	/** Why filling must wait, such as missing sources or photos not yet upright. */
-	blocked?: string;
-	/** Shows the link to the template's editor at `/templates/<id>/edit`. */
-	canEdit: boolean;
-	/** The template in the exchange format, for "Vorlage kopieren". */
-	exportText: string;
-	onBackgroundChange: (background: string) => void;
-	onValuesChange: Dispatch<SetStateAction<TagValues>>;
-	/** The context plugins' tabs in the Quellen box. */
-	panels?: SourcePanel[];
-	requestFill: RequestFill;
-	template: TemplateLink & { content: string };
-	values: TagValues;
-}) => {
-	const { Link } = useNavigation();
+export const TemplatePage = ({ template }: { template: Template }) => {
+	const { isAdmin } = useSession().user;
+	const { background, entries, letters, setBackground, setLetter } = useCase();
+	const documents = entries.flatMap((entry) => (entry.document ? [entry.document] : []));
+	const values = letters[template.id] ?? NO_VALUES;
+	const onValuesChange = useCallback(
+		(action: SetStateAction<TagValues>) => setLetter(template.id, action),
+		[setLetter, template.id],
+	);
+	// Photos wait until they are turned upright and their OCR is started, as in MDScribe.
+	const blocked = [
+		entries.some((entry) => entry.status === "awaiting-alignment") &&
+			"Erst die Fotos ausrichten und ihre OCR starten.",
+		entries.some((entry) => entry.status === "pending") && "Die Dateien werden noch gelesen …",
+		!background.trim() &&
+			documents.length === 0 &&
+			"Gib erst Hintergrund ein oder lade Dateien hoch.",
+	].find((reason) => typeof reason === "string");
 	const tags = useMemo(() => fillableTags(template.content), [template.content]);
 	const pieces = useMemo(() => letterPieces(template.content), [template.content]);
 	const [copied, setCopied] = useState<string | null>(null);
 	const [running, setRunning] = useState<string | null>(null);
 	// On phones the sources fold away, so the letter shows; wider screens always show them.
-	const [sourcesOpen, setSourcesOpen] = useState(
-		() => !background.trim() && !panels.some((panel) => panel.filled),
-	);
+	const [sourcesOpen, setSourcesOpen] = useState(() => !background.trim() && entries.length === 0);
 	const [streaming, setStreaming] = useState<Record<string, string>>({});
 	const abort = useRef<AbortController | null>(null);
 	const letterCopyRef = useRef<HTMLDivElement>(null);
@@ -291,7 +203,12 @@ export const LetterPage = ({
 		setStreaming({});
 		const failed: FillEvent[] = [];
 		try {
-			const response = await requestFill(only, controller.signal);
+			const response = await fetch("/api/fill", {
+				body: JSON.stringify({ background, documents, only, templateId: template.id, values }),
+				headers: { "content-type": "application/json" },
+				method: "POST",
+				signal: controller.signal,
+			});
 			if (!response.ok) {
 				throw new Error(await response.text());
 			}
@@ -402,7 +319,7 @@ export const LetterPage = ({
 	);
 
 	return (
-		<>
+		<main className="flex min-h-0 w-full flex-1 flex-col px-3 py-2">
 			<div className="flex h-10 shrink-0 items-center gap-2">
 				<h1 className="mr-auto truncate font-semibold text-lg">{template.title}</h1>
 				<Button onClick={() => copy(LETTER, letterCopyRef.current)} size="sm" variant="outline">
@@ -429,7 +346,7 @@ export const LetterPage = ({
 						</DropdownMenuItem>
 						<DropdownMenuItem
 							onClick={async () => {
-								await navigator.clipboard.writeText(exportText);
+								await navigator.clipboard.writeText(serializeTemplate(template));
 								toast.success(
 									"Vorlage kopiert. Sie lässt sich in jeder MDScribe-Installation einfügen.",
 								);
@@ -438,7 +355,7 @@ export const LetterPage = ({
 							<FileDown aria-hidden className="size-4" />
 							Vorlage kopieren
 						</DropdownMenuItem>
-						{canEdit ? (
+						{isAdmin ? (
 							<DropdownMenuItem render={<Link href={`/templates/${template.id}/edit`} />}>
 								<Pencil aria-hidden className="size-4" />
 								Vorlage bearbeiten
@@ -448,17 +365,12 @@ export const LetterPage = ({
 				</DropdownMenu>
 			</div>
 			{/* The letter on the left; its sources on the right, on phones above it. */}
-			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto scroll-pt-18 py-2 lg:grid-cols-[minmax(0,1fr)_24rem] lg:scroll-pt-0 lg:overflow-hidden">
+			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto py-2 lg:grid-cols-[minmax(0,1fr)_24rem] lg:overflow-hidden">
 				<div className="flex flex-col gap-2 lg:min-h-0">
-					{/* On phones the focused field's bar docks here: above the letter, or at the top once scrolled. */}
-					<div className="sticky top-11 z-40 -mb-2 h-0">
-						<div className="absolute inset-x-0 bottom-0" data-inline-keyboard-slot />
-					</div>
 					<Card className="relative flex flex-col lg:min-h-0 lg:flex-1">
 						<div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<InlineFieldsProvider value={fields}>
 								<InlineEditingScope>
-									<InlineKeyboardBar />
 									<AiSlot.Provider value={renderAi}>
 										<div className="flex flex-col gap-4" onCopy={copyInlineSelection}>
 											{pieces.map((piece, index) => {
@@ -590,10 +502,19 @@ export const LetterPage = ({
 								KI-Modell dieser Installation.
 							</>
 						}
-						onBackgroundChange={onBackgroundChange}
+						onBackgroundChange={setBackground}
 						onOpenChange={setSourcesOpen}
 						open={sourcesOpen}
-						panels={panels}
+						panels={[
+							{
+								description: "Vorbefunde, Briefe oder Fotos von Befunden zum aktuellen Fall.",
+								filled: entries.length > 0,
+								icon: <Paperclip aria-hidden className="size-3.5" />,
+								id: "files",
+								panel: <CaseFiles />,
+								title: "Dateien",
+							},
+						]}
 					/>
 					{tags.length > 0 && running ? (
 						<Button
@@ -623,6 +544,6 @@ export const LetterPage = ({
 					) : null}
 				</div>
 			</div>
-		</>
+		</main>
 	);
 };

@@ -10,13 +10,6 @@ export const CALC_PLACEHOLDER = "…";
 export const touchInputClassName = "pointer-coarse:text-base";
 export const isCoarsePointer = () =>
 	typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-/**
- * Phones get the bar above the keyboard; tablets have room for the same
- * information popovers as desktops.
- */
-export const isPhoneLayout = () =>
-	typeof window !== "undefined" &&
-	window.matchMedia("(pointer: coarse) and (max-width: 767px)").matches;
 export const fieldClassName = (kind: TagKind, isOpen: boolean, isActive: boolean) =>
 	cn(
 		// Tags are tapped in quick succession; Safari would read two taps as a double-tap zoom.

@@ -14,8 +14,11 @@ import { InlineCondition } from "./condition-tag";
 import { InlineInfo } from "./info-tag";
 import { InlineSwitch } from "./switch-tag";
 
-/** Stable, partial map: every other tag keeps markdoc-md's default renderer. */
-export const inlineInputComponents: MarkdocComponentMap = {
+/**
+ * All inline inputs at once: `<DynamicMarkdocRenderer components={inlineInputs} />`. A partial
+ * map, so every other tag keeps markdoc-md's default renderer.
+ */
+export const inlineInputs: MarkdocComponentMap = {
 	Calc: InlineCalc,
 	Condition: InlineCondition,
 	Info: InlineInfo,
@@ -26,6 +29,4 @@ export const inlineInputComponents: MarkdocComponentMap = {
 export { copyInlineSelection } from "./copy-selection";
 export { InlineEditingScope, InlineFieldsProvider } from "./field-state";
 export type { InlineFields } from "./field-state";
-export { InlineKeyboardBar } from "./keyboard-bar";
 export { copyToClipboard, getRenderedClipboardContent } from "./rendered-clipboard";
-export type { FieldState, InputSource } from "./types";

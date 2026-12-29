@@ -263,12 +263,9 @@ export const InlineCalc = (props: CalcProps) => {
 							className={cn(
 								"inline-block w-(--field-width) min-w-[1ch] max-w-full border-0 bg-transparent p-0 text-inherit tabular-nums outline-none [field-sizing:content] placeholder:text-solarized-violet/60 [font:inherit] supports-[field-sizing:content]:w-auto",
 								touchInputClassName,
-								"pointer-coarse:scroll-mb-24",
 							)}
 							data-inline-input={name ?? "Berechnung"}
-							data-source={state?.source}
 							data-tag-focus
-							data-unit={props.unit}
 							inputMode="decimal"
 							onBlur={() => {
 								override.commit();

@@ -84,13 +84,15 @@ export const InlineInfo = (props: InfoProps) => {
 			kind="info"
 			name={name}
 			title={label}
-			trigger={({ className, isOpen, onFocus, panelId }) => (
+			trigger={({ className, isOpen, onFocus, openPanel, panelId }) => (
 				// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Pointer users can hit the whole chip; keyboard users reach the input itself.
 				<span
 					className={cn(className, "cursor-text")}
 					onClick={(event) => {
 						isPointerFocusRef.current = true;
 						chipFieldPress.onClick(event);
+						// Also reopens details that were closed while the field kept its focus.
+						openPanel();
 					}}
 					onMouseDown={chipFieldPress.onMouseDown}
 				>
@@ -101,13 +103,9 @@ export const InlineInfo = (props: InfoProps) => {
 							// Fit the text; browsers without field-sizing use a character estimate.
 							"inline-block w-(--field-width) min-w-[1ch] max-w-full border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-solarized-blue/50 [font:inherit] supports-[field-sizing:content]:w-auto",
 							touchInputClassName,
-							// The keyboard bar on touch devices covers the bottom of the viewport.
-							"pointer-coarse:scroll-mb-24",
 						)}
 						data-inline-input={name}
-						data-source={state?.source}
 						data-tag-focus
-						data-unit={unit}
 						inputMode={isNumber ? "decimal" : isDate ? "numeric" : undefined}
 						onBlur={() => {
 							// Dates are stored like the side date picker stores them.
@@ -181,7 +179,7 @@ export const InlineInfo = (props: InfoProps) => {
 			)}
 			unit={unit}
 		>
-			{() => (
+			{(close) => (
 				<>
 					{description ? (
 						<p className="mt-1.5 text-muted-foreground text-xs leading-normal">{description}</p>
@@ -193,8 +191,11 @@ export const InlineInfo = (props: InfoProps) => {
 								className="mt-2 -mx-1"
 								defaultFocusedValue={dateValue ?? undefined}
 								onChange={(date) => {
-									field.endEditing();
-									onVariableChange(name, formatDateGerman(date as DateValue));
+									const next = formatDateGerman(date as DateValue);
+									// A tap may leave the focus in the field, which then shows its draft.
+									field.setDraft(next);
+									onVariableChange(name, next);
+									close();
 								}}
 								value={dateValue}
 							/>

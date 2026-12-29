@@ -5,9 +5,9 @@ import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 
 import { CaseProvider } from "./case";
 import { EditPage } from "./pages/edit";
-import { LetterPage } from "./pages/letter";
 import { SignInPage } from "./pages/sign-in";
 import { StartPage } from "./pages/start";
+import { TemplatePage } from "./pages/template";
 import { TemplatesPage } from "./pages/templates";
 import { UsersPage } from "./pages/users";
 import { loadSession, SessionContext, useSession } from "./session";
@@ -55,7 +55,9 @@ const Pages = () => {
 					{({ id }) => <TemplateRoute id={id} page={EditPage} />}
 				</Route>
 			) : null}
-			<Route path="/templates/:id">{({ id }) => <TemplateRoute id={id} page={LetterPage} />}</Route>
+			<Route path="/templates/:id">
+				{({ id }) => <TemplateRoute id={id} page={TemplatePage} />}
+			</Route>
 			<Route component={NotFound} />
 		</Switch>
 	);

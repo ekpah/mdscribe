@@ -10,10 +10,7 @@ import { useFieldState } from "./field-state";
 import { formatValue } from "./shared";
 import type { FieldState, InputSource } from "./types";
 
-export const SOURCE_LABELS: Record<
-	InputSource,
-	{ className: string; icon: typeof Bot; label: string }
-> = {
+const SOURCE_LABELS: Record<InputSource, { className: string; icon: typeof Bot; label: string }> = {
 	ai: { className: "text-solarized-orange", icon: Bot, label: "KI-Erkennung" },
 	"ai-confirmed": {
 		className: "text-solarized-green",
