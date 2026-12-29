@@ -1,8 +1,8 @@
 import { call } from "@orpc/server";
 import { tool } from "ai";
+import { splitSectionOutput } from "markdoc-md/parse";
 import { z } from "zod";
 
-import { splitSectionOutput } from "@/features/template-tags/section/sections";
 import { scribeAgentGenerateSectionHandler } from "@/orpc/scribe-agent/generate-section";
 
 import { findSection, runTracedTool } from "./shared";

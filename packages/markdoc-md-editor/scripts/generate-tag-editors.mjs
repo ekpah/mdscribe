@@ -1,5 +1,5 @@
 // Writes tags/catalog.ts from the folders in tags/: every folder with an
-// `index.ts` (its `defineTagEditor`) is part of the template editor. Adding a
+// `index.ts` or `index.tsx` (its `defineTagEditor`) is part of the template editor. Adding a
 // folder adds the tag's editor part; deleting it removes it. `--check` only
 // reports whether the written catalog is current.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 
 const tagsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../tags");
 const folders = readdirSync(tagsDirectory, { withFileTypes: true })
-	.filter((entry) => entry.isDirectory() && existsSync(join(tagsDirectory, entry.name, "index.ts")))
+	.filter(
+		(entry) =>
+			entry.isDirectory() &&
+			["index.ts", "index.tsx"].some((file) => existsSync(join(tagsDirectory, entry.name, file))),
+	)
 	.map((entry) => entry.name)
 	.sort();
 const identifier = (folder) =>

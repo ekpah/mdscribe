@@ -6,6 +6,7 @@ import cite from "./cite/tag";
 import details from "./details/tag";
 import info from "./info/tag";
 import list from "./list/tag";
+import section from "./section/tag";
 
 export * from "./branching/tag";
 export * from "./calc/tag";
@@ -13,9 +14,10 @@ export * from "./cite/tag";
 export * from "./details/tag";
 export * from "./info/tag";
 export * from "./list/tag";
+export * from "./section/tag";
 
 /** Every built-in tag definition, by folder. */
-export const builtinTags = [branching, calc, cite, details, info, list].flat();
+export const builtinTags = [branching, calc, cite, details, info, list, section].flat();
 
 /** Every diagnostic a built-in tag's `check` reports. */
 export type BuiltinTagDiagnostic = DiagnosticOf<(typeof builtinTags)[number]>;

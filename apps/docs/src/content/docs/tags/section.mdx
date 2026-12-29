@@ -1,6 +1,6 @@
 ---
 title: section
-description: A titled part of the document, or with type="aside" a working view beside it. A tag of the MDScribe app.
+description: A titled part of the document, or with type="aside" a working view beside it.
 sidebar:
   order: 10
 ---
@@ -50,13 +50,11 @@ Prednisolone <V>40 mg</V> for <V>5</V> days.
 {% /section %}
 ```
 
-`section` is not a core markdoc-md tag. The MDScribe app registers it, together with [`ai`](/tags/ai), with [`defineTag`](/concepts/custom-tags). Other hosts do not have it unless they register it too.
-
-Sections split a template into parts with stable ids. In MDScribe, a template with two or more text sections is written section by section: the model returns its text per section id, and one section can be regenerated on its own. A template with a single text section is treated as one text.
+Sections split a template into parts with stable ids. `getTemplateSections(template)` from `markdoc-md/parse` returns the text sections in order, each with its `id` and `title`, or none when the template has fewer than two. In MDScribe, a template with two or more text sections is written section by section: the model returns its text per section id, and one section can be regenerated on its own. A template with a single text section is treated as one text.
 
 ## Asides
 
-`type="aside"` makes a working view for the clinician. It shows above the next text section, or after the last one. It is rendered from the template's values, is never sent to the model, never written by it, and never copied. Asides only show in templates with two or more text sections. See [Letters and asides](/concepts/sections).
+`type="aside"` makes a working view for the clinician. It shows above the next text section, or after the last one. It is rendered from the template's values, is never sent to the model, never written by it, and never copied. Asides only show in templates with two or more text sections. `getTemplateAsides(template)` returns each aside with the text section it sits above, and `removeAsideSections(template)` returns the template without them. See [Letters and asides](/concepts/sections).
 
 An aside holds the same content as any section: text, lists, tables and the value tags.
 
@@ -87,7 +85,7 @@ FEV1 <V>1.25 l</V>, <V kind="calc">45</V> % of predicted, FEV1/FVC <V kind="calc
 
 ## Rules
 
-MDScribe's template validation reports these as `markdoc-schema` errors:
+`validateMarkdocTemplate` reports these as `markdoc-schema` errors:
 
 - `section-id-invalid`: the `id` contains other characters than letters, digits, `-` and `_`.
 - `section-nested`: sections stand at the top level only, not inside other tags, lists or sections.

@@ -34,7 +34,8 @@
 		"lucide-react": "catalog:",
 		"markdoc-md": "workspace:*",
 		"react": "catalog:",
-		"react-dom": "catalog:"
+		"react-dom": "catalog:",
+		"sonner": "catalog:"
 	},
 	"devDependencies": {
 		"@types/bun": "catalog:",

@@ -59,6 +59,10 @@ export interface TagEditorDefinition {
 	 * editor element names are the same names capitalised.
 	 */
 	pasteTags?: readonly string[];
+	/** Shown below the text, e.g. a button that appends a block. */
+	Footer?: ComponentType<{ editor: Editor }>;
+	/** Help shown in the tag inspector while no tag is selected. */
+	Help?: ComponentType;
 }
 
 /** Declares a tag folder's editor part (its `index.ts`); `tags/catalog.ts` collects them. */

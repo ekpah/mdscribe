@@ -1,14 +1,10 @@
+import { getTemplateAsides, getTemplateSections, splitSectionOutput } from "markdoc-md/parse";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AiscribeTemplate } from "@/app/aiscribe/_components/aiscribe-template";
 import { DoctorsNoteEditor } from "@/app/aiscribe/_components/doctors-note-editor";
 import { redirectLegacyAiscribePath } from "@/app/aiscribe/_lib/legacy-redirect";
-import {
-	getTemplateAsides,
-	getTemplateSections,
-	splitSectionOutput,
-} from "@/features/template-tags/section/sections";
 import { doctorsNoteAgentFlag, unifiedAiscribeFlag } from "@/flags";
 import { getQueryClient } from "@/lib/get-query-client";
 import { orpc } from "@/lib/orpc";

@@ -12,6 +12,7 @@ import { BookOpen, Code2, ListTree } from "lucide-react";
 import { Fragment } from "react";
 
 import { getMarkdocEditorPlugins } from "../plugins";
+import { tagEditors } from "../tags/catalog";
 
 export const TagInspectorHelp = () => (
 	<div className="space-y-4">
@@ -29,8 +30,8 @@ export const TagInspectorHelp = () => (
 
 		<Separator />
 
-		{/* Help of the tags plugins add, e.g. a host's instructions for the AI */}
-		{getMarkdocEditorPlugins().map(({ Help }, index) =>
+		{/* Help of tag folders and of the tags plugins add, e.g. a host's instructions for the AI */}
+		{[...tagEditors, ...getMarkdocEditorPlugins()].map(({ Help }, index) =>
 			Help ? (
 				<Fragment key={index}>
 					<Help />

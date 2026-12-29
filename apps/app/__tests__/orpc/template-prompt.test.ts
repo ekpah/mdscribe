@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { splitSectionOutput } from "@/features/template-tags/section/sections";
+import { splitSectionOutput } from "markdoc-md/parse";
+
 import { composeTemplatePrompt, evidenceInputs } from "@/orpc/scribe/prompts/template";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}

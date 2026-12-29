@@ -42,6 +42,8 @@ export interface ScopedTagNode {
 
 /** What a tag's template-wide `check` sees. */
 export interface TagCheckContext {
+	/** The whole template, for rules about its structure, such as what stands at the top level. */
+	ast: Node;
 	/** This tag's nodes in document order. */
 	nodes: readonly ScopedTagNode[];
 	/** Every tag node of the template in document order, for rules that read other tags. */

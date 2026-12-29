@@ -1,5 +1,6 @@
+import { removeAsideSections } from "markdoc-md/parse";
+
 import { templateTagCatalog } from "@/features/template-tags/config";
-import { removeAsideSections } from "@/features/template-tags/section/sections";
 import { hasContent, toTrimmedString } from "@/orpc/scribe/_lib/text";
 import type { TemplateContextInput } from "@/orpc/scribe/context/types";
 

@@ -5,6 +5,7 @@ import cite from "./cite/react";
 import details from "./details/react";
 import info from "./info/react";
 import list from "./list/react";
+import section from "./section/react";
 
 export * from "./branching/react";
 export * from "./calc/react";
@@ -12,6 +13,7 @@ export * from "./cite/react";
 export * from "./details/react";
 export * from "./info/react";
 export * from "./list/react";
+export * from "./section/react";
 
 /** The built-in tags' React components, keyed by Markdoc render name. */
 export const builtinComponents = {
@@ -21,4 +23,5 @@ export const builtinComponents = {
 	...details,
 	...info,
 	...list,
+	...section,
 };

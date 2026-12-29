@@ -3,10 +3,9 @@
 import { registerMarkdocEditorPlugin } from "markdoc-md-editor/plugins";
 
 import { aiEditor } from "./ai/editor";
-import { sectionEditor } from "./section/editor";
 
-/** The app's tags in the template editor, one plugin per tag folder. */
-export const templateTagEditors = [aiEditor, sectionEditor];
+/** The app's tags in the template editor, one plugin per tag folder; `section` comes with markdoc-md-editor. */
+export const templateTagEditors = [aiEditor];
 
 for (const plugin of templateTagEditors) {
 	registerMarkdocEditorPlugin(plugin);

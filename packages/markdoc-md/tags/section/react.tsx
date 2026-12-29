@@ -53,3 +53,6 @@ export const Section = ({
 		</section>
 	);
 };
+
+/** Components by render name. */
+export default { Section };

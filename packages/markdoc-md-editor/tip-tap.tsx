@@ -539,7 +539,7 @@ export default function TipTap({
 				{/* Content height, so plugin footers follow the text; the surface handles clicks below it. */}
 				<EditorContent editor={editor} />
 				{editor &&
-					getMarkdocEditorPlugins().map(({ Footer }, index) =>
+					[...tagEditors, ...getMarkdocEditorPlugins()].map(({ Footer }, index) =>
 						Footer ? <Footer editor={editor} key={index} /> : null,
 					)}
 			</div>

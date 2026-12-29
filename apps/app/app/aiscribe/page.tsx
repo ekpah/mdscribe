@@ -15,9 +15,9 @@ import {
 	UserPlus,
 	Zap,
 } from "lucide-react";
+import { getTemplateSections } from "markdoc-md/parse";
 import Link from "next/link";
 
-import { getTemplateSections } from "@/features/template-tags/section/sections";
 import { getQueryClient } from "@/lib/get-query-client";
 import { orpc } from "@/lib/orpc";
 import { getServerSession } from "@/lib/server-session";

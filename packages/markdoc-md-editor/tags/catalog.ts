@@ -6,9 +6,10 @@ import cite from "./cite";
 import details from "./details";
 import info from "./info";
 import list from "./list";
+import section from "./section";
 
 /** Every tag folder's editor part, by folder. */
-export const tagEditors = [branching, calc, cite, details, info, list];
+export const tagEditors = [branching, calc, cite, details, info, list, section];
 
 /** The inspector panels of the tag nodes, keyed by Tiptap node name. */
 export const tagEditorNodes: Record<string, TagEditorNode> = Object.assign(

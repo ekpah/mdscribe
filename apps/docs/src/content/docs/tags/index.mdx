@@ -30,16 +30,16 @@ Text tags structure the document and attach evidence. They declare no values.
 | Tag | Purpose | Example |
 | --- | --- | --- |
 | [`cite`](/tags/cite) | Links text to the sources behind it | `{% cite source="…" quote="…" %}…{% /cite %}` |
+| [`section`](/tags/section) | A titled part of the letter, or with `type="aside"` a working view | `{% section id="assessment" %}…{% /section %}` |
 | [`details`](/tags/details) | A collapsible part | `{% details summary="Blood gas" %}…{% /details %}` |
 | [`table`](/tags/table) | A table with merged cells | `{% table %}…{% /table %}` |
 
 ## MDScribe app tags
 
-The MDScribe app registers two more tags with `defineTag`, the way any host [adds its own tags](/concepts/custom-tags). They work in MDScribe templates, not in plain markdoc-md.
+The MDScribe app registers one more tag with `defineTag`, the way any host [adds its own tags](/concepts/custom-tags). It works in MDScribe templates, not in plain markdoc-md.
 
 | Tag | Purpose | Example |
 | --- | --- | --- |
-| [`section`](/tags/section) | A titled part of the letter, or with `type="aside"` a working view | `{% section id="assessment" %}…{% /section %}` |
 | [`ai`](/tags/ai) | An instruction for the AI; never part of the text | `{% ai %}Summarise the hospital course in two sentences.{% /ai %}` |
 
 ## Everything else is Markdown

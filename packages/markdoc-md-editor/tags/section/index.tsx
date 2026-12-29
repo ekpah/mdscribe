@@ -6,15 +6,11 @@ import { Fragment } from "@tiptap/pm/model";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/react";
 import { Plus } from "lucide-react";
-import type { MarkdocEditorPlugin } from "markdoc-md-editor/plugins";
 
+import { defineTagEditor } from "../../editor-helpers/define-tag-editor";
 import { isEmptyParagraph } from "./section-merge";
 import { SectionTag } from "./section-tag";
 import { focusSectionTitle } from "./section-tag-view";
-import { validateTemplateSections } from "./sections";
-import sectionTag from "./tag";
-
-const quote = (value: string) => JSON.stringify(value);
 
 /**
  * Appends an empty section. Top-level text outside the sections joins the section
@@ -106,19 +102,9 @@ const Help = () => (
 );
 
 /** The `section` tag in the template editor: its node, "Neuer Abschnitt" below the text and its help. */
-export const sectionEditor: MarkdocEditorPlugin = {
+export default defineTagEditor({
+	extensions: [SectionTag],
 	Footer,
 	Help,
-	extensions: [SectionTag],
-	renderers: {
-		section: (element, innerContent) => {
-			const title = element.getAttribute("title");
-			const titleAttribute = title ? ` title=${quote(title)}` : "";
-			const type = element.getAttribute("type");
-			const typeAttribute = type ? ` type=${quote(type)}` : "";
-			return `{% section id=${quote(element.getAttribute("id") ?? "")}${titleAttribute}${typeAttribute} %}\n${innerContent}{% /section %}\n\n`;
-		},
-	},
-	tags: { section: sectionTag },
-	validate: validateTemplateSections,
-};
+	pasteTags: ["section"],
+});

@@ -534,3 +534,46 @@ test("table toolbar prevents unsupported layouts and roundtrips native merged ce
 	await expect(editor.locator("td")).toHaveCount(5);
 	await expect(editor.locator('td[rowspan="2"]')).toHaveCount(0);
 });
+
+test("a click on a choice opens its options and a click on an option chooses it", async ({
+	page,
+}) => {
+	await page.goto("/templates/create");
+	const main = page.getByRole("tabpanel", { exact: true, name: "Template" });
+	await main.locator(".tiptap").evaluate((element) => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData(
+			"text/plain",
+			'Raucherstatus: {% switch "smoking" label="Rauchen" %}{% case "current" %}aktiver Raucher{% /case %}{% case "former" %}Ex-Raucher{% /case %}{% /switch %}.',
+		);
+		(element as HTMLElement).focus();
+		element.dispatchEvent(
+			new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+		);
+	});
+	await page.getByRole("textbox", { exact: true, name: "Name *" }).fill("Switch click regression");
+	await page.getByRole("button", { exact: true, name: "Textbaustein speichern" }).click();
+	await page.waitForURL(/\/templates\/(?!create$)[^/?]+$/);
+	const id = new URL(page.url()).pathname.split("/").at(-1);
+	try {
+		const choice = page.getByRole("button", { exact: true, name: "Rauchen auswählen" });
+		// Click the middle of the visible chip with the mouse, as a user does. The labelled
+		// button is screen-reader only, and Playwright's own hit check rejects the chip
+		// because its placeholder text "Auswählen…" is CSS content.
+		const chip = page.locator("span", { has: choice }).last();
+		const box = await chip.boundingBox();
+		if (!box) {
+			throw new Error("The choice chip is not visible");
+		}
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(choice).toHaveAttribute("aria-expanded", "true");
+		await page
+			.getByRole("group", { name: "Rauchen Optionen" })
+			.getByRole("button", { name: "former" })
+			.click();
+		await expect(choice).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator("main")).toContainText("Raucherstatus: Ex-Raucher.");
+	} finally {
+		await page.request.post("/api/rpc/templates/delete", { data: { json: { id } } });
+	}
+});

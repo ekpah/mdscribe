@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import { renderTipTapHTML } from "markdoc-md-editor/conversion";
 import { createTagCatalog, defineTag, variable } from "markdoc-md/config";
-import { analyzeMarkdocTemplate, validateMarkdocTemplate } from "markdoc-md/parse";
+import {
+	analyzeMarkdocTemplate,
+	getTemplateAsides,
+	getTemplateSections,
+	isAsideSection,
+	removeAsideSections,
+	splitSectionOutput,
+	validateMarkdocTemplate,
+} from "markdoc-md/parse";
 import { renderMarkdocAsReact } from "markdoc-md/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -12,13 +20,6 @@ import {
 	templateTagCatalog,
 	validateAppTemplate,
 } from "../../features/template-tags/config";
-import {
-	getTemplateAsides,
-	getTemplateSections,
-	isAsideSection,
-	removeAsideSections,
-	splitSectionOutput,
-} from "../../features/template-tags/section/sections";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
 {% ai %}Hauptdiagnose{% /ai %}
@@ -224,14 +225,15 @@ describe("aside sections", () => {
 		const tag = '{% gauge value="FEV1" /%}';
 		expect(placement(WITH_ASIDE.replace("FEV1: ", `${tag}\n`))).toEqual([]);
 		expect(placement(WITH_ASIDE.replace("Text A", tag))).toEqual(["tag-aside-only"]);
-		expect(placement(`${tag}\n\n${WITH_ASIDE}`)).toEqual(["tag-aside-only"]);
+		// Outside the sections it also breaks the section rule, now part of markdoc-md.
+		expect(placement(`${tag}\n\n${WITH_ASIDE}`)).toEqual([
+			"tag-aside-only",
+			"section-content-outside",
+		]);
 	});
 
-	test("the app's tags come from their definitions", () => {
-		expect(templateTagCatalog.definitions.map((definition) => definition.name)).toEqual([
-			"ai",
-			"section",
-		]);
+	test("the app's tags come from their definitions; section comes from markdoc-md", () => {
+		expect(templateTagCatalog.definitions.map((definition) => definition.name)).toEqual(["ai"]);
 		expect(appMarkdocConfig.tags?.section?.attributes?.type).toBeDefined();
 		expect(templateTagCatalog.guidance).toHaveLength(1);
 	});

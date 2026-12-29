@@ -28,7 +28,7 @@ Summarise the hospital course in at most three sentences, in the past tense. Men
 {% ai %}instruction{% /ai %}
 ```
 
-`ai` is not a core markdoc-md tag. The MDScribe app registers it, together with [`section`](/tags/section), with [`defineTag`](/concepts/custom-tags).
+`ai` is not a core markdoc-md tag. The MDScribe app registers it with [`defineTag`](/concepts/custom-tags).
 
 `ai` holds an instruction for the model that writes the letter, such as how to phrase a paragraph or what to leave out. The model follows it but never outputs it. When the template is shown, the instruction appears muted and in italics, so whoever reads the template sees what it asks for. Copying drops it.
 

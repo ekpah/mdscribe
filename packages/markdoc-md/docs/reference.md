@@ -398,6 +398,36 @@ a collapsed section are still discovered as inputs, because input extraction rea
 document rather than the rendered one. Collapsed content is hidden from the rendered layout, so hosts
 that derive text from rendered HTML — copy actions and printing — must expand sections first.
 
+## `section`
+
+One titled part of a document, such as the Anamnese of a letter, or with `type="aside"` a working
+view beside it that is never part of the text.
+
+```markdoc
+{% section id="anamnese" title="Anamnese" %}
+Seit drei Tagen zunehmende Dyspnoe.
+{% /section %}
+
+{% section id="lufu" type="aside" title="Lungenfunktion" %}
+FEV1 {% info "fev1" type="number" unit="l" /%}
+{% /section %}
+```
+
+| Attribute | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | Yes | — | Stable key: letters, digits, `-` and `_` (`section-id-invalid`); unique in the template. |
+| `title` | No | the `id` | Heading shown above the section. |
+| `type` | No | `"text"` | `"text"` for a part of the document, `"aside"` for a working view. |
+
+`validateMarkdocTemplate` checks the whole template: sections stand at the top level
+(`section-nested`), have unique ids (`section-duplicate-id`), and once a template has one, all
+content belongs to a section (`section-content-outside`); empty lines between sections are allowed.
+`markdoc-md/parse` reads the structure: `getTemplateSections` returns the text sections in order (none
+for fewer than two), `getTemplateAsides` each aside with the text section it sits above,
+`removeAsideSections` the template without asides, and `splitSectionOutput` the section texts of a
+possibly still streaming text, keyed by id. `isAsideSection(node)` is the `aside` option for a
+catalog of `asideOnly` tags.
+
 ## `info`
 
 Renders one value from the renderer's `variables` object. The `primary` value is the variable key.

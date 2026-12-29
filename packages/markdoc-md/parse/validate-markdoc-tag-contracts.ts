@@ -248,6 +248,7 @@ export const validateMarkdocTagContractsInAst = (
 		}
 		const checked = definition.check({
 			all,
+			ast,
 			contracts,
 			nodes: all.filter(({ node }) => node.tag === name),
 			variablesOf: (node) => variablesOf(definitions, node),

@@ -254,6 +254,12 @@ const customMarkdocRenderers: Partial<Record<string, HtmlToMarkdocRenderer>> = {
 		// drops it when the next block continues the section's line flow.
 		return `{% details${summaryAttribute}${openAttribute} %}\n${innerContent}{% /details %}\n\n`;
 	},
+	section: (element, innerContent) => {
+		const idAttribute = quoteMarkdocValue(readAttribute(element, "id") ?? "");
+		const titleAttribute = serializeStringAttribute("title", readAttribute(element, "title"));
+		const typeAttribute = serializeStringAttribute("type", readAttribute(element, "type"));
+		return `{% section id=${idAttribute}${titleAttribute}${typeAttribute} %}\n${innerContent}{% /section %}\n\n`;
+	},
 	list: (element, innerContent) => {
 		const primary = quoteMarkdocValue(readAttribute(element, "primary") || "");
 		const attributes = ["label", "description", "source", "join"]

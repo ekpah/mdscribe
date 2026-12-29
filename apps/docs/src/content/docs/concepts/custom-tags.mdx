@@ -5,7 +5,7 @@ sidebar:
   order: 8
 ---
 
-The built-in tags of markdoc-md (`info`, `switch`, `condition`, `case`, `calc`, `cite`, `details`) are part of its default config. A host adds its own tags with `defineTag` and collects them into a **catalog** with `createTagCatalog`. A definition is the single place for everything a tag needs: its attributes, where it may stand, how it is validated, which component renders it, and what a model is told about it.
+The built-in tags of markdoc-md (`info`, `switch`, `condition`, `case`, `calc`, `list`, `cite`, `details`, `section`) are part of its default config. A host adds its own tags with `defineTag` and collects them into a **catalog** with `createTagCatalog`. A definition is the single place for everything a tag needs: its attributes, where it may stand, how it is validated, which component renders it, and what a model is told about it.
 
 ```ts title="A tag that shows a value in an aside"
 import { createTagCatalog, defineTag, markdocConfig, variable } from "markdoc-md/config";
@@ -34,7 +34,7 @@ const config = { ...markdocConfig, tags: { ...markdocConfig.tags, ...catalog.tag
 const diagnostics = validateMarkdocTemplate(template, config); // includes placement errors
 ```
 
-Pass the same merged config to validation and rendering, and add the components to the renderer's component map. MDScribe registers its [`ai`](/tags/ai) and [`section`](/tags/section) tags this way.
+Pass the same merged config to validation and rendering, and add the components to the renderer's component map. MDScribe registers its [`ai`](/tags/ai) tag this way.
 
 ## Definition fields
 
@@ -95,4 +95,4 @@ Variables named by `variable()` attributes do not take part in the variable cont
 
 Every built-in tag is a `defineTag` definition in its own folder of the package, `tags/<name>`, with its components and tests. Tags that only work together share one folder: `switch`, `condition` and `case` are the package `tags/branching`. The list of built-in tags is generated from the folders, so deleting a folder removes the tag; validation and the variable contracts read everything tag-specific from the definitions.
 
-markdoc-md itself has no editor code. The template editor, `markdoc-md-editor`, has a matching folder per tag with its editor node, its properties panel and its toolbar button, and converts between templates and editor HTML. A host adds the editor part of its own tags with `registerMarkdocEditorPlugin`, as MDScribe does for `ai` and `section`.
+markdoc-md itself has no editor code. The template editor, `markdoc-md-editor`, has a matching folder per tag with its editor node, its properties panel and its toolbar button, and converts between templates and editor HTML. A host adds the editor part of its own tags with `registerMarkdocEditorPlugin`, as MDScribe does for `ai`.
