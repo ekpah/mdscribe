@@ -28,9 +28,16 @@ const CaseContext = createContext<Case | null>(null);
 /**
  * The current case, shared by the start page and every template's page, so it stays while
  * the user switches templates. It lives only in this tab's memory: reloading or signing out
- * ends it.
+ * ends it. `onClear` must replace this provider with a new one, so a letter still being filled
+ * or a file still being read cannot reach the next case.
  */
-export const CaseProvider = ({ children }: { children: ReactNode }) => {
+export const CaseProvider = ({
+	children,
+	onClear,
+}: {
+	children: ReactNode;
+	onClear: () => void;
+}) => {
 	const [background, setBackground] = useState("");
 	const [entries, setEntries] = useState<DocumentEntry[]>([]);
 	const [letters, setLetters] = useState<Record<string, TagValues>>({});
@@ -40,11 +47,7 @@ export const CaseProvider = ({ children }: { children: ReactNode }) => {
 		);
 		return {
 			background,
-			clear: () => {
-				setBackground("");
-				setEntries([]);
-				setLetters({});
-			},
+			clear: onClear,
 			entries,
 			filled: Boolean(background.trim()) || entries.length > 0 || Object.keys(written).length > 0,
 			letters: written,
@@ -56,7 +59,7 @@ export const CaseProvider = ({ children }: { children: ReactNode }) => {
 					[templateId]: typeof action === "function" ? action(current[templateId] ?? {}) : action,
 				})),
 		};
-	}, [background, entries, letters]);
+	}, [background, entries, letters, onClear]);
 	return <CaseContext value={value}>{children}</CaseContext>;
 };
 

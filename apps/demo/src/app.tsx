@@ -68,6 +68,8 @@ export const App = () => {
 	const [location] = useLocation();
 	const [session, setSession] = useState<SessionData | null>();
 	const [unreachable, setUnreachable] = useState(false);
+	const [caseNumber, setCaseNumber] = useState(1);
+	const startNewCase = useCallback(() => setCaseNumber((current) => current + 1), []);
 	const latest = useRef(0);
 	const reload = useCallback(async () => {
 		latest.current += 1;
@@ -114,7 +116,7 @@ export const App = () => {
 				key={session.user.id}
 				style={{ "--sidebar-width": "15rem" } as CSSProperties}
 			>
-				<CaseProvider>
+				<CaseProvider key={caseNumber} onClear={startNewCase}>
 					<AppSidebar />
 					<div className="flex h-full min-w-0 flex-1 flex-col">
 						<MobileBar />
