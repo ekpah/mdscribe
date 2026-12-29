@@ -1,21 +1,9 @@
-import type { Config } from "@markdoc/markdoc";
-import { ai } from "markdoc-md-editor/template-tags/ai";
-import { createTagCatalog, isAsideSection, markdocConfig } from "markdoc-md/config";
-import { validateMarkdocTemplate } from "markdoc-md/parse";
-import type { MarkdocTemplateDiagnostic } from "markdoc-md/parse";
+import { ai } from "@mdscribe/core/tags";
+import { isAsideSection, markdocMd } from "markdoc-md/config";
 
 /**
- * Tags only this app uses so far, registered the way a host extends markdoc-md:
- * `ai` instructions. An aside section is the container for `asideOnly` tags.
+ * What the app's templates may contain: markdoc-md's tags and `ai` instructions. Use it
+ * wherever templates are checked, parsed, rendered or edited. An aside section is the
+ * container for `asideOnly` tags.
  */
-export const templateTagCatalog = createTagCatalog([ai], { aside: isAsideSection });
-
-/** The markdoc-md config with this app's tags; pass it wherever templates are parsed or rendered. */
-export const appMarkdocConfig: Config = {
-	...markdocConfig,
-	tags: { ...markdocConfig.tags, ...templateTagCatalog.tags },
-};
-
-/** Complete template validation, including the app's tags. */
-export const validateAppTemplate = (content: string): MarkdocTemplateDiagnostic[] =>
-	validateMarkdocTemplate(content, appMarkdocConfig);
+export const templateLanguage = markdocMd({ aside: isAsideSection, tags: [ai] });

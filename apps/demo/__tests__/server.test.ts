@@ -150,7 +150,13 @@ describe("demo server", () => {
 				...init,
 				headers: { "content-type": "application/json", cookie: cookie ?? "", ...init.headers },
 			});
-		const template = { content: "Text", examples: [], information: "", title: "Ärztebrief" };
+		const template = {
+			content:
+				'Sehr geehrte Kollegen,\n\n{% section id="dx" title="Diagnosen" %}\n{% ai %}Diagnosen{% /ai %}\n{% /section %}\n\nMit Gruß',
+			examples: [],
+			information: "",
+			title: "Ärztebrief",
+		};
 		const body = JSON.stringify(template);
 
 		for (const path of ["/templates", "/documents", "/fill"]) {
@@ -173,6 +179,19 @@ describe("demo server", () => {
 		expect([untitled.status, await untitled.text()]).toEqual([
 			400,
 			"Die Vorlage braucht einen Titel.",
+		]);
+
+		// The editor would delete an unknown tag, and an open section would swallow the rest.
+		const broken = await call("/templates", admin.cookie, {
+			body: JSON.stringify({
+				...template,
+				content: 'Hallo {% liste %}a{% /liste %}\n\n{% section id="a" %}\nText',
+			}),
+			method: "POST",
+		});
+		expect([broken.status, await broken.text()]).toEqual([
+			422,
+			"Unbekannter Tag „liste“.\nTag „section“ wird nicht geschlossen.",
 		]);
 
 		const created = await call("/templates", admin.cookie, { body, method: "POST" });

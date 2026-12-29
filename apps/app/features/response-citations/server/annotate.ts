@@ -1,10 +1,9 @@
 import { Output, streamText } from "ai";
 import type { LanguageModel } from "ai";
 import { MAX_CITATION_QUOTE_LENGTH } from "markdoc-md/citations";
-import { validateMarkdocTemplate } from "markdoc-md/parse";
 import { z } from "zod";
 
-import { appMarkdocConfig } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 
 import { addScribeCitations } from "../markup";
 import type { ScribeCitation, ScribeCitationSource } from "../markup";
@@ -135,10 +134,9 @@ export const streamResponseCitations = async function* streamResponseCitations({
 			continue;
 		}
 		if (
-			validateMarkdocTemplate(
-				addScribeCitations(draft, [...accepted, citation]),
-				appMarkdocConfig,
-			).some((d) => d.severity === "error")
+			templateLanguage
+				.validate(addScribeCitations(draft, [...accepted, citation]))
+				.some((d) => d.severity === "error")
 		) {
 			continue;
 		}

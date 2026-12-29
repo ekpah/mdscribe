@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import renderMarkdocAsReact from "../../../../packages/markdoc-md/render/utils/render-markdoc-as-react";
 import { addScribeCitations } from "../../features/response-citations/markup";
 import { templateTagComponents } from "../../features/template-tags/components";
-import { appMarkdocConfig } from "../../features/template-tags/config";
+import { templateLanguage } from "../../features/template-tags/config";
 import { getRenderedClipboardContent } from "../../lib/rendered-clipboard";
 
 const equal = (actual: unknown, expected: unknown) => {
@@ -39,7 +39,7 @@ for (const fixture of fixtures) {
 	element.innerHTML = renderToStaticMarkup(
 		renderMarkdocAsReact(fixture.source, {
 			components: templateTagComponents,
-			config: appMarkdocConfig,
+			config: templateLanguage.config,
 			layout: "template",
 		}),
 	);
@@ -176,7 +176,7 @@ const withAside = document.createElement("div");
 withAside.innerHTML = renderToStaticMarkup(
 	renderMarkdocAsReact(
 		'{% section id="a" title="A" %}\nAlpha\n{% /section %}\n\n{% section id="x" title="Werte" type="aside" %}\nNur Ansicht\n{% /section %}\n\n{% section id="b" title="B" %}\nBeta\n{% /section %}',
-		{ components: templateTagComponents, config: appMarkdocConfig, layout: "template" },
+		{ components: templateTagComponents, config: templateLanguage.config, layout: "template" },
 	),
 );
 document.body.append(withAside);

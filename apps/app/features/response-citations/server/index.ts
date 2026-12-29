@@ -1,8 +1,7 @@
 import type { LanguageModel, streamText, UIMessageStreamWriter } from "ai";
-import { validateMarkdocTemplate } from "markdoc-md/parse";
 
 import type { Citation, CitationSource } from "@/features/citation-engine";
-import { appMarkdocConfig } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 import { createMdscribeSource } from "@/lib/citations/source";
 import type { OcrResult, OcrUIMessage } from "@/lib/ocr-types";
 import { citeWithDecisionModel } from "@/orpc/scribe/decisions/cite";
@@ -87,10 +86,9 @@ const toScribeCitations = (draft: string, citations: Citation[]): ScribeCitation
 			start: target.start,
 		};
 		if (
-			!validateMarkdocTemplate(
-				addScribeCitations(draft, [...accepted, citation]),
-				appMarkdocConfig,
-			).some((diagnostic) => diagnostic.severity === "error")
+			!templateLanguage
+				.validate(addScribeCitations(draft, [...accepted, citation]))
+				.some((diagnostic) => diagnostic.severity === "error")
 		) {
 			accepted.push(citation);
 		}

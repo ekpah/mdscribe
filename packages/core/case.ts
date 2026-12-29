@@ -1,3 +1,4 @@
+import type { TemplateLanguage } from "markdoc-md/config";
 import { analyzeMarkdocTemplate, getFormulaVariables, toBooleanValue } from "markdoc-md/parse";
 import type { VariableType } from "markdoc-md/parse";
 
@@ -121,8 +122,11 @@ export const letterPieces = (content: string) => {
 const withoutAi = (content: string) => replaceAi(content, () => "");
 
 /** Every tag `fill` can fill. `calc` is markdoc-md's to compute, but the numbers it needs are fields. */
-export const fillableTags = (content: string): FillableTag[] => {
-	const all = analyzeMarkdocTemplate(withoutAi(content));
+export const fillableTags = (
+	content: string,
+	{ config }: Pick<TemplateLanguage, "config">,
+): FillableTag[] => {
+	const all = analyzeMarkdocTemplate(withoutAi(content), config);
 	const contracts = new Map(all.variables.map((variable) => [variable.name, variable]));
 	// Lists are not filled yet: neither they nor the fields of their entries, named `list.field`.
 	const lists = all.variables.filter(({ type }) => type === "list").map(({ name }) => name);
@@ -141,7 +145,7 @@ export const fillableTags = (content: string): FillableTag[] => {
 				visit(dependency);
 			}
 		};
-		for (const { name } of analyzeMarkdocTemplate(text).variables) {
+		for (const { name } of analyzeMarkdocTemplate(text, config).variables) {
 			if (!isInList(name)) {
 				visit(name);
 			}

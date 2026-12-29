@@ -1,5 +1,6 @@
 import { extractJsonMiddleware, generateText, Output, streamText, wrapLanguageModel } from "ai";
 import type { LanguageModel } from "ai";
+import type { TemplateLanguage } from "markdoc-md/config";
 import { z } from "zod";
 
 import { fillableTags, letterPieces, shownValues, toFieldValue } from "./case";
@@ -31,6 +32,7 @@ export interface FillOptions {
 	only?: string[];
 	parts?: PromptPart[];
 	template: ExchangeTemplate;
+	templateLanguage: TemplateLanguage;
 	/** Defaults to today in German format. */
 	todaysDate?: string;
 }
@@ -335,7 +337,7 @@ const guard = async function* guard(
  * `values` event at the end. Apply each event to the case with `applyEvent`.
  */
 export const fill = (options: FillOptions): AsyncGenerator<FillEvent, void> => {
-	const all = fillableTags(options.template.content);
+	const all = fillableTags(options.template.content, options.templateLanguage);
 	const unknown = options.only?.find((name) => !all.some((tag) => tag.name === name));
 	if (unknown !== undefined) {
 		throw new Error(`"${unknown}" is no tag of this template.`);

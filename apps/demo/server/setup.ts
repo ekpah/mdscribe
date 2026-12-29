@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { loadConfig } from "@mdscribe/core";
+import { createMdscribe } from "@mdscribe/core";
 import { createTemplateStore, migrateCore, openSqlite } from "@mdscribe/core/store";
 import type { CoreTables } from "@mdscribe/core/store";
 import { documentsPlugin } from "@mdscribe/plugin-documents";
@@ -12,6 +12,7 @@ import { sql } from "kysely";
 import type { Kysely } from "kysely";
 
 import { MIN_PASSWORD_LENGTH } from "../shared";
+import { templateLanguage } from "../template-language";
 import { createUser } from "./accounts";
 
 /**
@@ -95,7 +96,11 @@ const createFirstAdmin = async (auth: Auth, db: Kysely<CoreTables>, settings: Se
 /** Opens the install described by `env`, for the app, the user commands and tests. */
 export const createServer = async (env: Record<string, string | undefined> = process.env) => {
 	const settings = readSettings(env);
-	const config = await loadConfig(settings.configPath, [documentsPlugin]);
+	const mdscribe = await createMdscribe({
+		config: settings.configPath,
+		plugins: [documentsPlugin],
+		templateLanguage,
+	});
 	const db = openSqlite<CoreTables>(join(settings.dataDir, "mdscribe.db"));
 	const auth = createAuth(db, settings);
 	await migrateCore(db);
@@ -104,8 +109,8 @@ export const createServer = async (env: Record<string, string | undefined> = pro
 	await createFirstAdmin(auth, db, settings);
 	return {
 		auth,
-		config,
 		db,
+		mdscribe,
 		origin: new URL(settings.url).origin,
 		templates: createTemplateStore(db),
 	};

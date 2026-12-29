@@ -22,6 +22,7 @@
 		"@internationalized/date": "^3.12.4",
 		"@llamaindex/liteparse": "2.26.0",
 		"@markdoc/markdoc": "^0.7.0",
+		"@mdscribe/core": "workspace:*",
 		"@openrouter/ai-sdk-provider": "^3.1.0",
 		"@orpc/client": "^1.17.4",
 		"@orpc/server": "^1.17.4",

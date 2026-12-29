@@ -30,7 +30,6 @@ import {
 	Sparkles,
 	Square,
 } from "lucide-react";
-import { markdocConfig } from "markdoc-md/config";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
 import type { ListValue, VariableValue } from "markdoc-md/react";
 import { createContext, Fragment, useCallback, useContext, useMemo, useRef, useState } from "react";
@@ -38,6 +37,7 @@ import type { ReactNode, SetStateAction } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
+import { templateLanguage } from "../../template-language";
 import { CaseFiles, useCase } from "../case";
 import { useSession } from "../session";
 import type { Template } from "../session";
@@ -81,10 +81,10 @@ const AiSlot = createContext<RenderAi>(() => null);
  */
 const LetterAi = ({ inline, name }: { inline?: boolean; name: string }) =>
 	useContext(AiSlot)(name, Boolean(inline));
-const LETTER_CONFIG: typeof markdocConfig = {
-	...markdocConfig,
+const LETTER_CONFIG: typeof templateLanguage.config = {
+	...templateLanguage.config,
 	tags: {
-		...markdocConfig.tags,
+		...templateLanguage.config.tags,
 		ai: {
 			attributes: {
 				inline: { type: Boolean },
@@ -121,7 +121,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 			documents.length === 0 &&
 			"Gib erst Hintergrund ein oder lade Dateien hoch.",
 	].find((reason) => typeof reason === "string");
-	const tags = useMemo(() => fillableTags(template.content), [template.content]);
+	const tags = useMemo(() => fillableTags(template.content, templateLanguage), [template.content]);
 	const pieces = useMemo(() => letterPieces(template.content), [template.content]);
 	const [copied, setCopied] = useState<string | null>(null);
 	const [running, setRunning] = useState<string | null>(null);

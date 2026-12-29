@@ -60,6 +60,8 @@ export { MAX_CITATION_QUOTE_LENGTH } from "./citations/types";
 export type { CitationRequest } from "./citations/types";
 export { builtinTagCatalog, markdocConfig } from "./markdoc-config";
 export { createTagCatalog, defineTag, variable } from "./markdoc-config/define-tag";
+export { markdocMd } from "./template-language";
+export type { TemplateLanguage } from "./template-language";
 export type {
 	DiagnosticOf,
 	ScopedTagNode,

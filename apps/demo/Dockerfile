@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The self-hosted MDScribe image. Build from the repository root:
 #   docker build -f apps/demo/Dockerfile -t mdscribe-demo .
-FROM oven/bun:1.4.5-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 WORKDIR /app
 
 # ---- Pruner ----

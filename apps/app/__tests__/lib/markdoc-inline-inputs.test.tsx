@@ -11,7 +11,7 @@ import {
 } from "../../app/_components/markdoc-inline-inputs";
 import type { InlineFields } from "../../app/_components/markdoc-inline-inputs";
 import { templateTagComponents } from "../../features/template-tags/components";
-import { appMarkdocConfig } from "../../features/template-tags/config";
+import { templateLanguage } from "../../features/template-tags/config";
 
 const markdocContent = `{% switch "symptom" %}{% case "none" %}No symptoms{% /case %}{% case "present" %}Symptoms for {% info "days" type="number" /%} days{% /case %}{% /switch %}
 
@@ -92,7 +92,7 @@ Stabil
 		<InlineFieldsProvider value={fields}>
 			<DynamicMarkdocRenderer
 				components={{ ...inlineInputComponents, ...templateTagComponents }}
-				config={appMarkdocConfig}
+				config={templateLanguage.config}
 				markdocContent={content}
 				onVariableChange={() => {}}
 				variables={{ weight: 93 }}
@@ -112,7 +112,7 @@ Stabil
 
 	test("one fill run covers fields that appear only in an aside", () => {
 		const labels = collectFillInputFields(
-			parseMarkdocToInputs(content, appMarkdocConfig),
+			parseMarkdocToInputs(content, templateLanguage.config),
 		).fields.map(({ label }) => label);
 		expect(labels).toEqual(["weight", "FEV1"]);
 	});

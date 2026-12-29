@@ -1,26 +1,5 @@
-import type {
-	MarkdocContractAttribute,
-	MarkdocTemplateDiagnostic,
-	VariableType,
-} from "markdoc-md/parse";
-
-const MARKDOC_ATTRIBUTE_LABELS: Record<MarkdocContractAttribute, string> = {
-	description: "Beschreibung",
-	formula: "Formel",
-	label: "Kurzname",
-	round: "Rundung",
-	source: "Quelle",
-	unit: "Einheit",
-};
-
-const VARIABLE_TYPE_LABELS: Record<VariableType, string> = {
-	boolean: "Checkbox",
-	date: "Datum",
-	enum: "Auswahl",
-	list: "Liste",
-	number: "Zahl",
-	string: "Text",
-};
+import { describeDiagnostic } from "markdoc-md/messages";
+import type { MarkdocTemplateDiagnostic } from "markdoc-md/parse";
 
 // Read at render time: a date fixed at module load goes stale on a long-running
 // server, and the browser's newer date then breaks hydration.
@@ -31,92 +10,38 @@ const formatLandingDate = () =>
 		timeZone: "Europe/Berlin",
 	}).format(new Date());
 
-const MARKDOC_TYPE_LABELS: Record<string, string> = {
-	Array: "Liste",
-	Boolean: "true oder false",
-	Number: "Zahl",
-	Object: "Objekt",
-	String: "Text",
-};
-
-/** Markdoc names untagged Markdown structure by node type. */
-const MARKDOC_NODE_LABELS: Record<string, string> = {
-	heading: "Überschrift",
-	inline: "Textzeile",
-	item: "Listeneintrag",
-	list: "Liste",
-	paragraph: "Absatz",
-};
-
-const formatAllowedValues = (message: string): string => {
-	try {
-		const allowed: unknown = JSON.parse(/one of (\[.*?\])/u.exec(message)?.[1] ?? "null");
-		return Array.isArray(allowed) ? ` (erlaubt: ${allowed.join(", ")})` : "";
-	} catch {
-		return "";
-	}
-};
-
-/** German text per Markdoc schema error; `name` and `other` are the names quoted in Markdoc's message. */
-const MARKDOC_SCHEMA_MESSAGES: Record<
-	string,
-	(name: string, other: string, message: string) => string
-> = {
-	"attribute-missing-required": (name) => `Pflichtattribut „${name}“ fehlt.`,
-	"attribute-type-invalid": (name, other) =>
-		`Attribut „${name}“ hat den falschen Typ (erwartet: ${other
-			.split(" | ")
-			.map((type) => MARKDOC_TYPE_LABELS[type] ?? type)
-			.join(" oder ")}).`,
-	"attribute-undefined": (name) => `Unbekanntes Attribut „${name}“.`,
-	"attribute-value-invalid": (name, _other, message) =>
-		`Attribut „${name}“ hat einen ungültigen Wert${formatAllowedValues(message)}.`,
+/** Texts for schema errors of markdoc-md's tags, by the name quoted in Markdoc's message. */
+const TAG_SCHEMA_MESSAGES: Record<string, (name: string) => string> = {
 	"calc-formula-invalid": () =>
 		"Die Formel eines Calc-Tags ist ungültig. Prüfen Sie Klammern und Operatoren.",
 	"calc-primary-invalid": () => "Ein Calc-Tag braucht einen Namen.",
-	"child-invalid": (name, other) => `„${name}“ darf nicht in „${other}“ stehen.`,
-	"duplicate-attribute": (name) => `Attribut „${name}“ ist mehrfach gesetzt.`,
-	"function-undefined": (name) => `Unbekannte Funktion „${name}“.`,
-	"missing-closing": (name) => `Tag „${name}“ wird nicht geschlossen.`,
-	"missing-opening": (name) =>
-		name && name !== "tag"
-			? `Zu „${name}“ fehlt der öffnende Tag.`
-			: "Ein schließender Tag hat keinen passenden öffnenden Tag.",
-	"parse-error": () => "Ein Tag ist nicht korrekt geschrieben ({% … %}).",
-	"round-value-invalid": () => "„round“ muss false oder eine ganze Zahl von 0 bis 100 sein.",
 	"section-duplicate-id": (name) => `Die Abschnitts-ID „${name}“ ist mehrfach vergeben.`,
 	"section-id-invalid": () =>
 		"Die ID eines Abschnitts darf nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.",
 	"section-nested": () =>
 		"Abschnitte stehen auf oberster Ebene, nicht in anderen Tags, Listen oder Abschnitten.",
-	"tag-placement-invalid": (name) =>
-		`Tag „${name}“ steht an einer ungültigen Stelle (eigene Zeile oder innerhalb einer Zeile).`,
-	"tag-selfclosing-has-children": (name) => `Tag „${name}“ muss selbstschließend sein (mit /%}).`,
 	"switch-type-legacy": (name) =>
 		name === "checkbox"
 			? 'Switch-Typ „checkbox“ ist veraltet. Bitte type="boolean" schreiben.'
 			: `Switch-Typ „${name}“ ist veraltet. Bitte type weglassen.`,
-	"tag-undefined": (name) => `Unbekannter Tag „${name}“.`,
-	"variable-undefined": (name) => `Unbekannte Variable „${name}“.`,
 };
 
-/**
- * Markdoc only provides English messages; unknown errors fall back to them.
- */
-const formatMarkdocSchemaDiagnostic = (id: string, message: string): string => {
-	const [name = "", other = ""] = [...message.matchAll(/(?:^|\s)'([^']*)'/gu)].map(
-		(match) => MARKDOC_NODE_LABELS[match[1] ?? ""] ?? match[1] ?? "",
-	);
-	return MARKDOC_SCHEMA_MESSAGES[id]?.(name, other, message) ?? message;
+const formatSchemaDiagnostic = (
+	diagnostic: Extract<MarkdocTemplateDiagnostic, { code: "markdoc-schema" }>,
+): string => {
+	const name = /(?:^|\s)'([^']*)'/u.exec(diagnostic.message)?.[1] ?? "";
+	return TAG_SCHEMA_MESSAGES[diagnostic.id]?.(name) ?? describeDiagnostic(diagnostic);
 };
 
 export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic): string => {
 	switch (diagnostic.code) {
 		case "markdoc-schema": {
-			return formatMarkdocSchemaDiagnostic(diagnostic.id, diagnostic.message);
+			return formatSchemaDiagnostic(diagnostic);
 		}
-		case "source-invalid": {
-			return `Die Quelle „${diagnostic.source}“ ist keine gültige URL. Ein „+“ in der Abfrage bitte als %2B schreiben.`;
+		case "source-invalid":
+		case "variable-settings-conflict":
+		case "variable-type-conflict": {
+			return describeDiagnostic(diagnostic);
 		}
 		case "citation-source-invalid": {
 			return `Die Zitatquelle „${diagnostic.source}“ ist ungültig.`;
@@ -128,15 +53,6 @@ export const formatMarkdocTagDiagnostic = (diagnostic: MarkdocTemplateDiagnostic
 			// The limit is part of the message, so this module never loads markdoc-md.
 			const limit = /\d+/u.exec(diagnostic.message)?.[0];
 			return `Zitate dürfen höchstens ${limit ?? "die erlaubte Anzahl"} Zeichen enthalten.`;
-		}
-		case "variable-type-conflict": {
-			return `„${diagnostic.name}“ wird sowohl als ${VARIABLE_TYPE_LABELS[diagnostic.firstType]} als auch als ${VARIABLE_TYPE_LABELS[diagnostic.conflictingType]} verwendet.`;
-		}
-		case "variable-settings-conflict": {
-			const attributes = diagnostic.conflicts
-				.map((conflict) => MARKDOC_ATTRIBUTE_LABELS[conflict.attribute])
-				.join(", ");
-			return `„${diagnostic.name}“ verwendet widersprüchliche Einstellungen: ${attributes}.`;
 		}
 		case "case-condition-invalid": {
 			const reasons = {

@@ -21,8 +21,8 @@ import { ensureCalcFormulaComponents } from "./editor-helpers/calc-components";
 import { formatCaseConditionLabel } from "./editor-helpers/case-condition";
 import type { SwitchCase } from "./editor-helpers/cases";
 import {
-	getPluginRenderNames,
-	getPluginTagNames,
+	getHostRenderNames,
+	getHostTagNames,
 	toEditorHTML,
 	toMarkdoc,
 	validateEditorTemplate,
@@ -53,15 +53,15 @@ const NORMALIZATION_META = "markdoc-normalization";
 const pasteTags = () => tagEditors.flatMap((editor) => editor.pasteTags ?? []);
 const toElementName = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
 
-/** Tags pasted as Markdoc text become editor tags, including the tags plugins add. */
+/** Tags pasted as Markdoc text become editor tags, including the host's own. */
 const markdocInputTagPattern = () =>
 	new RegExp(
-		String.raw`\{%\s*(?:${["table", ...pasteTags(), ...getPluginTagNames()].join("|")})\b`,
+		String.raw`\{%\s*(?:${["table", ...pasteTags(), ...getHostTagNames()].join("|")})\b`,
 		"iu",
 	);
 const tiptapInputElementPattern = () =>
 	new RegExp(
-		String.raw`<(?:${["table", ...pasteTags().map(toElementName), ...getPluginRenderNames()].join("|")})\b`,
+		String.raw`<(?:${["table", ...pasteTags().map(toElementName), ...getHostRenderNames()].join("|")})\b`,
 		"iu",
 	);
 

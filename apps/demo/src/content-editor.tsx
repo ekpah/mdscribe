@@ -1,13 +1,14 @@
 import type { Editor } from "@tiptap/react";
-import { registerMarkdocEditorPlugin } from "markdoc-md-editor/plugins";
+import { setupEditor } from "markdoc-md-editor/plugins";
 import { TagInspector } from "markdoc-md-editor/tag-inspector/tag-inspector";
 import { TagInspectorSheet } from "markdoc-md-editor/tag-inspector/tag-inspector-sheet";
 import { aiEditor } from "markdoc-md-editor/template-tags/ai-editor";
 import TipTap from "markdoc-md-editor/tip-tap";
 import { useState } from "react";
 
-// Without this tag, the editor would drop every `ai` from a template it saves.
-registerMarkdocEditorPlugin(aiEditor);
+import { templateLanguage } from "../template-language";
+
+setupEditor({ plugins: [aiEditor], templateLanguage });
 
 /**
  * A template's text with the selected tag's properties, such as a field's name: beside the

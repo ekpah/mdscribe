@@ -15,11 +15,7 @@ import { renderMarkdocAsReact } from "markdoc-md/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { templateTagComponents } from "../../features/template-tags/components";
-import {
-	appMarkdocConfig,
-	templateTagCatalog,
-	validateAppTemplate,
-} from "../../features/template-tags/config";
+import { templateLanguage } from "../../features/template-tags/config";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
 {% ai %}Hauptdiagnose{% /ai %}
@@ -35,13 +31,15 @@ const INLINE = 'Verlauf: {% ai %}kurz (extern) zusammenfassen{% /ai %} {% info "
 const BLOCK = "{% ai %}\nAbsatz mit Aufnahmegrund.\n{% /ai %}\n\nText";
 
 const ids = (content: string) =>
-	validateAppTemplate(content).flatMap((d) => (d.code === "markdoc-schema" ? [d.id] : [d.code]));
+	templateLanguage
+		.validate(content)
+		.flatMap((d) => (d.code === "markdoc-schema" ? [d.id] : [d.code]));
 
 const renderTemplate = (source: string) =>
 	renderToStaticMarkup(
 		renderMarkdocAsReact(source, {
 			components: templateTagComponents,
-			config: appMarkdocConfig,
+			config: templateLanguage.config,
 			layout: "template",
 		}),
 	);
@@ -49,13 +47,15 @@ const renderTemplate = (source: string) =>
 describe("app template tags", () => {
 	test("markdoc-md alone does not know them; the app config accepts them", () => {
 		expect(validateMarkdocTemplate(INLINE).map((d) => d.code)).toContain("markdoc-schema");
-		expect(validateAppTemplate(INLINE)).toEqual([]);
-		expect(validateAppTemplate(BLOCK)).toEqual([]);
-		expect(validateAppTemplate(LETTER)).toEqual([]);
+		expect(templateLanguage.validate(INLINE)).toEqual([]);
+		expect(templateLanguage.validate(BLOCK)).toEqual([]);
+		expect(templateLanguage.validate(LETTER)).toEqual([]);
 	});
 
 	test("variables inside sections and instructions are found like any other", () => {
-		const names = analyzeMarkdocTemplate(LETTER, appMarkdocConfig).variables.map((v) => v.name);
+		const names = analyzeMarkdocTemplate(LETTER, templateLanguage.config).variables.map(
+			(v) => v.name,
+		);
 		expect(names).toEqual(["Raucher", "Packungsjahre"]);
 	});
 
@@ -90,7 +90,7 @@ describe("app template tags", () => {
 	});
 
 	test("the editor receives an element per tag", () => {
-		const html = renderTipTapHTML(`${INLINE}\n\n${LETTER}`, { config: appMarkdocConfig });
+		const html = renderTipTapHTML(`${INLINE}\n\n${LETTER}`, { config: templateLanguage.config });
 		expect(html).toContain("<Ai>kurz (extern) zusammenfassen</Ai>");
 		expect(html).toContain('<Section id="diagnosen" title="Diagnosen">');
 	});
@@ -135,7 +135,7 @@ Text B
 
 describe("aside sections", () => {
 	test("a template without type behaves exactly as before", () => {
-		expect(validateAppTemplate(LETTER)).toEqual([]);
+		expect(templateLanguage.validate(LETTER)).toEqual([]);
 		expect(getTemplateSections(LETTER).map((section) => section.id)).toEqual([
 			"diagnosen",
 			"anamnese",
@@ -146,7 +146,7 @@ describe("aside sections", () => {
 	});
 
 	test("only text sections are letter parts; each aside sits above the next part", () => {
-		expect(validateAppTemplate(WITH_ASIDE)).toEqual([]);
+		expect(templateLanguage.validate(WITH_ASIDE)).toEqual([]);
 		expect(getTemplateSections(WITH_ASIDE).map((section) => section.id)).toEqual([
 			"anamnese",
 			"beurteilung",
@@ -192,7 +192,7 @@ describe("aside sections", () => {
 		const html = renderTemplate(WITH_ASIDE);
 		expect(html).toMatch(/<section[^>]*data-markdoc-aside=""[^>]*data-section-id="lufu"/u);
 		expect(html).toContain("Arbeitsansicht");
-		expect(renderTipTapHTML(WITH_ASIDE, { config: appMarkdocConfig })).toContain(
+		expect(renderTipTapHTML(WITH_ASIDE, { config: templateLanguage.config })).toContain(
 			'<Section id="lufu" title="Lungenfunktion" type="aside">',
 		);
 	});
@@ -208,9 +208,9 @@ describe("aside sections", () => {
 		});
 		// The app's own config plus the display tag, checked through Markdoc validation.
 		const config = {
-			...appMarkdocConfig,
+			...templateLanguage.config,
 			tags: {
-				...appMarkdocConfig.tags,
+				...templateLanguage.config.tags,
 				...createTagCatalog([gauge], { aside: isAsideSection }).tags,
 			},
 		};
@@ -225,8 +225,8 @@ describe("aside sections", () => {
 	});
 
 	test("the app's tags come from their definitions; section comes from markdoc-md", () => {
-		expect(templateTagCatalog.definitions.map((definition) => definition.name)).toEqual(["ai"]);
-		expect(appMarkdocConfig.tags?.section?.attributes?.type).toBeDefined();
-		expect(templateTagCatalog.guidance).toHaveLength(1);
+		expect(templateLanguage.tags.map((definition) => definition.name)).toEqual(["ai"]);
+		expect(templateLanguage.config.tags?.section?.attributes?.type).toBeDefined();
+		expect(templateLanguage.guidance).toHaveLength(1);
 	});
 });

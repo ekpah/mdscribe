@@ -43,6 +43,10 @@
 			"types": "./dist/config.d.ts",
 			"import": "./dist/config.js"
 		},
+		"./messages": {
+			"types": "./dist/messages.d.ts",
+			"import": "./dist/messages.js"
+		},
 		"./parse": {
 			"types": "./dist/parse.d.ts",
 			"import": "./dist/parse.js"

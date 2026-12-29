@@ -13,7 +13,6 @@
 		"./tag-inspector/tag-inspector": "./tag-inspector/tag-inspector.tsx",
 		"./tag-inspector/tag-inspector-sheet": "./tag-inspector/tag-inspector-sheet.tsx",
 		"./tag-inspector/use-selected-markdoc-tag": "./tag-inspector/use-selected-markdoc-tag.ts",
-		"./template-tags/ai": "./template-tags/ai.ts",
 		"./template-tags/ai-editor": "./template-tags/ai-editor.tsx",
 		"./tip-tap": "./tip-tap.tsx",
 		"./tiptap-extension": "./tiptap-extension/index.ts",

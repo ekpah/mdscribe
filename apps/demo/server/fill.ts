@@ -1,4 +1,3 @@
-import { fill, resolveModel } from "@mdscribe/core";
 import { documentsPromptPart } from "@mdscribe/plugin-documents";
 import { z } from "zod";
 
@@ -41,7 +40,7 @@ const requestSchema = z.object({
  * Nothing of the case is stored.
  */
 export const fillResponse = async (
-	{ config, templates }: Pick<Server, "config" | "templates">,
+	{ mdscribe: { fill }, templates }: Pick<Server, "mdscribe" | "templates">,
 	request: Request,
 ): Promise<Response> => {
 	const input = requestSchema.safeParse(await request.json().catch(() => null));
@@ -68,7 +67,6 @@ export const fillResponse = async (
 		events = fill({
 			abortSignal: request.signal,
 			case: { background, values },
-			model: resolveModel(config, config.model),
 			only,
 			parts: documentsPart ? [documentsPart] : [],
 			template,

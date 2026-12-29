@@ -1,12 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
+import { markdocMd } from "markdoc-md/config";
 import { z } from "zod";
 
 import { applyEvent, fillableTags, letterPieces, shownValues } from "../case";
 import type { FillEvent, TagValues, Value } from "../case";
+import { fill } from "../fill";
 import {
 	ConfigError,
-	fill,
 	parseConfig,
 	parseExchange,
 	pluginSettings,
@@ -16,6 +17,9 @@ import {
 import { letterParts } from "../sections";
 import { createTemplateStore, migrateCore, openSqlite } from "../store";
 import type { CoreTables } from "../store";
+import { ai as aiTag } from "../tags";
+
+const templateLanguage = markdocMd({ tags: [aiTag] });
 
 const baseConfig = {
 	model: "klinik/medgemma-2",
@@ -177,7 +181,7 @@ Medikation:
 
 describe("fillable tags", () => {
 	test("names ai tags by position, fields by name, and gives a calculation's numbers to its section", () => {
-		expect(fillableTags(LETTER)).toEqual([
+		expect(fillableTags(LETTER, templateLanguage)).toEqual([
 			expect.objectContaining({ kind: "field", name: "datum", sections: [], type: "date" }),
 			expect.objectContaining({ kind: "field", name: "gold", sections: ["dx"] }),
 			expect.objectContaining({ name: "gruppe", options: ["A", "E"], type: "enum" }),
@@ -205,7 +209,7 @@ describe("fillable tags", () => {
 	test("leaves out lists and the fields of their entries, which are not filled yet", () => {
 		const template =
 			'{% info "name" /%}\n\n{% section id="med" title="Medikation" %}\n{% list "medikamente" %}{% info "wirkstoff" /%} {% info "dosis" type="number" /%}{% /list %}\n{% /section %}';
-		expect(fillableTags(template).map(({ name }) => name)).toEqual(["name"]);
+		expect(fillableTags(template, templateLanguage).map(({ name }) => name)).toEqual(["name"]);
 	});
 });
 
@@ -358,6 +362,7 @@ describe("fill", () => {
 					{ context: " ", pluginId: "audio", system: "AUDIO" },
 				],
 				template,
+				templateLanguage,
 				todaysDate: "14.12.2026",
 			}),
 		);
@@ -405,7 +410,13 @@ describe("fill", () => {
 	test("fills only the named tags, and a failed call still lets the other arrive", async () => {
 		requests.length = 0;
 		const only = await collect(
-			fill({ case: { background: "x", values: {} }, model, only: ["verlauf/1"], template }),
+			fill({
+				case: { background: "x", values: {} },
+				model,
+				only: ["verlauf/1"],
+				template,
+				templateLanguage,
+			}),
 		);
 		expect(requests.filter((request) => !request.stream)).toHaveLength(0);
 		expect(only.at(-1)).toMatchObject({
@@ -413,12 +424,24 @@ describe("fill", () => {
 			values: { "verlauf/1": "Rasche Besserung." },
 		});
 		expect(() =>
-			fill({ case: { background: "", values: {} }, model, only: ["nix"], template }),
+			fill({
+				case: { background: "", values: {} },
+				model,
+				only: ["nix"],
+				template,
+				templateLanguage,
+			}),
 		).toThrow("nix");
 
 		valuesStatus = 400;
 		const events = await collect(
-			fill({ case: { background: "x", values: {} }, model, only: ["fev1", "/1"], template }),
+			fill({
+				case: { background: "x", values: {} },
+				model,
+				only: ["fev1", "/1"],
+				template,
+				templateLanguage,
+			}),
 		);
 		expect(events).toContainEqual({ message: expect.any(String), tags: ["fev1"], type: "error" });
 		expect(events).toContainEqual(expect.objectContaining({ tags: ["/1"], type: "values" }));

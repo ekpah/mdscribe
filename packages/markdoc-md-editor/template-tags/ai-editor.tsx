@@ -5,10 +5,8 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { createTagCatalog } from "markdoc-md/config";
 
 import type { MarkdocEditorPlugin } from "../plugins";
-import { ai } from "./ai";
 import { AiBlockTag, AiTag } from "./ai-tag";
 
 const Toolbar = ({
@@ -78,5 +76,5 @@ export const aiEditor: MarkdocEditorPlugin = {
 				? `{% ai %}\n${innerContent}{% /ai %}\n\n`
 				: `{% ai %}${innerContent}{% /ai %}`,
 	},
-	tags: createTagCatalog([ai]).tags,
+	tags: ["ai"],
 };

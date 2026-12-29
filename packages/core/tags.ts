@@ -2,7 +2,12 @@ import { Tag } from "@markdoc/markdoc";
 import type { Config, Node } from "@markdoc/markdoc";
 import { defineTag } from "markdoc-md/config";
 
-// An instruction for the AI, inline or around whole paragraphs; never part of the text.
+/**
+ * The tags Core gives a meaning: `fill` writes a text for every `ai`. A host lists them in its
+ * template language. No server dependencies, so hosts use them in the browser too.
+ */
+
+/** An instruction for the AI, inline or around whole paragraphs; never part of the text. */
 export const ai = defineTag({
 	content: [
 		"blockquote",

@@ -19,7 +19,8 @@ React for parsing, validation, or source resolution.
 | Import | Purpose | Runtime |
 | --- | --- | --- |
 | `markdoc-md` | Headless config, validation, input analysis, source and citation helpers | Node or browser |
-| `markdoc-md/config` | Default Markdoc schema and the `defineTag` tag catalog | Node or browser |
+| `markdoc-md/config` | Default Markdoc schema, `defineTag` and the template language `markdocMd` | Node or browser |
+| `markdoc-md/messages` | German texts of the diagnostics no tag owns; loads no Markdoc | Node or browser |
 | `markdoc-md/parse` | Input analysis, validation, and boolean coercion | Node or browser |
 | `markdoc-md/citations` | Reading and writing `cite` attributes | Node or browser |
 | `markdoc-md/sources` | The `Source` contract, `resolveSources` and `parseSourceUrl` | Node or browser |
@@ -126,8 +127,13 @@ Renderers are keyed by lowercase element name and also apply inside `switch` and
 ### Tag definitions and catalogs
 
 Instead of writing a schema, a component name, placement rules, and model guidance separately, a host
-can declare each tag once with `defineTag` and collect its tags with `createTagCatalog`. Templates never
-bring code: only tags the host registers exist.
+can declare each tag once with `defineTag`. Templates never bring code: only tags the host registers exist.
+
+`markdocMd({ tags, aside })` puts the built-in tags and the host's into one template language, which the
+host uses wherever templates are read: `config` for parsing and rendering, `validate(content)` for
+checking, `message(diagnostic)` for the German text of every diagnostic, `guidance` for models and `tags`
+for the host's definitions. `createTagCatalog`, shown below, is the step under it for hosts that build
+their own config.
 
 ```ts
 import { createTagCatalog, defineTag, markdocConfig, variable } from "markdoc-md/config";

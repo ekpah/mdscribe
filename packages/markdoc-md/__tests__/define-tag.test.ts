@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { Node } from "@markdoc/markdoc";
 
-import { createTagCatalog, defineTag, variable } from "../config";
+import { createTagCatalog, defineTag, markdocMd, variable } from "../config";
 import { markdocConfig } from "../markdoc-config";
 import { validateMarkdocTemplate } from "../parse/validate-markdoc-template";
 
@@ -110,5 +110,38 @@ describe("defineTag catalog", () => {
 				.map(({ attribute, type, name, tag }) => ({ attribute, type, name, tag })),
 		).toEqual([{ attribute: "value", type: "number", name: "FEV1", tag: "gauge" }]);
 		expect(() => createTagCatalog([gauge, gauge])).toThrow("defined more than once");
+	});
+});
+
+describe("markdocMd", () => {
+	test("knows the host's tags beside the built-in ones and words every problem in German", () => {
+		const language = markdocMd({
+			tags: [
+				defineTag({
+					description: "A stamp.",
+					message: (diagnostic) =>
+						diagnostic.code === "markdoc-schema" && diagnostic.id === "stamp-empty"
+							? "Der Stempel ist leer."
+							: undefined,
+					name: "stamp",
+					render: "Stamp",
+					validate: (node) =>
+						node.children.length === 0
+							? [{ id: "stamp-empty", level: "error", message: "The stamp is empty." }]
+							: [],
+				}),
+			],
+		});
+		const messages = (content: string) => language.validate(content).map(language.message);
+		expect(messages('Vorab {% info "a" /%}\n\n{% stamp %}ok{% /stamp %}')).toEqual([]);
+		// One from the host's tag, one from a built-in tag, and the ones no tag owns.
+		expect(messages("{% stamp /%}")).toEqual(["Der Stempel ist leer."]);
+		expect(messages('{% calc "x" formula="[x] + 1" /%}')).toEqual([
+			"Calc „x“ hängt von sich selbst ab.",
+		]);
+		expect(messages("{% liste %}a{% /liste %}")).toEqual(["Unbekannter Tag „liste“."]);
+		expect(messages('{% info "a" type="number" /%} {% info "a" type="date" /%}')).toEqual([
+			"„a“ wird sowohl als Zahl als auch als Datum verwendet.",
+		]);
 	});
 });

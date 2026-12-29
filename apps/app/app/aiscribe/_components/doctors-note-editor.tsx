@@ -26,7 +26,7 @@ import { useCitationPreview } from "@/app/_components/use-citation-preview";
 import { useFillInputs } from "@/app/_components/use-fill-inputs";
 import { TemplateNavigation } from "@/app/templates/_components/template-navigation";
 import { templateTagComponents } from "@/features/template-tags/components";
-import { appMarkdocConfig } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 import { copyToClipboard, getRenderedClipboardContent } from "@/lib/rendered-clipboard";
 import { USER_MESSAGES } from "@/lib/user-messages";
 
@@ -72,7 +72,7 @@ const AsideView = ({
 			// As wide as the letter parts, not prose width.
 			className="prose prose-slate prose-sm max-w-none"
 			components={asideComponents}
-			config={appMarkdocConfig}
+			config={templateLanguage.config}
 			layout="template"
 			markdocContent={`{% section id="${aside.id}" title=${JSON.stringify(aside.label)} type="aside" %}\n${aside.template}\n{% /section %}`}
 			onVariableChange={fields.setValue}
@@ -99,7 +99,8 @@ const useAsideFields = (
 	inputContext: InputContextController,
 ) => {
 	const inputTags = useMemo(
-		() => (fieldTemplate ? parseMarkdocToInputs(fieldTemplate.content, appMarkdocConfig) : []),
+		() =>
+			fieldTemplate ? parseMarkdocToInputs(fieldTemplate.content, templateLanguage.config) : [],
 		[fieldTemplate],
 	);
 	const { citationPreview, fillInputs, setSubmittedFiles } = useFillInputs({

@@ -25,6 +25,7 @@ export const EditPage = ({ template }: { template?: Template }) => {
 	const [values, setValues] = useState<ExchangeTemplate>(template ?? EMPTY);
 	const [pending, startTransition] = useTransition();
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	const [problem, setProblem] = useState("");
 	const set = (change: Partial<ExchangeTemplate>) =>
 		setValues((current) => ({ ...current, ...change }));
 
@@ -47,6 +48,7 @@ export const EditPage = ({ template }: { template?: Template }) => {
 				className="flex flex-col gap-5"
 				onSubmit={(event) => {
 					event.preventDefault();
+					setProblem("");
 					startTransition(async () => {
 						try {
 							// TipTap keeps an empty line below a section or table that ends the text.
@@ -56,7 +58,7 @@ export const EditPage = ({ template }: { template?: Template }) => {
 							toast.success("Gespeichert.");
 							navigate(`/templates/${savedId}`);
 						} catch (error) {
-							toast.error((error as Error).message || "Speichern fehlgeschlagen.");
+							setProblem((error as Error).message || "Das Speichern hat nicht geklappt.");
 						}
 					});
 				}}
@@ -103,6 +105,15 @@ export const EditPage = ({ template }: { template?: Template }) => {
 						<SaveIcon /> Speichern
 					</Button>
 				</div>
+				{problem ? (
+					<div
+						className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+						role="alert"
+					>
+						<p className="font-medium text-destructive">Nicht gespeichert</p>
+						<p className="whitespace-pre-line">{problem}</p>
+					</div>
+				) : null}
 				<div className="flex flex-col gap-1.5">
 					<span className="font-medium text-sm">Inhalt</span>
 					<Suspense fallback={<Skeleton className="h-64 w-full" />}>

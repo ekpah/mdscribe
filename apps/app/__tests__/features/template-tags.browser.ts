@@ -3,11 +3,11 @@
 // agent-browser eval --stdin < /tmp/template-tags.js
 import { htmlToMarkdoc, renderTipTapHTML } from "markdoc-md-editor/conversion";
 
-import { appMarkdocConfig } from "../../features/template-tags/config";
+import { templateLanguage } from "../../features/template-tags/config";
 import { templateTagEditors } from "../../features/template-tags/editor";
 
 const roundTrip = (source: string) =>
-	htmlToMarkdoc(renderTipTapHTML(source, { config: appMarkdocConfig }), {
+	htmlToMarkdoc(renderTipTapHTML(source, { config: templateLanguage.config }), {
 		renderers: Object.assign({}, ...templateTagEditors.map((plugin) => plugin.renderers)),
 	});
 

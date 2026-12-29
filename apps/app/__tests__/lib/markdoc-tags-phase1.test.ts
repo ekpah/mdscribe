@@ -317,8 +317,7 @@ describe("markdoc tags phase 1 regressions", () => {
 	});
 
 	test("preserves and merges an Info source attribute", () => {
-		const fhirSource =
-			"fhir://Observation.where(code.coding.system = 'http://loinc.org' and code.coding.code = '718-7').last().value";
+		const fhirSource = "fhir://Observation?code=http://loinc.org|718-7";
 		const source = `
 {% info "Hämoglobin" type="number" /%}
 {% info "Hämoglobin" type="number" source=${JSON.stringify(fhirSource)} /%}

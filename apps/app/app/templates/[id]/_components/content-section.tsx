@@ -20,7 +20,7 @@ import {
 	InlineKeyboardBar,
 } from "@/app/_components/markdoc-inline-inputs";
 import { templateTagComponents } from "@/features/template-tags/components";
-import { appMarkdocConfig } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 import { copyToClipboard, getRenderedClipboardContent } from "@/lib/rendered-clipboard";
 import { USER_MESSAGES } from "@/lib/user-messages";
 
@@ -185,7 +185,7 @@ export default function ContentSection({
 	information: string;
 }) {
 	const inputContextController = useCase();
-	const inputTags = useMemo(() => parseMarkdocToInputs(note, appMarkdocConfig), [note]);
+	const inputTags = useMemo(() => parseMarkdocToInputs(note, templateLanguage.config), [note]);
 	const [activeInputName, setActiveInputName] = useState<string | null>(null);
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
@@ -257,7 +257,7 @@ export default function ContentSection({
 										activeTagName={activeInputName}
 										className="prose prose-slate max-w-none grow"
 										components={editableComponents}
-										config={appMarkdocConfig}
+										config={templateLanguage.config}
 										layout="template"
 										markdocContent={note}
 										onCitationSelect={onCitationSelect}
@@ -272,7 +272,7 @@ export default function ContentSection({
 									<div ref={copySourceRef}>
 										<DynamicMarkdocRenderer
 											components={templateTagComponents}
-											config={appMarkdocConfig}
+											config={templateLanguage.config}
 											layout="template"
 											markdocContent={note}
 											variables={values}

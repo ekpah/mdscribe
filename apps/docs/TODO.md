@@ -25,6 +25,7 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
   - Replace `parseMarkdocToInputs` with an object of the values a template needs, which the AI fills (working name `parseMarkdocToValues`); input extraction still names the built-in tags.
   - The app's prompts (`orpc/scribe/context/template/guidance.ts`, `orpc/template-agent/prompt.ts`) and German diagnostics (`lib/user-messages.ts`) still keep their own copies of the texts in the tag definitions' `prompt`, `authoring` and `message`.
   - The tag pages of these docs stay in `src/content/docs/tags/`, outside the tag folders, because Nimbus reads its content from there.
+- [ ] Text outside the sections (allowed since thread T-01a2a819-6dfb-7758-b964-d7afc61fa130): the self-hosted letter page shows and fills it, MDScribe Cloud's letter editor (`apps/app/app/aiscribe/[id]`) shows only the sections and leaves it out.
 - [ ] `ai` as an editable text field whose placeholder is the instruction, `info` `options` and `optional`, value origins: designed in the docs draft, not yet owned by a thread.
 
 ## Shipping the site

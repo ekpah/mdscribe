@@ -1,14 +1,7 @@
-export {
-	ConfigError,
-	loadConfig,
-	modelRefSchema,
-	parseConfig,
-	pluginSettings,
-	resolveModel,
-} from "./config";
+export { ConfigError, modelRefSchema, parseConfig, pluginSettings, resolveModel } from "./config";
 export type { ConfigurablePlugin, MdscribeConfig } from "./config";
-export { fill } from "./fill";
-export type { FillOptions, PromptPart } from "./fill";
+export { createMdscribe } from "./mdscribe";
+export type { PromptPart } from "./fill";
 export { mdscribeSource } from "./sources";
 export {
 	ExchangeFormatError,

@@ -13,7 +13,7 @@ import {
 import type { Database, Template } from "@repo/database";
 import { z } from "zod";
 
-import { validateAppTemplate } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 import { templateAgentFlag } from "@/flags";
 import { resolveProductEntitlements } from "@/lib/product-entitlements";
 import { createTemplateFuse } from "@/lib/template-search";
@@ -134,7 +134,7 @@ const ensureCanSaveTemplateVisibility = async ({
 };
 
 const ensureValidTemplateContent = (content: string): void => {
-	const diagnostics = validateAppTemplate(content);
+	const diagnostics = templateLanguage.validate(content);
 	if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
 		throw new ORPCError("BAD_REQUEST", {
 			message: USER_MESSAGES.invalidTemplateTags,

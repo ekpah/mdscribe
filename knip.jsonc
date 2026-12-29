@@ -31,7 +31,7 @@
 			"entry": [
 				// Published package entry points are intentionally broader than the
 				// subset currently consumed by this monorepo.
-				"{index,citations,config,parse,react,sources}.ts",
+				"{index,citations,config,messages,parse,react,sources}.ts",
 				"**/*.test.{ts,tsx}",
 				// The build script invokes these consumer-facing package checks.
 				"__tests__/public-types.tsx",

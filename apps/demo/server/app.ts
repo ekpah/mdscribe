@@ -18,17 +18,22 @@ const templateSchema = z.object({
 	title: z.string().trim().min(1, "Die Vorlage braucht einen Titel.").max(200),
 });
 
-const readTemplate = async (request: Request) => {
+/** The template a request sends; one the editor or `fill` would not understand is refused. */
+const readTemplate = async ({ checkTemplate }: Server["mdscribe"], request: Request) => {
 	const input = templateSchema.safeParse(await request.json().catch(() => null));
 	if (!input.success) {
 		throw new HTTPException(400, { message: input.error.issues[0]?.message });
+	}
+	const problems = checkTemplate(input.data.content);
+	if (problems.length > 0) {
+		throw new HTTPException(422, { message: problems.join("\n") });
 	}
 	return input.data;
 };
 
 /** The demo's API: sign-in, the shared template library, reading files and filling letters. */
 export const createApp = (server: Server) => {
-	const { auth, config, db, origin, templates } = server;
+	const { auth, db, mdscribe, origin, templates } = server;
 
 	const signedIn = createMiddleware<{ Variables: { admin: boolean } }>(async (c, next) => {
 		const session = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -70,7 +75,7 @@ export const createApp = (server: Server) => {
 		const session = await auth.api.getSession({ headers: c.req.raw.headers });
 		return c.json(
 			session && {
-				maxFileMegabytes: pluginSettings(config, documentsPlugin).maxFileMegabytes,
+				maxFileMegabytes: pluginSettings(mdscribe.config, documentsPlugin).maxFileMegabytes,
 				templates: await templates.list(),
 				user: {
 					id: session.user.id,
@@ -81,10 +86,11 @@ export const createApp = (server: Server) => {
 		);
 	});
 	app.post("/templates", signedIn, admin, async (c) =>
-		c.json(await templates.create(await readTemplate(c.req.raw))),
+		c.json(await templates.create(await readTemplate(mdscribe, c.req.raw))),
 	);
 	app.put("/templates/:id", signedIn, admin, async (c) => {
-		const saved = await templates.update(c.req.param("id"), await readTemplate(c.req.raw));
+		const template = await readTemplate(mdscribe, c.req.raw);
+		const saved = await templates.update(c.req.param("id"), template);
 		return saved ? c.json(saved) : c.text("Die Vorlage gibt es nicht mehr.", 404);
 	});
 	app.delete("/templates/:id", signedIn, admin, async (c) => {
@@ -103,7 +109,7 @@ export const createApp = (server: Server) => {
 			return c.json(
 				await readDocument(
 					{ data: new Uint8Array(await file.arrayBuffer()), mimeType: file.type, name: file.name },
-					{ config, signal: c.req.raw.signal },
+					{ config: mdscribe.config, signal: c.req.raw.signal },
 				),
 			);
 		} catch (error) {

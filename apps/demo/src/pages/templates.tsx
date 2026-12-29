@@ -30,8 +30,15 @@ const importTemplates = async (text: string) => {
 		problems.push(...parsed.problems);
 		for (const entry of parsed.entries) {
 			if (entry.ok) {
-				await saveTemplate(null, entry.template);
-				imported += 1;
+				try {
+					await saveTemplate(null, entry.template);
+					imported += 1;
+				} catch (error) {
+					// One line per problem of the template; the others are still imported.
+					problems.push(
+						`${entry.template.title}: ${(error as Error).message.replaceAll("\n", " ")}`,
+					);
+				}
 			} else {
 				problems.push(entry.title ? `${entry.title}: ${entry.error}` : entry.error);
 			}

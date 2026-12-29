@@ -1,6 +1,6 @@
 import { removeAsideSections } from "markdoc-md/parse";
 
-import { templateTagCatalog } from "@/features/template-tags/config";
+import { templateLanguage } from "@/features/template-tags/config";
 import { hasContent, toTrimmedString } from "@/orpc/scribe/_lib/text";
 import type { TemplateContextInput } from "@/orpc/scribe/context/types";
 
@@ -11,10 +11,10 @@ const TEMPLATE_CONTEXT_USAGE = `Nutze diese Vorlage als primäre Zielstruktur un
 - Inhalte dürfen AUSSCHLIEßLICH aus den bereitgestellten Eingaben und dem Patientenkontext stammen.
 - Übernimm nicht den Titel aus <title>; nutze ihn nur als Kontext und gib keine XML-Tags zurück.`;
 
-// The lines of the app's own tags come from their definitions (`templateTagCatalog`).
+// The lines of the app's own tags come from their definitions (`templateLanguage`).
 export const MARKDOC_TAG_GUIDANCE = `Markdoc-Tags in der Vorlage sind nur Platzhalterlogik.
 - Gib in der finalen Ausgabe niemals Markdoc-Syntax aus (kein {% ... %}).
-${templateTagCatalog.guidance.map((line) => `- ${line}`).join("\n")}
+${templateLanguage.guidance.map((line) => `- ${line}`).join("\n")}
 - {% info ... /%}: durch passenden Wert ersetzen; falls unbekannt: [nicht dokumentiert].
 - {% list ... %}...{% /list %}: Inhalt einmal pro Eintrag der Liste ausgeben, im Format des Inhalts; Felder darin beziehen sich auf den jeweiligen Eintrag. Ohne Einträge: nichts ausgeben.
 - {% switch ... %}{% case ... %}{% /switch %}: nur Text des passenden case ausgeben; passt keine Option, den default-Fall (falls vorhanden); falls unklar: [nicht dokumentiert].

@@ -18,6 +18,8 @@ export type {
 	TagVariableAttribute,
 	TagVariableReference,
 } from "./markdoc-config/define-tag";
+export { markdocMd } from "./template-language";
+export type { TemplateLanguage } from "./template-language";
 export * from "./tags/catalog";
 
 /** The built-in tags' Markdoc schemas, keyed by tag name. */
