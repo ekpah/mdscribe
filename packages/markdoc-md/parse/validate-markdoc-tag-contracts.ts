@@ -43,6 +43,11 @@ export interface VariableContract {
 	round?: string;
 	location?: Location;
 	name: string;
+	/**
+	 * For an `enum`: every option of all its mentions, in order of first
+	 * appearance, as JSON Schema's `enum`.
+	 */
+	options?: string[];
 	roles: VariableRoles;
 	source?: string;
 	unit?: string;
@@ -115,6 +120,7 @@ const scopedTagNodes = (
 interface VariableOccurrence {
 	type: VariableType;
 	location?: Location;
+	options?: string[];
 	role: keyof VariableRoles;
 	settings: Partial<Record<MarkdocContractAttribute, string | undefined>>;
 }
@@ -184,6 +190,12 @@ const mergeOccurrence = (
 			severity: "error",
 		});
 	}
+	for (const option of occurrence.options ?? []) {
+		contract.options ??= [];
+		if (!contract.options.includes(option)) {
+			contract.options.push(option);
+		}
+	}
 	contract.roles[occurrence.role] = true;
 };
 
@@ -211,6 +223,7 @@ const buildContracts = (
 			const occurrence: VariableOccurrence = {
 				type: variable.type,
 				location: node.location,
+				options: variable.options,
 				role: variable.role,
 				settings: variable.settings ?? {},
 			};

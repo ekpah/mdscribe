@@ -97,6 +97,12 @@ const switchTag = defineTag({
 					{
 						type: switchTypeOf(node),
 						name,
+						options:
+							switchTypeOf(node) === "enum"
+								? immediateCases(node)
+										.map((caseNode) => toOptionalString(caseNode.attributes.primary))
+										.filter((key): key is string => key !== undefined && key !== "")
+								: undefined,
 						role: "selector",
 						settings: {
 							...identitySettings(node),

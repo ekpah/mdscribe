@@ -168,7 +168,7 @@ const diagnostics = validateMarkdocTemplate(source, config); // includes placeme
 | `render` | Component name, resolved through the host's component map. |
 | `prompt` | Guidance line for a model that fills a template; tags without one are not described. |
 | `authoring` | Guidance for a model that writes templates, e.g. syntax and rules with an example. |
-| `variables(node)` | The shared variables a node mentions (name, type, role, identity settings); `buildVariableContracts` builds the contracts from them. |
+| `variables(node)` | The shared variables a node mentions (name, type, role, identity settings, and for an `enum` its `options`); `buildVariableContracts` builds the contracts from them and merges the options of all mentions. |
 | `scope(node)` | The scope a node opens, e.g. a list's name; variables inside become `scope.name`. |
 | `check(context)` | Template-wide rules for the tag's nodes with the variable contracts, run by `validateMarkdocTagContracts`; returns the tag's own diagnostics. |
 | `message(diagnostic)` | German text for one of the tag's diagnostics or schema errors. |

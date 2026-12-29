@@ -30,6 +30,8 @@ export interface TagVariable {
 	name: string;
 	type: VariableType;
 	role: keyof VariableRoles;
+	/** For an `enum`: the options this mention offers; all mentions together form the variable's options. */
+	options?: string[];
 	/** Identity settings that must agree across all mentions; unset ones are ignored. */
 	settings?: Partial<Record<MarkdocContractAttribute, string | undefined>>;
 }

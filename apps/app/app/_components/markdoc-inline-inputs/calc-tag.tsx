@@ -4,7 +4,8 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { Bot, Pencil, RotateCcw, Sigma } from "lucide-react";
-import { getFormulaVariables, toNumericValue } from "markdoc-md/parse";
+import { getFormulaVariables, toBooleanValue, toNumericValue } from "markdoc-md/parse";
+import type { VariableContract } from "markdoc-md/parse";
 import {
 	useCalcTag,
 	useMarkdocInteraction,
@@ -64,27 +65,73 @@ const useCalcOverride = (
 		text: draft ?? (value === undefined || value === null ? "" : String(display ?? "")),
 	};
 };
-/**
- * A field that another tag depends on, listed in that tag's details and edited
- * like an inline field, whether or not the text mentions it elsewhere.
- */
 /** A formula input is a single value; a list under that name has none. */
 const toScalar = <T,>(value: T) =>
 	Array.isArray(value) ? undefined : (value as Exclude<T, unknown[]>);
 
-export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; unit?: string }) => {
+/** A choice the formula reads: buttons for its options, or Ja and Nein. */
+const ChoiceField = ({ name }: { name: string }) => {
+	const values = useVariables();
+	const contract = useVariableContract(name);
+	const { onVariableChange } = useMarkdocInteraction();
+	const value = toScalar(values[name]);
+	const label = contract?.label ?? name;
+	// An unset yes/no choice counts as no, as in the text.
+	const choices =
+		contract?.type === "boolean"
+			? [
+					{ key: "true", label: "Ja", selected: toBooleanValue(value) === true, value: true },
+					{ key: "false", label: "Nein", selected: toBooleanValue(value) !== true, value: false },
+				]
+			: (contract?.options ?? []).map((option) => ({
+					key: option,
+					label: option,
+					selected: value === option,
+					value: option,
+				}));
+	return (
+		<div className="flex items-center justify-between gap-3 py-2">
+			<span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+				{label}
+				<FieldSourceBadge name={name} value={value} />
+			</span>
+			<fieldset aria-label={`${label} Optionen`} className="flex flex-wrap justify-end gap-1">
+				{choices.map((choice) => (
+					<button
+						aria-pressed={choice.selected}
+						className={cn(
+							"rounded-md border border-transparent px-2 py-0.5 text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-solarized-cyan",
+							choice.selected &&
+								"border-solarized-cyan/30 bg-solarized-cyan/10 text-solarized-cyan",
+						)}
+						key={choice.key}
+						onClick={() => onVariableChange?.(name, choice.value)}
+						type="button"
+					>
+						{choice.label}
+					</button>
+				))}
+			</fieldset>
+		</div>
+	);
+};
+
+/** Whether the panel offers a variable's options: a yes/no or a switch with options. */
+const isChoice = (contract: VariableContract | undefined): boolean =>
+	contract?.type === "boolean" || (contract?.type === "enum" && Boolean(contract.options?.length));
+
+const ValueField = ({ name, unit: fallbackUnit }: { name: string; unit?: string }) => {
 	const values = useVariables();
 	const contract = useVariableContract(name);
 	const { onVariableChange } = useMarkdocInteraction();
 	const value = toScalar(values[name]);
 	const number = useDraft(value);
-	// Plain number fields are typed here; options and nested calculations have their own tags.
+	// Number fields are typed here; nested calculations have their own tags.
 	const isComputed = Boolean(contract?.roles.computed);
 	const isEditable = !isComputed && (contract?.type ?? "number") === "number";
 	const unit = contract?.unit ?? fallbackUnit;
 	const override = useCalcOverride(isComputed ? name : undefined, value, value);
 	const label = contract?.label ?? name;
-
 	return (
 		<label className="flex items-center justify-between gap-3 py-2">
 			<span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
@@ -149,6 +196,19 @@ export const DependencyField = ({ name, unit: fallbackUnit }: { name: string; un
 				)}
 			</span>
 		</label>
+	);
+};
+/**
+ * A field that another tag depends on, listed in that tag's details and edited
+ * like an inline field, whether or not the text mentions it elsewhere.
+ */
+export const DependencyField = ({ name, unit }: { name: string; unit?: string }) => {
+	const contract = useVariableContract(name);
+	const { onVariableChange } = useMarkdocInteraction();
+	return onVariableChange && isChoice(contract) ? (
+		<ChoiceField name={name} />
+	) : (
+		<ValueField name={name} unit={unit} />
 	);
 };
 /**

@@ -205,6 +205,16 @@ describe("condition variables", () => {
 		expect(contracts.get("b")?.roles.selector).toBe(true);
 	});
 
+	test("a switch's options merge across its mentions, also inside a calc", () => {
+		const { contracts } = buildVariableContracts(
+			Markdoc.parse(
+				`{% switch "kind" %}{% case "b" %}B{% /case %}{% case default=true %}?{% /case %}{% /switch %}{% calc "r" formula="[kind]" %}{% switch "kind" %}{% case "a" value=1 %}A{% /case %}{% case "b" value=2 %}B{% /case %}{% /switch %}{% switch "flag" type="boolean" %}{% case "true" %}x{% /case %}{% /switch %}{% /calc %}`,
+			),
+		);
+		expect(contracts.get("kind")?.options).toEqual(["b", "a"]);
+		expect(contracts.get("flag")?.options).toBeUndefined();
+	});
+
 	test("a text info or a switch conflicts with a condition", () => {
 		expect(reasons(`{% info "psa" /%}\n${PSA_TEMPLATE}`)).toContain("variable-type-conflict");
 		expect(

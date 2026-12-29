@@ -36,7 +36,7 @@ sidebar:
 {% /switch %}
 ```
 
-A `switch` renders the [`case`](/tags/case) whose key matches the variable's value. Analysis turns it into a choice with one option per case. For numeric thresholds use [`condition`](/tags/condition).
+A `switch` renders the [`case`](/tags/case) whose key matches the variable's value. Analysis turns it into a choice with one option per case key: the variable has type `enum`, and its contract lists the keys of all switches with that name as `options`, such as `["current", "former", "never"]`. For numeric thresholds use [`condition`](/tags/condition).
 
 Give the choice a `label` when its name is not readable, such as `label="CAT sleep"` on `cat_sleep`. Input forms and the choice's menu show the label as its title; without one they show the name.
 

@@ -36,6 +36,7 @@ All mentions of a name merge into one **contract**. `buildVariableContracts` and
 | Part | Meaning |
 | --- | --- |
 | Type | The kind of value: `string`, `number`, `date`, `boolean`, `enum` or `list`. See [Types](/concepts/values#types) |
+| Options | For an `enum`, every option of all its switches, in order of first appearance, as JSON Schema's `enum` |
 | Identity | `unit`, `label`, `description`, `source`, `formula`, `round` on a calc. They describe the value itself, so all mentions must agree |
 | Roles | `field` (an `info` shows it), `selector` (a `switch` or `condition` chooses text with it), `computed` (a `calc` calculates it) |
 

@@ -544,7 +544,7 @@ test("a click on a choice opens its options and a click on an option chooses it"
 		const clipboardData = new DataTransfer();
 		clipboardData.setData(
 			"text/plain",
-			'Raucherstatus: {% switch "smoking" label="Rauchen" %}{% case "current" %}aktiver Raucher{% /case %}{% case "former" %}Ex-Raucher{% /case %}{% /switch %}.',
+			'Raucherstatus: {% switch "smoking" label="Rauchen" %}{% case "current" %}aktiver Raucher{% /case %}{% case "former" %}Ex-Raucher{% /case %}{% /switch %}. Score: {% calc "score" formula="[diabetes]*2" %}{% switch "diabetes" type="boolean" %}{% case "true" %}ja{% /case %}{% case "false" %}nein{% /case %}{% /switch %}{% /calc %}',
 		);
 		(element as HTMLElement).focus();
 		element.dispatchEvent(
@@ -573,6 +573,15 @@ test("a click on a choice opens its options and a click on an option chooses it"
 			.click();
 		await expect(choice).toHaveAttribute("aria-expanded", "false");
 		await expect(page.locator("main")).toContainText("Raucherstatus: Ex-Raucher.");
+		// A switch only the calc declares is chosen in the calc's details.
+		const score = page.getByRole("textbox", { exact: true, name: "score (berechnet)" });
+		await expect(score).toHaveValue("0");
+		await score.click();
+		await page
+			.getByRole("group", { name: "diabetes Optionen" })
+			.getByRole("button", { name: "Ja" })
+			.click();
+		await expect(score).toHaveValue("2");
 	} finally {
 		await page.request.post("/api/rpc/templates/delete", { data: { json: { id } } });
 	}

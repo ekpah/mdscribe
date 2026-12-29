@@ -52,7 +52,7 @@ Pass the same merged config to validation and rendering, and add the components 
 | `render` | string | Component name, resolved through the host's component map |
 | `prompt` | string | Guidance line for a model that fills a template; tags without one are not described |
 | `authoring` | string | Guidance for a model that writes templates, such as syntax and rules with an example |
-| `variables` | function | The shared variables a node mentions, with type, role and settings such as `unit`. The [variable contracts](/concepts/values) are built from them |
+| `variables` | function | The shared variables a node mentions, with type, role, settings such as `unit`, and for an `enum` its `options`. The [variable contracts](/concepts/values) are built from them; the options of all mentions merge |
 | `scope` | function | The scope a node opens for the tags inside it, such as a list's name |
 | `check` | function | Rules across the whole template for this tag's nodes, with the variable contracts; returns the tag's own diagnostics |
 | `message` | function | German text for one of the tag's diagnostics or schema errors |
