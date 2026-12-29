@@ -162,6 +162,7 @@
 ### Fixed
 
 - A choice that only a calculation declares, such as `{% calc "score" formula="[diabetes]*2" %}{% switch "diabetes" type="boolean" %}…{% /switch %}{% /calc %}`, can be chosen in the calculation's details on the template page: Ja/Nein for a yes/no choice, a button per option otherwise. Before, the details showed only "…".
+- For users with an active subscription, usage events no longer keep the names of uploaded files, which often hold patient names: OCR events stored them in their input data and "Füllen" events in their metadata, although the contents were already redacted. File count, type and size stay for usage analysis. Events stored earlier are unchanged.
 - Typing the dots of a date in a template page's inline field no longer doubles them: typing 24.12.2026 used to give "24..12.2026", because the field had already added the dot after the day.
 - Orb setup builds `markdoc-md` before seeding the development database. The seed imports the package from its built `dist/`, so setup stopped at the seed step and left the orb without the seeded test account.
 - Datalab OCR citations show their box for every passage, including list items and table rows with inline formatting such as bold values or superscript units. The adapter now reads Datalab's flat block list with each block's Markdown: the page text stays Datalab's clean Markdown, and each box's text is its block's Markdown read the way citations read the page text. Lists, which Datalab returns as one group block without children, are no longer dropped.

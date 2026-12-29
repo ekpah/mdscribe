@@ -9,6 +9,7 @@ import { aiMockState, ocrMockState } from "@/__tests__/preload";
 import {
 	createTestAiDefaults,
 	createTestContext,
+	createTestSubscription,
 	createTestUser,
 	startTestServer,
 } from "@/__tests__/setup";
@@ -319,6 +320,23 @@ test("upload OCR uses the OCR slot and every generation consumer reuses the unsi
 				},
 			],
 		});
+		// With a subscription, the usage event keeps the files' sizes but not their names.
+		await createTestSubscription(server.db, user.id);
+		aiMockState.nextGenerateTextOutput = {
+			suggestions: [{ field: "Finding", value: "Second" }],
+		};
+		await call(fillInputsHandler, fillInput, { context });
+		await Bun.sleep(50);
+		const knownIds = new Set(events.map(({ id }) => id));
+		const allEvents = await server.db.select().from(usageEvent);
+		const subscriberEvents = allEvents.filter(({ id }) => !knownIds.has(id));
+		expect(
+			subscriberEvents.find((event) => event.name === AI_INPUT_FILL_EVENT_NAME),
+		).toHaveProperty(
+			"metadata.payloadSummary.contextFiles",
+			fileSummaries.map(({ index, payloadBytes }) => ({ index, payloadBytes })),
+		);
+		expect(JSON.stringify(subscriberEvents)).not.toContain("scan.png");
 		const standard = await resolveGenerationStrategy(server.db, {
 			hasFiles: true,
 			userId: user.id,

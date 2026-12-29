@@ -384,7 +384,9 @@ describe("Scribe OCR adapter", () => {
 					if (zdr) {
 						expect(metadata.ocr).toBeUndefined();
 						expect(JSON.stringify(event)).not.toContain("Befund A");
+						expect(JSON.stringify(event)).not.toMatch(/(?:one|two)\.pdf/u);
 					} else {
+						expect(JSON.stringify(event)).toMatch(/(?:one|two)\.pdf/u);
 						expect(metadata.ocr).toMatchObject({
 							coordinateSystem: "page-relative-top-left",
 							pages: [{ pageNumber: 1 }, { pageNumber: 2 }],

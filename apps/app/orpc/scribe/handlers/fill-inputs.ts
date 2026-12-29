@@ -430,7 +430,13 @@ const buildFillInputUsageMetadata = ({
 		reasoningEffort: generationSelection.reasoningEffort,
 		temperature: generationSelection.defaultTemperature ?? undefined,
 	},
-	payloadSummary,
+	payloadSummary: zdr
+		? {
+				...payloadSummary,
+				// File names often hold patient names.
+				contextFiles: payloadSummary.contextFiles.map(({ name: _name, ...file }) => file),
+			}
+		: payloadSummary,
 	preprocessing: {
 		fileImageModel:
 			generationStrategy.files?.mode === "preprocess"

@@ -114,7 +114,8 @@ export const extractContextFiles = async ({
 				{
 					index: index + 1,
 					mediaType: file.mimeType,
-					name: file.name,
+					// File names often hold patient names.
+					...(zdr ? {} : { name: file.name }),
 					payloadBytes: data.length,
 					size: file.size,
 				},
