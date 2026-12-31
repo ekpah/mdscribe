@@ -462,6 +462,11 @@ pre.astro-code span {
   border-radius: 0;
   background-color: transparent;
 }
+/* A fence marked `wrap`, for prose such as prompts, breaks long lines. */
+.nb-code-figure[data-nb-wrap] > pre.astro-code > code {
+  width: 100%;
+  white-space: pre-wrap;
+}
 /* Title bar: the filename, and the copy button at the right end (positioned
    below). The filename's extension already names the language, so the
    language chip stays hidden here. 8 + 20 + 8 + 1px rule = 37px. */

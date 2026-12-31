@@ -63,15 +63,24 @@ const el = (
   props: { style, children },
 });
 
-const Logo = (height: number): CardNode => ({
-  type: "svg",
-  props: {
-    width: Math.round((height * logo.width) / logo.height),
-    height,
-    viewBox: `0 0 ${logo.width} ${logo.height}`,
-    children: logo.paths.map((d) => ({ type: "path", props: { d, fill: FOREGROUND } })),
-  },
-});
+const Logo = (): CardNode =>
+  el(
+    "div",
+    {
+      display: "flex",
+      alignItems: "center",
+      fontFamily: "Inter",
+      fontWeight: 500,
+      fontSize: 40,
+      lineHeight: 1,
+      letterSpacing: "-0.045em",
+    },
+    [
+      el("div", { color: logo.greyColor }, logo.grey),
+      el("div", { color: logo.blueColor }, logo.blue),
+      el("div", { width: 2.5, height: 32, marginLeft: 8, background: logo.blueColor }),
+    ],
+  );
 
 async function card({
   section,
@@ -90,7 +99,7 @@ async function card({
     "div",
     { width: WIDTH, height: HEIGHT, display: "flex", position: "relative", background: BACKGROUND },
     [
-      el("div", { position: "absolute", left: LEFT, top: 72, display: "flex" }, Logo(32)),
+      el("div", { position: "absolute", left: LEFT, top: 72, display: "flex" }, Logo()),
       el("div", {
         position: "absolute",
         left: LEFT,

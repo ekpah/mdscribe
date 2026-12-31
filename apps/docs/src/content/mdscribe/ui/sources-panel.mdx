@@ -1,0 +1,51 @@
+---
+title: SourcesPanel
+description: The box beside the letter, with the background and a tab for each plugin's panel.
+sidebar:
+  order: 13
+---
+
+<UiExample name="sources-panel" height={420} />
+
+<Badge variant="success">Built</Badge> On narrow screens the box folds down to its tabs, so the letter below it shows.
+
+## Usage
+
+```tsx
+import { SourcesPanel } from "@mdscribe/ui";
+
+<SourcesPanel
+  background={background}
+  notice="Der Fall wird nicht gespeichert."
+  onBackgroundChange={setBackground}
+  onOpenChange={setOpen}
+  open={open}
+  panels={panels}
+/>;
+```
+
+The box fills the height it gets. Place it in a flex column with a fixed height, such as `flex h-dvh flex-col`.
+
+## Props
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `background` | `string` | What was known before this visit |
+| `onBackgroundChange` | `(background: string) => void` | Stores the background |
+| `notice` | `ReactNode` | A line under the title, such as where the case goes |
+| `open` | `boolean` | Whether a narrow screen shows the content. Wide ones always do |
+| `onOpenChange` | `(open: boolean) => void` | Stores that |
+| `panels` | `SourcePanel[]` | More tabs, one for each plugin with a panel |
+
+## A tab for a plugin
+
+A plugin's panel sends each file to the host's [route for files](/mdscribe/core#read-a-file). Around it, the box needs:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Names the tab |
+| `title` | The tab's label and the heading of the panel |
+| `icon` | Stands beside the label |
+| `filled` | Shows a dot on the tab |
+| `description` | Stands under the heading |
+| `panel` | The component itself |

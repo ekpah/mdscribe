@@ -10,8 +10,10 @@ import List from "./components/markdoc-md/List.astro";
 import ListEntry from "./components/markdoc-md/ListEntry.astro";
 import Source from "./components/markdoc-md/Source.astro";
 import V from "./components/markdoc-md/V.astro";
+import UiExample from "./components/mdscribe-ui/UiExample.astro";
 import Render from "./components/Render.astro";
 import { Aside } from "./components/ui/aside";
+import { Badge } from "./components/ui/badge";
 import { Card } from "./components/ui/card";
 import { CardGrid } from "./components/ui/card-grid";
 import { PackageManagers } from "./components/ui/package-managers";
@@ -20,6 +22,7 @@ import { Tabs, TabItem } from "./components/ui/tabs";
 
 export const components = {
   Aside,
+  Badge,
   Card,
   CardGrid,
   Doc,
@@ -33,5 +36,6 @@ export const components = {
   Steps,
   TabItem,
   Tabs,
+  UiExample,
   V,
 };

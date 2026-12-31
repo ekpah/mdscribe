@@ -1,0 +1,192 @@
+---
+title: Context
+description: What Core knows about the patient when it asks the model, and how plugins such as text recognition or audio add to it.
+sidebar:
+  order: 3
+---
+
+The context is everything known about the patient at the moment a letter is filled. Core provides its structure and the hook to change it. By itself, Core only puts in **text**: what someone typed as background, and what the letter already says.
+
+Core cannot read a PDF, recognize a photo or listen to a recording. A plugin does that and hooks its text into the context.
+
+## What Core puts in
+
+Core creates an object with three fields. Every other field belongs to a plugin: <Badge variant="success">Built</Badge>
+
+```ts
+interface PatientContext {
+  background: string;
+  letter: { id?: string; title?: string; text: string }[];
+  values: TagValues;
+  [pluginId: string]: unknown;
+}
+```
+
+| Field | Filled by | Content |
+| --- | --- | --- |
+| `background` | Core | The typed background, unchanged |
+| `letter` | Core | The letter as it reads now, piece by piece: each section, and the text between sections without an id. The values stand in their sentences, `…` marks an empty place, and texts the model wrote stand in `<ki>`. `aside` sections are left out. Empty while no tag has a value |
+| `values` | Core | The [values](/markdoc-md/concepts/values) of the letter by name, exactly as the host passed them: `manual` from the clinician, `ai` from the model, `source` from a source |
+| `<pluginId>` | A plugin | Whatever the plugin keeps there: text, a list of files, a FHIR bundle |
+
+With a plugin that adds a transcript, the context could look like this:
+
+```ts
+const ctx = {
+  background: "Known COPD since 2019, quit smoking 2022.",
+  letter: [{ id: "spirometry", title: "Spirometry", text: "FEV1 1.25 l, FVC 2.40 l" }],
+  values: { fev1: { manual: 1.25 }, fvc: { manual: 2.4 } },
+  audio: [{ transcript: "For three days now I can hardly breathe." }],
+};
+```
+
+## How it is composed
+
+`mdscribe.fill` builds the context once, before it asks the model. Both model calls of a fill use the same one.
+
+<Steps>
+  <Step title="Core creates it">
+    `background`, `letter` and `values`, from what the host passed.
+  </Step>
+  <Step title="Plugins change it">
+    Core triggers `context.patient.create`. The plugins run one after the other, in the order of `mdscribe.json`. Each gets the context as the one before left it.
+  </Step>
+  <Step title="Core writes the prompt">
+    Core triggers `prompt.create`. Core's own parts, `background`, `letter` and `values`, are already there. Each plugin adds what the model should read from its field.
+  </Step>
+  <Step title="Core asks the model">
+    Afterwards the context is thrown away. The next fill starts again from what the host passes, so nothing is added twice.
+  </Step>
+</Steps>
+
+Later, a step between the second and the third will read fields with a [source](/markdoc-md/concepts/sources) without the model, through the trigger [`source.read`](/mdscribe/core/plugins/triggers#sourceread). <Badge variant="info">Decided</Badge>
+
+## Add to the context
+
+A handler gets the context, copies it with its change and passes the copy on. There are two ways to add something. <Badge variant="success">Built</Badge>
+
+### Append to the background
+
+The short way. The text reaches the model together with the background, and the plugin needs nothing else:
+
+```ts title="audio.ts"
+export const audio: Plugin = {
+  id: "audio",
+  settings: z.object({}),
+  register(on) {
+    on("context.patient.create", (mdscribe, e, next) => {
+      const recordings = e.files.audio ?? [];
+      if (recordings.length === 0) return next(e);
+
+      const transcript = recordings.map((r) => r.transcript).join("\n");
+
+      const added = `Audiotranskript:\n${transcript}`;
+      const background = `${e.context.background}\n\n${added}`;
+      return next({ ...e, context: { ...e.context, background } });
+    });
+  },
+};
+```
+
+The model then reads:
+
+```xml wrap
+<kontext id="background">
+Known COPD since 2019, quit smoking 2022.
+
+Audiotranskript:
+For three days now I can hardly breathe.
+</kontext>
+```
+
+Only the context of this fill changes. The background that the clinician typed stays as it is.
+
+### Add a field of your own
+
+The plugin keeps its data apart, under its own id. The field alone does **not** reach the model. In a second event, `prompt.create`, the plugin turns it into a part of the prompt: <Badge variant="success">Built</Badge>
+
+```ts title="audio.ts"
+export const audio: Plugin = {
+  id: "audio",
+  settings: z.object({}),
+  register(on) {
+    on("context.patient.create", (mdscribe, e, next) =>
+      next({ ...e, context: { ...e.context, audio: e.files.audio } }),
+    );
+
+    on("prompt.create", (mdscribe, e, next) => {
+      const { audio } = e.context;
+      if (!audio?.length) return next(e);
+
+      const part = {
+        pluginId: "audio",
+        system: "<audio> ist das Gespräch von heute.",
+        context: `<audio>\n${audio.map((a) => a.transcript).join("\n")}\n</audio>`,
+      };
+      return next({ ...e, parts: [...e.parts, part] });
+    });
+  },
+};
+```
+
+This is why a plugin can keep a whole FHIR bundle in the context without sending it to the model. [System prompt](/mdscribe/core/system-prompt#add-instructions) explains the fields of a part.
+
+### Which one to use
+
+| | Append to `background` | Field of your own |
+| --- | --- | --- |
+| Reaches the model | By itself | Through `prompt.create` |
+| Instructions for the model | Core's for the background, which is written for earlier letters and findings | Your own |
+| Holds | Text | Text and objects |
+| Address for [sources](/markdoc-md/concepts/sources) | `mdscribe://patient/background`, together with the typed text | The plugin's own, such as `audio://` |
+
+Append when the text is more background, such as an old letter. Use a field when the model should treat the text differently, such as a conversation from today, or when a citation should point to it.
+
+## Replace or remove
+
+A handler may also change what is already there. This one hides the current letter from the model: <Badge variant="success">Built</Badge>
+
+```ts
+on("context.patient.create", (mdscribe, e, next) =>
+  next({ ...e, context: { ...e.context, letter: [], values: {} } }),
+);
+```
+
+This works because the model sees the letter nowhere else: [the prompt](/mdscribe/core/system-prompt#the-order) is built from the context alone.
+
+## Where a plugin gets its text
+
+Reading a file or a recording can take a while. So it happens when the clinician adds it, not when the letter is filled. The plugin does it in the event [`file.read`](/mdscribe/core/plugins/triggers#fileread):
+
+```text
+file or recording ─▶ file.read ─▶ browser keeps the text
+                                                │
+model ◀─ prompt ◀─ context.patient.create ◀─ mdscribe.fill
+```
+
+The host passes the finished text with the call, under the plugin's id. Each plugin has a list, one entry per file or recording. The handler finds it in `e.files`: <Badge variant="success">Built</Badge>
+
+```ts
+mdscribe.fill({
+  template,
+  background,
+  values,
+  files: { audio: [{ transcript }] },
+});
+```
+
+The text comes back from the browser, so `e.files` is typed as `unknown`. A real plugin checks its list first, for example with zod. The examples above leave that out.
+
+A handler may also fetch data itself, such as from a FHIR server. The letter then waits for it.
+
+## When a handler fails
+
+If a handler of `context.patient.create` or `prompt.create` throws or returns nothing, Core does not ask the model, and `fill` reports an `error` that names the plugin. Otherwise the letter would be written without the transcript, and nobody would notice. The usual mistake is a missing `return` before `next`. <Badge variant="success">Built</Badge>
+
+## Look at the context
+
+`mdscribe.context` builds the same object without asking a model, for example to show what the plugins added: <Badge variant="info">Decided</Badge>
+
+```ts
+const ctx = await mdscribe.context({ template, background, values });
+```

@@ -1,0 +1,73 @@
+---
+/**
+ * A component of @mdscribe/ui in the shadcn style: the Preview tab runs the
+ * real component from `src/ui-examples/<name>.tsx`, the Code tab shows that
+ * file. The preview is a page of its own in a frame, because the design system
+ * and these docs define the same Tailwind names with different values.
+ *
+ *   <UiExample name="ai-text" height={300} />
+ *
+ * With `width`, a component that needs a wide screen is laid out at that width and
+ * scaled down to the column; on phones it keeps its own narrow layout.
+ */
+import { withBase } from "@cloudflare/nimbus-docs/runtime";
+
+import { Code } from "@/components/ui/code";
+import { TabItem, Tabs } from "@/components/ui/tabs";
+
+interface Props {
+	/** The file in `src/ui-examples`, without `.tsx`. */
+	name: string;
+	/** The frame's height in pixels. */
+	height: number;
+	/** The page width to lay the example out at, when it needs more than the column. */
+	width?: number;
+}
+
+const { name, height, width } = Astro.props;
+const sources = import.meta.glob<string>("../../ui-examples/*.tsx", {
+	eager: true,
+	import: "default",
+	query: "?raw",
+});
+const code = sources[`../../ui-examples/${name}.tsx`];
+if (!code) throw new Error(`No example src/ui-examples/${name}.tsx`);
+const href = withBase(`/ui-preview/${name}`, import.meta.env.BASE_URL);
+---
+
+<Tabs>
+	<TabItem label="Preview">
+		<div class="overflow-hidden" data-ui-frame={width}>
+		<iframe
+			class="block w-full origin-top-left rounded-(--nb-radius) border border-border"
+			src={href}
+			title={`Preview: ${name}`}
+			height={height}
+			loading="lazy"
+			allow="clipboard-write"></iframe>
+		</div>
+		{width && (
+			<p class="mt-2 text-sm">
+				<a href={href} target="_blank">Open in full size</a>
+			</p>
+		)}
+	</TabItem>
+	<TabItem label="Code">
+		<Code code={code.trim().replaceAll("\t", "  ")} lang="tsx" />
+	</TabItem>
+</Tabs>
+
+<script>
+	for (const box of document.querySelectorAll<HTMLElement>("[data-ui-frame]")) {
+		const frame = box.querySelector("iframe");
+		const width = Number(box.dataset.uiFrame);
+		if (!frame) continue;
+		new ResizeObserver(() => {
+			// Below this the text would be too small to read.
+			const scale = box.clientWidth < 560 ? 1 : Math.min(1, box.clientWidth / width);
+			frame.style.width = scale === 1 ? "" : `${width}px`;
+			frame.style.transform = scale === 1 ? "" : `scale(${scale})`;
+			box.style.height = `${Number(frame.height) * scale}px`;
+		}).observe(box);
+	}
+</script>

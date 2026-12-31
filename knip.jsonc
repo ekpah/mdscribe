@@ -15,6 +15,8 @@
 			],
 		},
 		"apps/docs": {
+			// Loaded with import.meta.glob by the UI preview pages.
+			"entry": ["src/ui-examples/*.tsx"],
 			// Nimbus copies its UI registry in as source, with barrels that export
 			// more than this site uses. Icons, search indexing and sharp's WASM
 			// runtime load through Astro and the build rather than imports.

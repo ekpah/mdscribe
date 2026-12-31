@@ -1,0 +1,147 @@
+---
+title: switch
+description: Chooses text from named options. Every switch is a single-choice question anyone can answer with one tap.
+sidebar:
+  order: 2
+---
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% switch "smoking" label="Smoking" description="Smoking status" %}
+{% case "current" %}Current smoker.{% /case %}
+{% case "former" %}Former smoker, quit in {% info "smoking_quit" type="number" label="Quit" /%}.{% /case %}
+{% case "never" %}Never smoked.{% /case %}
+{% /switch %}
+
+{% calc "pack_years" label="Pack-years" formula="[cigs_per_day] * [smoking_years] / 20" round=0 /%} pack-years.
+```
+
+</Source>
+<Doc>
+
+<V kind="switch" title="Smoking">Former smoker, quit in <V title="Quit">2022</V>.</V>
+
+<V kind="calc">40</V> pack-years.
+
+</Doc>
+</Example>
+
+## Usage
+
+```markdoc-md
+{% switch "name" %}
+{% case "option" %}text for this option{% /case %}
+{% /switch %}
+```
+
+A `switch` renders the [`case`](/markdoc-md/tags/case) whose key matches the variable's value. Analysis turns it into a choice with one option per case key: the variable has type `enum`, and its contract lists the keys of all switches with that name as `options`, such as `["current", "former", "never"]`. For numeric thresholds use [`condition`](/markdoc-md/tags/condition).
+
+Give the choice a `label` when its name is not readable, such as `label="CAT sleep"` on `cat_sleep`. Input forms and the choice's menu show the label as its title; without one they show the name.
+
+Write a switch that spans several lines on its own lines, after a blank line. Inside a sentence, write the whole switch on one line.
+
+## Examples
+
+### Yes or no
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% switch "current_smoker" type="boolean" %}
+{% case "true" %}Smokes at present: smoking cessation advised.{% /case %}
+{% case "false" %}Does not smoke at present.{% /case %}
+{% /switch %}
+```
+
+</Source>
+<Doc>
+
+<V kind="switch">Does not smoke at present.</V>
+
+</Doc>
+</Example>
+
+A boolean switch also accepts `true`/`false`, `0`/`1` and the strings `"0"`/`"1"`. An unset boolean selects `"false"`. When "not asked" must stay different from "no", use a string switch with `"yes"` and `"no"` cases instead.
+
+### Options as numbers for a score
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+{% switch "cat_sleep" label="CAT sleep" description="CAT item: sleep" %}
+{% case "0" value=0 %}Sleep 0 of 5, sleeps soundly.{% /case %}
+{% case "1" value=1 %}Sleep 1 of 5.{% /case %}
+{% case "2" value=2 %}Sleep 2 of 5.{% /case %}
+{% case "3" value=3 %}Sleep 3 of 5.{% /case %}
+{% case "4" value=4 %}Sleep 4 of 5.{% /case %}
+{% case "5" value=5 %}Sleep 5 of 5, does not sleep soundly because of the lung condition.{% /case %}
+{% /switch %}
+
+CAT {% calc "cat" formula="[cat_cough] + [cat_phlegm] + [cat_chest] + [cat_breath] + [cat_activity] + [cat_confidence] + [cat_sleep] + [cat_energy]" round=0 /%}.
+```
+
+</Source>
+<Doc>
+
+<V kind="switch">Sleep 2 of 5.</V>
+
+CAT <V kind="calc">22</V>.
+
+</Doc>
+</Example>
+
+### The same choice in two places
+
+Switches with the same name form one choice; each renders only its own cases.
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+The patient was treated as an {% switch "setting" %}{% case "outpatient" %}outpatient{% /case %}{% case "inpatient" %}inpatient{% /case %}{% /switch %}.
+
+{% switch "setting" %}{% case "inpatient" %}Follow-up with the pulmonologist within four weeks of discharge.{% /case %}{% /switch %}
+```
+
+</Source>
+<Doc>
+
+The patient was treated as an <V kind="switch">inpatient</V>.
+
+<V kind="switch">Follow-up with the pulmonologist within four weeks of discharge.</V>
+
+</Doc>
+</Example>
+
+
+## API reference
+
+| Attribute | Type | Default | Description |
+| --- | --- | --- | --- |
+| `primary` | string | required | The variable name |
+| `type` | `"boolean"` | – | Unset: a choice among the cases (type `enum`). `"boolean"`: a yes/no choice with cases `"true"` and `"false"` |
+| `label` | string | – | Short name, the choice's title in input forms and menus, such as `"Smoking"`. Shared |
+| `description` | string | – | The question for people and agents |
+| `source` | URL | – | Where the choice can be read. The host reads it; the renderer does not. See [Sources](/markdoc-md/concepts/sources) |
+| `unit` | string | – | Unit metadata of the variable |
+
+Children: [`case`](/markdoc-md/tags/case) tags. Other direct children are dropped when the switch renders.
+
+## Rules
+
+Each rule is a diagnostic id. `case-condition-invalid` carries the reason in brackets.
+
+- A switch that shares its name with a number or a string field is `variable-type-conflict`. Use [`condition`](/markdoc-md/tags/condition) for numbers.
+- Switches with the same name that disagree on `label`, `description`, `source` or `unit` are `variable-settings-conflict`.
+- Older templates wrote `type="checkbox"` for `"boolean"` and `type="string"` for no type. They still work as before and get the warning `switch-type-legacy`; the editor writes the current form once the template is edited and saved. Any other `type` is `attribute-value-invalid`.
+- A `source` that is not an [absolute URL](/markdoc-md/concepts/sources#any-absolute-url-is-a-source), is longer than 8,192 characters or has a raw `+` in its query is `source-invalid`.
+- `type="number"` is `case-condition-invalid` (`number-switch-unsupported`). An array primary is `case-condition-invalid` (`array-switch-unsupported`).
+- A case with `eq`, `gt`, `gte`, `lt` or `lte` is `case-condition-invalid` (`comparison-in-switch`).
+- A case without a key that is not `default=true` is `case-condition-invalid` (`missing-option`). A default case with a key is `case-condition-invalid` (`primary-and-condition`).
+- Two cases with the same key in one switch are `case-condition-invalid` (`duplicate-predicate`).
+- A `value` on a default case is `case-condition-invalid` (`invalid-case-value`). Two different `value`s for the same key across switches are `case-value-conflict`.
+- An enum switch read by a formula needs a `value` on every case key; otherwise it is `calc-case-values-missing`.

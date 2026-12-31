@@ -181,7 +181,7 @@ incompatible with Bun 1.2.
 MDScribe is a monorepo managed with Bun workspaces and Turborepo:
 
 - `apps/app` — Main Next.js application
-- `apps/docs` — markdoc-md docs (Nimbus/Astro), served at `/docs/markdoc-md`. Run `bun run dev` in `apps/docs` to preview; see `apps/docs/AGENT.md`
+- `apps/docs` — markdoc-md and MDScribe docs (Nimbus/Astro), served at `/docs/markdoc-md` and `/docs/mdscribe`. Run `bun run dev` in `apps/docs` to preview; see `apps/docs/AGENT.md`
 - `packages/database` — Drizzle ORM schema and client
 - `packages/design-system` — Shared UI components
 - `packages/email` — Email sending utilities

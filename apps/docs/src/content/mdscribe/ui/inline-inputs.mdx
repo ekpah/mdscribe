@@ -1,0 +1,39 @@
+---
+title: Inline inputs
+description: The fields, choices and calculations that are edited inside a rendered template.
+sidebar:
+  order: 11
+---
+
+<UiExample name="inline-inputs" height={360} />
+
+<Badge variant="success">Built</Badge> Click a value to change it and to see where it came from. The second field was typed by hand, so its details offer the AI's value too.
+
+## Usage
+
+Pass `inlineInputs` to the renderer of markdoc-md. `shownValues` turns the [values](/mdscribe/core#who-wins) of the case into what each field shows:
+
+```tsx
+import { shownValues } from "@mdscribe/core/case";
+import { inlineInputs } from "@mdscribe/ui";
+import { DynamicMarkdocRenderer } from "markdoc-md/react";
+
+<DynamicMarkdocRenderer
+  components={inlineInputs}
+  layout="template"
+  markdocContent={template.content}
+  onVariableChange={setManual}
+  variables={shownValues(values)}
+/>;
+```
+
+`onVariableChange(name, value)` gets what the reader entered. Store it as `manual`. `undefined` means that the typed value is dropped, so the AI's value shows again.
+
+## Exports
+
+| Export | What it does |
+| --- | --- |
+| `inlineInputs` | Renders `info`, `switch`, `condition`, `calc` and `score` as inputs. Other tags keep their normal look |
+| `copyInlineSelection` | An `onCopy` handler that keeps the entered values in copied text |
+| `getRenderedClipboardContent` | Reads the finished text of an element as HTML and plain text |
+| `copyToClipboard` | Copies that result |

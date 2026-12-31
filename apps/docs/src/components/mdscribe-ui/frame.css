@@ -1,0 +1,5 @@
+/* The page inside a UI example's frame: the design system as a host loads it. */
+@import "../../../../../packages/design-system/styles/globals.css";
+
+@source "../../ui-examples/**/*.tsx";
+@source "../../../../../packages/ui/**/*.{ts,tsx}";

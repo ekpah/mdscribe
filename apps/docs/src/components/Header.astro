@@ -8,7 +8,7 @@ import { ThemeToggle } from "./ui/theme-toggle";
 import SearchTrigger from "./ui/search/SearchTrigger.astro";
 import { ShortcutsToggle } from "./ui/shortcuts";
 import { config } from "virtual:nimbus/config";
-import { getCollectionUrl, getSidebarSections, stripBase, withBase } from "@cloudflare/nimbus-docs/runtime";
+import { getCollectionUrl, stripBase, withBase } from "@cloudflare/nimbus-docs/runtime";
 
 interface Props {
   /** Astro collection id for the current page, forwarded from DocsLayout. */
@@ -31,8 +31,11 @@ const { collection, showSidebar = true, sections: sectionsProp } = Astro.props;
 
 // Normalize trailing slash so isActive matches sidebar hrefs.
 const currentSlug = stripBase(Astro.url.pathname, import.meta.env.BASE_URL).replace(/\/$/, "") || "/";
-const sidebarSections =
-  sectionsProp ?? (await getSidebarSections(currentSlug, { collection }));
+// The two parts of the site, each a collection of its own.
+const sidebarSections = sectionsProp ?? [
+  { label: "Template language", href: "/markdoc-md", isActive: collection === "markdoc-md" },
+  { label: "MDScribe", href: "/mdscribe", isActive: collection === "mdscribe" },
+];
 // An API reference beside the docs isn't in the docs sidebar, so the docs and
 // each reference become the tabs. A reference served at the root is the site.
 const apiHrefs = (
@@ -56,7 +59,7 @@ const sections =
         })),
       ];
 const showSections = sections.length >= 2;
-const homeHref = withBase("/", import.meta.env.BASE_URL);
+const homeHref = withBase("/mdscribe", import.meta.env.BASE_URL);
 const resolveSectionHref = (href: string): string =>
   withBase(href, import.meta.env.BASE_URL);
 ---
@@ -65,10 +68,9 @@ const resolveSectionHref = (href: string): string =>
   <div class="mx-auto flex items-center justify-between gap-3 h-14 px-4 lg:px-6">
     <div class="flex items-center gap-3 min-w-0">
       <slot name="brand">
-        {/* The ink-drop mark and the site title. */}
+        {/* The wordmark, which reads as the site title. */}
         <a href={homeHref} class="flex shrink-0 items-center gap-2 text-foreground transition-opacity hover:opacity-70">
-          <Logo class="h-5 w-4 shrink-0" />
-          <span class="font-semibold tracking-tight">{config.title}</span>
+          <Logo />
         </a>
       </slot>
 

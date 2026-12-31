@@ -1,0 +1,43 @@
+---
+title: MDScribe UI
+description: The React components of @mdscribe/ui, how to set them up, and which ones exist.
+sidebar:
+  order: 10
+  group:
+    label: MDScribe UI
+---
+
+`@mdscribe/ui` holds React components for hosts that build their own page for a letter. They know no users, no server and no router: the host passes the data in and stores what changes. Whole pages, such as the template library, belong to the host; `apps/demo` shows complete ones.
+
+## Components
+
+| Component | What it shows |
+| --- | --- |
+| [Inline inputs](/mdscribe/ui/inline-inputs) | Fields, choices and calculations, edited inside the letter's text |
+| [`AiText`](/mdscribe/ui/ai-text) | A text the AI wrote, editable by hand |
+| [`SourcesPanel`](/mdscribe/ui/sources-panel) | The box beside the letter for the background and the panels of plugins |
+
+All of them are in the code today. <Badge variant="success">Built</Badge> The previews run the real components with sample data. Their texts are German.
+
+## Set up
+
+The package is not on npm. Inside this repository, add it to the host's `package.json` as `"@mdscribe/ui": "workspace:*"`.
+
+The components are styled with Tailwind CSS 4. Load the design system, and tell Tailwind to read the package for class names:
+
+```css title="src/styles.css"
+@import "../../../packages/design-system/styles/globals.css";
+
+@source "./**/*.{ts,tsx}";
+@source "../../../packages/ui/**/*.{ts,tsx}";
+```
+
+Then wrap the app in `DesignSystemProvider`, which brings the theme, tooltips and the toasts the components use for messages:
+
+```tsx title="src/main.tsx"
+import { DesignSystemProvider } from "@repo/design-system/providers";
+
+<DesignSystemProvider attribute="class" defaultTheme="light">
+  <App />
+</DesignSystemProvider>;
+```

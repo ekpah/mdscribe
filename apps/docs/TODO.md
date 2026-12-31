@@ -24,11 +24,25 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 - [ ] Tags as folders follow-ups (thread T-01a2be7a-a6fd-73e2-923f-2d578475a756):
   - Replace `parseMarkdocToInputs` with an object of the values a template needs, which the AI fills (working name `parseMarkdocToValues`); input extraction still names the built-in tags.
   - The app's prompts (`orpc/scribe/context/template/guidance.ts`, `orpc/template-agent/prompt.ts`) and German diagnostics (`lib/user-messages.ts`) still keep their own copies of the texts in the tag definitions' `prompt`, `authoring` and `message`.
-  - The tag pages of these docs stay in `src/content/docs/tags/`, outside the tag folders, because Nimbus reads its content from there.
+  - The tag pages of these docs stay in `src/content/markdoc-md/tags/`, outside the tag folders, because Nimbus reads its content from there.
 - [ ] `ai` as an editable text field whose placeholder is the instruction, `info` `options` and `optional`, value origins: designed in the docs draft, not yet owned by a thread.
+
+## MDScribe: open decisions
+
+The pages under `src/content/mdscribe/` mark these as "Proposed".
+
+- [ ] Calling `next` twice should be an error; Core does not check it yet.
+- [ ] `start`, `fill`, `source.read`, `model.call`: the fields of `e` and what happens on an error. Each is built with the first plugin that needs it. The fields of `model.call` are designed in thread T-01a2a3a8-87a6-7065-b0e9-796cd95f12cf.
+- [ ] A prompt part: finished text or a list of `sources`, which a citation plugin reads after `fill`. It replaces `citable(ctx)`.
+- [ ] A prompt part may have `system` without `context`.
+- [ ] `mdscribe.for(labels)`.
+- [ ] Whether OCR over HTTP and live transcription use `model.call` or a trigger of their own, with pages or seconds instead of tokens.
+- [ ] The new prompt with `<brief>` and `<values>` is not tried with a real model, large or small.
+
+Decided, but not built: the four triggers above, `mdscribe.context`, and `schema` for a plugin's tables with `db` in `createMdscribe`.
 
 ## Shipping the site
 
-- [ ] Deploy: the landing page and all docs ship together on `mdscribe.de`, markdoc-md under `/docs/markdoc-md` (`base` in `astro.config.ts`); the app moves to `app.mdscribe.de`. Set up the host and the move.
+- [ ] Deploy: the landing page and all docs ship together on `mdscribe.de`, the docs under `/docs` (`base` in `astro.config.ts`); the app moves to `app.mdscribe.de`. Set up the host and the move.
 - [ ] Until then, `docs.mdscribe.de` (the old Mintlify site) stops updating, and the editor's help link points at `https://mdscribe.de/docs/markdoc-md/tags/`, which only works after the deploy.
 - [ ] Build the docs in CI; `astro check` is off because it does not run with TypeScript 7.

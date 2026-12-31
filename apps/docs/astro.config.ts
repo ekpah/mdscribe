@@ -4,26 +4,30 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
 const nimbusConfig = defineNimbusConfig({
-  // The landing page and all docs share mdscribe.de; markdoc-md lives under
-  // /docs/markdoc-md (see `base` below).
+  // The landing page and all docs share mdscribe.de; the docs live under /docs
+  // (see `base` below), each part under its own path.
   site: "https://mdscribe.de",
-  // CHANGE_ME: your project's name — used for <title>, the home H1, and OG.
-  title: "markdoc-md",
-  // CHANGE_ME: a one-line description of your docs — used for meta + OG.
+  // The site's name: <title>, llms.txt and the header.
+  title: "MDScribe",
   description:
-    "A template language for medicine, for humans and agents alike: write a clinical document once, let people, records and agents fill it, and keep every value traceable.",
+    "Write medical letters from templates: the template language markdoc-md, MDScribe Core and MDScribe UI.",
   locale: "en",
   // CHANGE_ME: your repository — shown as the GitHub link in the header.
   github: "https://github.com/ekpah/mdscribe",
-  socialImageAlt: "markdoc-md documentation",
-  // The home page leads the sidebar; every other page joins it automatically.
+  socialImageAlt: "MDScribe documentation",
+  // Each part shows only its own pages: the routes in src/pages cut this tree.
+  // Header.astro has a tab for each part.
   sidebar: {
-    items: ["index", { autogenerate: { collection: "docs" } }],
+    items: [
+      { label: "Template language", autogenerate: { collection: "markdoc-md" } },
+      { label: "MDScribe", autogenerate: { collection: "mdscribe" } },
+    ],
   },
 });
 
 export default defineConfig({
-  base: "/docs/markdoc-md",
+  base: "/docs",
+  redirects: { "/": "/docs/mdscribe" },
   // nimbus:adapter
   output: "static",
   // Tailwind v4 via its Vite plugin (the integration Astro recommends for
@@ -40,6 +44,10 @@ export default defineConfig({
   },
   integrations: [
     nimbus(nimbusConfig, {
+      // The pages inside UI example frames are not pages to find.
+      sitemap: {
+        serialize: (page) => (page.url.includes("/ui-preview/") ? undefined : page),
+      },
       // Authoring rules are opt-in by design — your repo, your taste. The
       // two below are the load-bearing pair: frontmatter has to validate
       // against the content schema for the page to render properly, and

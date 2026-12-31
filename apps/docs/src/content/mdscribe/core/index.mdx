@@ -1,0 +1,146 @@
+---
+title: Using Core
+description: How a host app calls Core to fill a template, today and with plugins.
+sidebar:
+  order: 1
+  group:
+    label: MDScribe Core
+---
+
+A host is the app around Core. It checks who is signed in, collects what is known about the patient, calls Core and shows the result. Core runs on the server.
+
+## Set it up
+
+The host creates one `mdscribe` object when it starts and calls everything through it: <Badge variant="success">Built</Badge>
+
+```ts
+import { createMdscribe } from "@mdscribe/core";
+import { ai } from "@mdscribe/core/tags";
+import { documentsServerPlugin } from "@mdscribe/plugin-documents/server";
+import { markdocMd } from "markdoc-md/config";
+
+const mdscribe = await createMdscribe({
+  config: "mdscribe.json",
+  plugins: [documentsServerPlugin],
+  templateLanguage: markdocMd({ tags: [ai] }),
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `config` | Path of [`mdscribe.json`](/mdscribe/core/configuration), which names the models and the plugins |
+| `plugins` | The plugins this host ships. Only those listed in `mdscribe.json` run, in the order given there |
+| `templateLanguage` | The tags templates may use: markdoc-md's, `ai`, and [your own](/markdoc-md/concepts/custom-tags) |
+
+`mdscribe.checkTemplate(content)` returns what must be fixed before a template is saved, in German, and an empty list when it is fine.
+
+A plugin with tables of its own will need a database, passed as `db`. <Badge variant="info">Decided</Badge>
+
+## Fill a template
+
+`mdscribe.fill` fills every tag that takes input: the values of `info` and `switch`, and the texts of `ai`. The template's fixed text is never written by the model. <Badge variant="success">Built</Badge>
+
+```ts
+const events = mdscribe.fill({
+  template, // { title, content, information, examples }
+  background: "Known COPD since 2019, quit smoking 2022.",
+  values: {},
+  files: { documents },
+  abortSignal: request.signal,
+});
+```
+
+| Input | Meaning |
+| --- | --- |
+| `template` | The template, with its instructions (`information`) and examples |
+| `background` | What was known before this visit. A source of facts, not to be copied |
+| `values` | What the letter holds so far, by tag name, `ai` texts included |
+| `files` | What plugins read from files and recordings, a list by plugin id |
+| `only` | A list of tag names. Fills just these. A name that the template does not have is an error |
+| `abortSignal` | Stops the work, such as when the user leaves |
+
+Core builds the [context](/mdscribe/core/context) from `background` and `values`, plugins add to it, and the result becomes the [prompt](/mdscribe/core/system-prompt).
+
+### Names of tags
+
+A value goes by its variable name, such as `fev1`. An `ai` tag goes by its position: `course/1` is the first one in the section `course`, and `/1` the first one outside any section. To fill one section, turn it into a list of names:
+
+```ts
+import { fillableTags } from "@mdscribe/core/case";
+
+const only = fillableTags(template.content, templateLanguage)
+  .filter((tag) => tag.sections.includes("course"))
+  .map((tag) => tag.name);
+```
+
+### What comes back
+
+`fill` returns a stream of events. It asks the model twice at once: one call returns the values as checked JSON, the other streams the `ai` texts. If one fails, the other still arrives.
+
+| Event | Meaning |
+| --- | --- |
+| `{ type: "delta", tag, text }` | The next piece of an `ai` text while it is written |
+| `{ type: "values", origin, values, tags, emptied }` | Finished values and texts. `tags` lists what was asked for or written, and `emptied` the tags that were empty by hand and may be filled again |
+| `{ type: "error", tags, message }` | These tags could not be filled |
+
+The host sends the events to the browser, one JSON object per line, and applies each with `applyEvent(current, event)`, which returns the new case. `apps/demo/src/pages/template.tsx` shows a page that does this.
+
+### Who wins
+
+`values` keeps up to three entries per tag. Core shows the first that exists: what the clinician entered, then what the AI wrote, then what a [source](/markdoc-md/concepts/sources) gave.
+
+```ts
+const current = {
+  background: "Known COPD since 2019, quit smoking 2022.",
+  values: {
+    fev1: { source: 1.25 },
+    "course/1": { ai: "Admitted with …", manual: "Came with …" },
+  },
+};
+```
+
+`shownValues(current.values)` returns the winning value of each tag and where it came from. A tag the clinician emptied stays empty until the next fill finds a value.
+
+`fillableTags`, `applyEvent` and `shownValues` come from `@mdscribe/core/case`, which also runs in the browser.
+
+## Read a file
+
+A file or a recording goes to a plugin as soon as the clinician adds it. The host writes one route for all plugins: <Badge variant="success">Built</Badge>
+
+```ts
+app.post("/api/files/:plugin", signedIn, async (c) => {
+  const file = (await c.req.formData()).get("file") as File;
+  try {
+    return c.json(
+      await mdscribe.readFile({
+        plugin: c.req.param("plugin"),
+        file: {
+          data: new Uint8Array(await file.arrayBuffer()),
+          mimeType: file.type,
+          name: file.name,
+        },
+        signal: c.req.raw.signal,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof UserError) return c.text(error.message, 422);
+    throw error;
+  }
+});
+```
+
+The call triggers [`file.read`](/mdscribe/core/plugins/triggers#fileread). The browser keeps the result and sends it with every fill as `files`. A real route also limits the size of the file, as `apps/demo` does.
+
+## Labels
+
+`mdscribe.for(labels)` returns the same object with labels attached, such as the id of the signed-in user. Core passes them to plugins unread, so a usage log can group calls by user although Core knows no users. <Badge variant="warning">Proposed</Badge>
+
+```ts
+const mine = mdscribe.for({ user: session.user.id });
+```
+
+## Templates
+
+`fill` gets the template as an object and never reads a database. A host without a library of its own can use `createTemplateStore(db)` from `@mdscribe/core/store`, which keeps templates in SQLite and has `list`, `get`, `create`, `update` and `remove`. Templates have no owner, because Core knows no users. <Badge variant="success">Built</Badge>
+
+`@mdscribe/core/exchange` reads and writes the text format for copying templates between installs. <Badge variant="success">Built</Badge>

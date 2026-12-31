@@ -1,0 +1,39 @@
+---
+title: AiText
+description: One text the AI wrote in the letter, editable by hand, with a suggestion when it changes.
+sidebar:
+  order: 12
+---
+
+<UiExample name="ai-text" height={300} />
+
+<Badge variant="success">Built</Badge> A text changed by hand stays when the letter is filled again. The new AI text appears below it, to accept or reject.
+
+## Usage
+
+Show one `AiText` for each `ai` tag:
+
+```tsx
+import { AiText } from "@mdscribe/ui";
+
+<AiText
+  instruction="Therapie und Ansprechen"
+  onAccept={acceptSuggestion}
+  onChange={setText}
+  onReject={rejectSuggestion}
+  suggestion={suggestion}
+  text={text}
+/>;
+```
+
+## Props
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `text` | `string` | The text as it stands |
+| `instruction` | `string` | What the `ai` tag asks for. Shown while the text is empty |
+| `onChange` | `(text: string) => void` | Stores what was typed |
+| `streaming` | `string`, optional | The text while the AI writes it. The field cannot be edited then |
+| `suggestion` | `string`, optional | A new AI text for a text changed by hand |
+| `onAccept`, `onReject` | `() => void` | The buttons below the suggestion |
+| `inline` | `boolean`, optional | For a text inside a sentence instead of a paragraph of its own |

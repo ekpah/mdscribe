@@ -1,0 +1,117 @@
+---
+title: Plugins
+description: What a plugin is, and how it hooks into the steps of Core.
+sidebar:
+  order: 5
+  group:
+    label: Plugins
+---
+
+A plugin adds something to Core without changing Core: text from uploaded files, a clinic's house style, citations, a log of model calls. Core runs its work in named steps, called triggers. A plugin wraps the steps it cares about.
+
+A plugin is an object with an `id`, a schema for its settings and `register`, which hooks it in: <Badge variant="success">Built</Badge>
+
+```ts title="audio.ts"
+import type { Plugin } from "@mdscribe/core";
+import { z } from "zod";
+
+export const audio: Plugin = {
+  id: "audio",
+  settings: z.object({}),
+  register(on) {
+    on("context.patient.create", (mdscribe, e, next) => {
+      const recordings = e.files.audio ?? [];
+      if (recordings.length === 0) return next(e);
+
+      const transcript = recordings.map((r) => r.transcript).join("\n");
+
+      const added = `Audiotranskript:\n${transcript}`;
+      const background = `${e.context.background}\n\n${added}`;
+      return next({ ...e, context: { ...e.context, background } });
+    });
+  },
+};
+```
+
+This plugin adds a transcript to what the model reads. [Context](/mdscribe/core/context) explains it step by step.
+
+## How a step runs
+
+`on(trigger, handler)` puts the handler around a step. Handlers nest like layers: `next(e)` runs the next plugin inside, and at the center Core's own step. The result comes back out through the same layers.
+
+```text
+first plugin ──▶ second plugin ──▶ Core's step
+                                       │
+first plugin ◀── second plugin ◀───────┘
+```
+
+A handler gets three things: `mdscribe` with the install's `config` and the plugin's own `settings`, the event `e` and `next`. It can do four things with them:
+
+| The handler | Code |
+| --- | --- |
+| Changes what goes in | `next({ ...e, parts })` |
+| Changes what comes out | uses the result of `next(e)` and returns or yields something else |
+| Only watches | passes everything on unchanged |
+| Answers itself | returns without calling `next` |
+
+The rules are the same for every trigger: <Badge variant="success">Built</Badge>
+
+- **Copy `e`, never change it.** Pass `{ ...e, … }` to `next`, so no plugin changes what another one already saw.
+- **Return the result of `next`.** A handler that returns nothing counts as failed.
+- **Call `next` at most once.** Core does not check this yet. <Badge variant="warning">Proposed</Badge>
+- **Plugins run in the order of `mdscribe.json`.** The first one is the outermost. A plugin that is not listed there does not run.
+
+### Steps that stream
+
+`fill` and `model.call` will stream, so their handlers will be generators. <Badge variant="info">Decided</Badge>  `yield* next(e)` passes every event on and then returns the result:
+
+```ts
+on("fill", async function* (mdscribe, e, next) {
+  const { values, sources } = yield* next(e);
+  // …everything is filled; more events may follow
+});
+```
+
+To change single events, loop over them with `for await (const event of next(e))`.
+
+### When a handler fails
+
+When a handler throws or returns nothing, Core stops the step and names the plugin. It does not go on without the plugin: the letter would lack, say, the uploaded findings, and nobody would notice. <Badge variant="success">Built</Badge>
+
+| The handler fails in | What happens |
+| --- | --- |
+| `file.read` | `mdscribe.readFile` throws, and the host shows a message at the file |
+| `context.patient.create` or `prompt.create` | The model is not asked, and `fill` reports an `error` for every tag |
+
+An error may hold patient data, so Core never passes on its text. It names the plugin, the trigger and the kind of error, such as `TypeError`. For a message that the clinician should read, a plugin throws a `UserError`, which passes through unchanged: <Badge variant="success">Built</Badge>
+
+```ts
+throw new UserError("Die Aufnahme ist leer.");
+```
+
+## Triggers
+
+| Trigger | Wraps | Use it to |
+| --- | --- | --- |
+| [`start`](/mdscribe/core/plugins/triggers#start) | The start of the server, once | Load a list, check that a service answers |
+| [`file.read`](/mdscribe/core/plugins/triggers#fileread) | A file or recording the clinician adds | Turn it into text |
+| [`fill`](/mdscribe/core/plugins/triggers#fill) | One click on "fill", with everything inside | Add citations at the end |
+| [`context.patient.create`](/mdscribe/core/plugins/triggers#contextpatientcreate) | The patient context, once per fill | Add a transcript or the text of a file |
+| [`source.read`](/mdscribe/core/plugins/triggers#sourceread) | The lookup of one source address | Answer `audio://` or `documents://` |
+| [`prompt.create`](/mdscribe/core/plugins/triggers#promptcreate) | The parts of the prompt, once per fill | Turn a field of the context into text, add instructions |
+| [`model.call`](/mdscribe/core/plugins/triggers#modelcall) | One request to a model | Log tokens and costs |
+
+## Plugin fields
+
+| Field | Meaning | Status |
+| --- | --- | --- |
+| `id` | Key under `plugins` in `mdscribe.json` and scheme of the plugin's sources, such as `documents://` | <Badge variant="success">Built</Badge> |
+| `settings` | Zod schema for the plugin's entry in `mdscribe.json`. Core checks it at start | <Badge variant="success">Built</Badge> |
+| `register(on)` | Hooks into triggers. Runs only if `mdscribe.json` lists the plugin | <Badge variant="success">Built</Badge> |
+| `schema` | The plugin's own tables, and fields it adds to Core's objects. All queries go through Core | <Badge variant="info">Decided</Badge> |
+
+## What a plugin leaves alone
+
+- **Files and recordings** never reach the model that writes. A plugin turns them into text first. <Badge variant="success">Built</Badge>
+- **Core's own instructions** stay as they are. A plugin adds [its own](/mdscribe/core/system-prompt#add-instructions) after them. <Badge variant="success">Built</Badge>
+- **Screens** are not part of a plugin's server side, so `mdscribe.json` and `createMdscribe` stay free of screens. A plugin package may export a panel, such as an upload list, as a React component. It sends each file to one route of the host, which calls `mdscribe.readFile`. The browser keeps the result and passes it to `fill` as `files`. The host lists the panels it ships, as `apps/demo/src/case.tsx` does; Core does not find them by itself. <Badge variant="success">Built</Badge>

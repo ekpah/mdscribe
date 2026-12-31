@@ -1,0 +1,120 @@
+---
+title: Sources
+description: A source is a URL that says where a value can be read or where text came from. markdoc-md defines no sources; the host registers one per URL scheme.
+sidebar:
+  order: 4
+---
+
+A **source** is a URL that names where information lives. markdoc-md checks that it is a URL and hands it to the host, but defines no sources of its own: the host registers one source per URL scheme, and that source decides what the rest of the URL means. The examples on these pages use a `text://` source that searches the host's texts, as sketched [below](#example-a-text-source).
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+CRP {% info "crp" type="number" unit="mg/l" source="text://background?regex=CRP:? ([0-9]%2B)" /%} mg/l on admission.
+```
+
+</Source>
+<Doc>
+
+CRP <V>48</V> mg/l on admission.
+
+</Doc>
+</Example>
+
+The background text says "Labs on admission: CRP 48 mg/l". The `text` source finds the match, fills `crp` with 48 and cites the passage "CRP 48" in `text://background`.
+
+markdoc-md uses source URLs in two places:
+
+| Use | Attribute | Meaning |
+| --- | --- | --- |
+| **Field source** | `source` on `info`, `switch` and `condition` | "This value can be read here." The host reads it; the renderer does not |
+| **Citation** | `source` or `citations` on [`cite`](/markdoc-md/tags/cite) | "This text came from here." Clicking the text hands the source to the host |
+
+## Any absolute URL is a source
+
+A source is valid when it parses as an absolute URL, such as `scheme://path?query#fragment`, and is at most 8,192 characters long. markdoc-md does not check the scheme: `audio://rec-1` is as valid as `text://background`. Everything after the scheme belongs to the source that reads it.
+
+Write a source the way a URL parser reads it:
+
+- **No spaces outside the query.** `fhir://Observation.where(code = '8867-4')` is not a URL.
+- **Encode `+` as `%2B` in the query.** A URL parser reads a raw `+` as a space, so `regex=[0-9]+` would silently search for `[0-9] `. Validation rejects a raw `+` in the query.
+- **Encode `&` as `%26`, `#` as `%23` and `%` as `%25`** inside a query value. Unencoded, they end the value. Validation cannot tell these apart from a second parameter or a fragment.
+
+A field source that breaks these rules is reported as `source-invalid`, a citation source as `citation-source-invalid`. All mentions of a variable must agree on `source`, like on `unit` or `description`; a conflict is `variable-settings-conflict`. An array `condition` cannot carry a `source`: put it on each member's `info`.
+
+## The host registers sources
+
+A source is an object with a `scheme` and a `read` function. `read` gets the parsed URL and returns every match: a value and, optionally, the citation that shows where it was found. `resolveSources` from `markdoc-md/sources` reads the template with the sources the host registered:
+
+```ts
+import { resolveSources } from "markdoc-md/sources";
+
+const { values, citations, diagnostics } = await resolveSources(template, {
+  sources: [textSource(texts), deviceSource],
+});
+```
+
+`resolveSources` reads each variable that has a `source` once, through the source registered for its scheme, and checks what it finds against the variable's type: a number for `type="number"`, `true` or `false` for a boolean switch. The host passes `values` to the renderer like any other values and keeps `citations`, one list per variable, to show where each value came from.
+
+| What the source finds | Result |
+| --- | --- |
+| One value, even in several places | The variable gets it in `values`, with every place in `citations` |
+| Nothing | The variable is left out |
+| Several different values | Left out, with `multiple-results` |
+| A value that does not fit the type, such as `low` for a number | Left out, with `unsupported-result` |
+| `read` throws, for example on an invalid pattern | Left out, with `read-error` and the error's message |
+| No source registered for the scheme | Left out, with `unsupported-source` |
+| A source that is not a valid URL | Left out, with `invalid-source` |
+| The variable's mentions conflict | Left out, with `invalid-template` |
+
+These diagnostics come back next to `values`. None of them makes the template invalid: a template written for a source the host lacks still opens, with those fields left to fill by hand. Which fillers run, and in which order, is up to the host; see [Filling](/markdoc-md/concepts/filling).
+
+## Example: a text source
+
+A source can be a few lines. This one reads named texts, such as a referral letter or the clinician's admission notes, and finds values in them with a regular expression in the query:
+
+```ts
+import type { Source } from "markdoc-md/sources";
+
+// text://<name> yields the whole text, ?regex= its first capture group.
+const textSource = (texts: Record<string, string>): Source => ({
+  scheme: "text",
+  read: (url) => {
+    const source = `text://${url.host}`;
+    const text = texts[url.host] ?? "";
+    const pattern = url.searchParams.get("regex");
+    if (pattern === null) {
+      return text ? [{ value: text, citation: { source } }] : [];
+    }
+    const match = new RegExp(pattern).exec(text);
+    if (!match) return [];
+    const quote = match[0];
+    return [{ value: match[1] ?? quote, citation: { source, quote } }];
+  },
+});
+```
+
+`new URL()` and `searchParams` already decode the address, so the source never parses it by hand. With the admission notes "HR 104/min, RR 24/min, SpO2 86 % on room air":
+
+<Example>
+<Source slot="code">
+
+```markdoc-md
+Heart rate {% info "hr" type="number" unit="/min" source="text://admission?regex=HR ([0-9]%2B)" /%}/min,
+SpO2 {% info "spo2" type="number" unit="%" source="text://admission?regex=SpO2 ([0-9]%2B)" /%} % on room air.
+```
+
+</Source>
+<Doc>
+
+Heart rate <V>104</V>/min, SpO2 <V>86</V> % on room air.
+
+</Doc>
+</Example>
+
+A source for another system follows the same shape. A FHIR source, for example, could read [FHIR search](https://hl7.org/fhir/search.html) URLs plus a FHIRPath that picks the value, such as `fhir://Observation?code=http://loinc.org|8867-4&_sort=-date&_count=1&fhirpath=value.value` for the latest heart rate, and cite the resource it read.
+
+## Citations use the same addresses
+
+A cite points to a source with the same kind of URL, plus the quoted passage: `{% cite source="text://background" quote="CRP 48 mg/l" %}`. Clicking it calls the renderer's `onCitationSelect` with the `{ source, quote }` entries, and the scheme tells the host what shows the passage, such as a page of an uploaded report or a moment in a recording. See [Citations](/markdoc-md/concepts/citations).

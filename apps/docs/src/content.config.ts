@@ -4,15 +4,16 @@ import { docsCollection, partialsCollection } from "@cloudflare/nimbus-docs/cont
 import { z } from "astro/zod";
 import { defineCollection } from "astro:content";
 
+const schemaFields = {
+  // Nimbus docs are agent-friendly by default. Set `audience: human`
+  // to flag a page that's written primarily for human readers.
+  audience: z.literal("human").optional(),
+};
+
 export const collections = {
-  docs: defineCollection(
-    docsCollection({
-      schemaFields: {
-        // Nimbus docs are agent-friendly by default. Set `audience: human`
-        // to flag a page that's written primarily for human readers.
-        audience: z.literal("human").optional(),
-      },
-    }),
-  ),
+  // Each is served by its folder in src/pages. Nimbus only serves a collection called
+  // `docs` at the root, so there is none.
+  "markdoc-md": defineCollection(docsCollection({ base: "markdoc-md", schemaFields })),
+  mdscribe: defineCollection(docsCollection({ base: "mdscribe", schemaFields })),
   partials: defineCollection(partialsCollection()),
 };

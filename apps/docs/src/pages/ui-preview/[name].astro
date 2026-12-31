@@ -1,0 +1,27 @@
+---
+/** The page inside a `<UiExample>` frame: one example from src/ui-examples, nothing else. */
+export function getStaticPaths() {
+	const examples = import.meta.glob("../../ui-examples/*.tsx");
+	return Object.keys(examples).map((path) => ({
+		params: { name: path.split("/").pop()!.replace(/\.tsx$/, "") },
+	}));
+}
+
+const { name } = Astro.params;
+---
+
+<!doctype html>
+<html lang="de" style="--font-inter: 'Inter Variable'">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>{name}</title>
+	</head>
+	<body>
+		<div data-ui-example={name}></div>
+		<script>
+			import "../../components/mdscribe-ui/frame";
+		</script>
+	</body>
+</html>

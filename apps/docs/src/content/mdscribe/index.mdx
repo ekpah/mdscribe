@@ -1,0 +1,62 @@
+---
+title: MDScribe
+description: "MDScribe turns a markdoc-md template and the patient context into a medical letter. Core does the work, plugins extend it, and a host app puts it on screen."
+sidebar:
+  order: 0
+  label: Overview
+---
+
+MDScribe writes medical letters from templates. The template is written in [markdoc-md](/markdoc-md); MDScribe takes it together with what is known about one patient and returns the letter. It runs on your own server with your own model.
+
+<Aside type="caution" title="Under design">
+Core, its first three triggers for plugins and the UI components exist. More triggers are agreed here before they are built. Every part carries one of three marks.
+</Aside>
+
+| Mark | Meaning |
+| --- | --- |
+| <Badge variant="success">Built</Badge> | In the code today |
+| <Badge variant="info">Decided</Badge> | Agreed, not in the code yet |
+| <Badge variant="warning">Proposed</Badge> | A suggestion, still open |
+
+## The parts
+
+| Part | Package | What it does |
+| --- | --- | --- |
+| Template language | `markdoc-md` | Tags, validation and rendering. It knows no patient and no model |
+| Core | `@mdscribe/core` | Reads the configuration, builds the prompt, calls the model, stores templates. It has no screens and knows no users |
+| Plugins | `packages/plugins/<name>` | Add text, instructions and steps to Core, such as reading uploaded PDFs |
+| UI | `@mdscribe/ui` | React components for a page of your own: the inputs in the text, the AI's text and the box of sources. They call no server themselves |
+| Host | your app, such as `apps/demo` | Login, permissions, pages and routes. It decides who may do what before it calls Core |
+
+Core never stores the patient context or a letter. A plugin may store more when an install turns it on, such as a log of model calls.
+
+## MDScribe Core
+
+<CardGrid>
+  <Card title="Using Core" icon="ph:cube">
+    Call Core [from a host app](/mdscribe/core).
+  </Card>
+  <Card title="Configuration" icon="ph:gear">
+    Choose models and plugins in [mdscribe.json](/mdscribe/core/configuration).
+  </Card>
+  <Card title="Context" icon="ph:stack">
+    What Core knows about the patient, and [how plugins add to it](/mdscribe/core/context).
+  </Card>
+  <Card title="Plugins" icon="ph:puzzle-piece">
+    [How a plugin hooks into Core](/mdscribe/core/plugins), step by step.
+  </Card>
+  <Card title="Triggers" icon="ph:lightning">
+    [Every trigger](/mdscribe/core/plugins/triggers) a plugin can hook into.
+  </Card>
+  <Card title="System prompt" icon="ph:chat-text">
+    What Core tells the model, and how a plugin [adds instructions](/mdscribe/core/system-prompt).
+  </Card>
+</CardGrid>
+
+## MDScribe UI
+
+<CardGrid>
+  <Card title="Components" icon="ph:layout">
+    [Every component](/mdscribe/ui), each with a live preview.
+  </Card>
+</CardGrid>

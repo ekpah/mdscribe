@@ -6,11 +6,35 @@ Astro-based docs. The `nimbus-docs` package handles content schemas, sidebar/TOC
 
 ## markdoc-md: what this site is
 
-These are the docs of markdoc-md, the template language for medicine, for humans and agents alike (`packages/markdoc-md`, plus the tags the MDScribe app registers with `defineTag`). The name may change later; until then, write markdoc-md.
+The site is called MDScribe and has two tabs: "Template language", the docs of markdoc-md described here, and "MDScribe", described in the next section.
+
+markdoc-md is the template language for medicine, for humans and agents alike (`packages/markdoc-md`, plus the tags the MDScribe app registers with `defineTag`). The name may change later; until then, write markdoc-md.
 
 **The docs on `main` describe what `main` ships.** Every tag, attribute, diagnostic and example on a page must exist in the code on the same commit. A proposed tag or attribute does not go on `main` ahead of its code: its docs page is written in the proposing thread and lands in the same commit as the implementation. The full target design from the first docs draft is on the branch `docs/markdoc-md-draft`, for proposals to start from. `TODO.md` lists the proposals in flight and the work to ship the site.
 
 **Scope: the language, not the filling engine.** markdoc-md defines what a template declares (values, types, sources, rules) and makes templates easy to fill. It does not say who fills them or how. Fill orders, decision models, language models, prompts and review flows belong to MDScribe and its docs, not here.
+
+## MDScribe: the second part of this site
+
+`src/content/mdscribe/` documents MDScribe for people who host it or write plugins. `core/` holds MDScribe Core and its plugin API, `ui/` the components of `@mdscribe/ui`. It is a collection of its own, routed by `src/pages/mdscribe/[...slug].astro`, and shows as the second tab in the header. Link to its pages as `/mdscribe/…`, and to the template language as `/markdoc-md/…`. Everything above about scope applies to `src/content/markdoc-md/` only: markdoc-md pages do not explain Core, plugins or prompts.
+
+Unlike the markdoc-md pages, these pages also describe an API that is agreed or proposed before it is built. **Every such statement carries a mark**, written with children so the Markdown version keeps it:
+
+- `<Badge variant="success">Built</Badge>`: in the code on this commit.
+- `<Badge variant="info">Decided</Badge>`: ekpah agreed; not in the code.
+- `<Badge variant="warning">Proposed</Badge>`: open. List it under "MDScribe: open decisions" in `TODO.md`.
+
+Change a mark only when the code landed or ekpah decided. When a trigger, its fields or `PromptPart` change, update `core/context.mdx`, `core/plugins/triggers.mdx` and `core/system-prompt.mdx` in the same commit. `core/system-prompt.mdx` quotes `INSTRUCTIONS`, `valuesTask` and `textsTask` from `packages/core/fill.ts` word for word; copy them again when they change.
+
+`core/` covers Core only. A plugin such as `documents` is a package of its own and has no page there; use it at most as an example.
+
+### Component pages
+
+`@mdscribe/ui` holds components for hosts that build their own pages. Every component that `packages/ui/index.ts` exports has a page under `ui/`, in the shadcn style: `<UiExample name="…" height={…} />`, then `## Usage` with the code a host writes, then `## Props`. When a component or its props change, update its page and example in the same commit.
+
+`<UiExample>` runs the real component. Its example is `src/ui-examples/<name>.tsx`, a default export that works alone, because the Code tab shows the whole file. Examples call no server and no model; where a component needs one, stream or return fixed sample data. The preview is a page of its own (`src/pages/ui-preview/[name].astro`) in a frame, since the design system and this site give the same Tailwind names different values. The texts of the components are German, so the sample data is too.
+
+The previews import `markdoc-md` from its `dist`. Run `bun run --cwd packages/markdoc-md build` once before `bun run dev` or `bun run build` here.
 
 ## The running example
 
@@ -57,17 +81,17 @@ Keep the clinical content correct (GOLD 2025 report); if a value would be implau
 Whenever a thread proposes a new tag, or changes a tag's syntax, attributes, validation or rendering, prepare a **draft** with all of the following before reporting back, even when nothing in `packages/` changes yet. Work in the thread's own checkout; start from the tag's page on `docs/markdoc-md-draft` when it has one. The docs part of the draft is committed only together with the implementation.
 
 1. **Write a short summary for the user**: what the tag does, its syntax, what it changes in existing tags, and the open decisions.
-2. **Update the docs page** `src/content/docs/tags/<name>.mdx`, and every other page the change touches: the table in `tags/index.mdx`, the concept pages (`concepts/tags`, `concepts/filling`, `concepts/values`, …) and other tag pages that show the tag. A new tag gets a new page with a `sidebar.order` next to its group (value tags 1–9, text tags 10–19, view tags 20+).
+2. **Update the docs page** `src/content/markdoc-md/tags/<name>.mdx`, and every other page the change touches: the table in `tags/index.mdx`, the concept pages (`concepts/tags`, `concepts/filling`, `concepts/values`, …) and other tag pages that show the tag. A new tag gets a new page with a `sidebar.order` next to its group (value tags 1–9, text tags 10–19, view tags 20+).
 3. **Follow the tag page structure** of the existing pages, in this order:
    - a main `<Example>` at the top: the **Preview** tab with the rendered result, the **Code** tab with the `markdoc-md` template;
    - `## Usage` with the minimal syntax and what the tag does;
    - `## Examples`, each an `<Example>` with both tabs;
    - `## API reference` (attribute tables with Type and Default), `## Rules` (validation codes). No `## Filling` section: what a filler needs belongs in Usage or the attribute descriptions.
-4. **Write five stress cases for review, not for the docs.** Stress cases never go on a docs page. Put them in `__preview__/stress/<name>.mdx` (gitignored): **exactly five** `<Example title="…" note="…">`, each with Preview and Code, no frontmatter. Pick the five extremes that can break this tag: a lot of text, very little text, very high numbers, very low, negative or tiny numbers, empty or missing values, many children or comparisons, values outside the axis or scale. Use realistic clinical values. The dev server shows them at `/docs/markdoc-md/review/<name>`; production builds never include that route. Delete the file once the user has decided on the tag.
+4. **Write five stress cases for review, not for the docs.** Stress cases never go on a docs page. Put them in `__preview__/stress/<name>.mdx` (gitignored): **exactly five** `<Example title="…" note="…">`, each with Preview and Code, no frontmatter. Pick the five extremes that can break this tag: a lot of text, very little text, very high numbers, very low, negative or tiny numbers, empty or missing values, many children or comparisons, values outside the axis or scale. Use realistic clinical values. The dev server shows them at `/docs/review/<name>`; production builds never include that route. Delete the file once the user has decided on the tag.
 5. **Build previews from the components** in `src/components/markdoc-md/` (`Doc`, `V`, `Example`, `Source`; the draft branch also has `NormBar`, `NormTable`, `Bands`, `Chart`, `Plane`, `Timeline`, `Rows`, `Fields` and `AiText`). A new view tag gets its own preview component there. When a stress case renders badly (overflow, truncation, wrong rounding, collapsed layout), fix the component, or record the open design question in `TODO.md`. Never hide it by choosing tamer values.
 6. **Show the user** the docs page and a clickable view inside Amp:
    - Start or restart the docs server: `amp orb service start markdoc-md-docs --command 'cd <repo>/apps/docs && __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.onamp.dev bun run dev --host 127.0.0.1 --port $PORT' --portal` (or `amp orb service restart markdoc-md-docs`).
-   - Screenshot the docs page's main example (Preview tab and Code tab; click "Code" with agent-browser) and the review page `/docs/markdoc-md/review/<name>`. Inspect every screenshot, embed them in the reply, and link both pages on the portal.
+   - Screenshot the docs page's main example (Preview tab and Code tab; click "Code" with agent-browser) and the review page `/docs/review/<name>`. Inspect every screenshot, embed them in the reply, and link both pages on the portal.
    - Publish one visual artifact for the tag (load the `creating-artifacts` skill; `kind: "visual"`) and embed it in the reply with `![<name> tag](URL)`, so the user can click through the proposal without leaving the thread. It has a picker for the main example and the five stress cases, and **Preview** and **Code** tabs for the picked case. It opens on the main example's Preview; switching cases keeps the selected tab.
    - Build the view from the running docs pages: Preview uses the rendered HTML of each `<Example>` with the CSS it needs inlined, and Code shows its exact `markdoc-md` template. A hand-drawn imitation would hide rendering bugs. Controls inside the preview, such as `switch` options, work when the tag is interactive.
    - Before replying, click every case and both tabs in a browser, in light and dark mode and at 360px width. When the proposal changes, republish the same artifact so it matches the docs page.
@@ -83,13 +107,17 @@ src/
 ├── components.ts            # MDX globals — components every .mdx can use without an import
 ├── components/              # AgentDirective, Header, Logo (drawn from logo.ts), Render + ui/<slug>/
 ├── content/
-│   ├── docs/*.mdx
+│   ├── markdoc-md/*.mdx     # the template language
+│   ├── mdscribe/{core,ui}/  # MDScribe Core with plugins, MDScribe UI
 │   └── partials/*.mdx       # referenced via <Render file="..." />
 ├── content.config.ts        # registers docsCollection() + partialsCollection()
 ├── layouts/                 # BaseLayout (NimbusHead), DocsLayout (sidebar/TOC/breadcrumbs)
 ├── lib/cn.ts                # Tailwind className merger
+├── ui-examples/*.tsx        # the examples of the MDScribe UI pages
 ├── pages/
-│   ├── [...slug].astro
+│   ├── markdoc-md/[...slug].astro  # serves the markdoc-md collection
+│   ├── mdscribe/[...slug].astro  # serves the mdscribe collection
+│   ├── ui-preview/[name].astro   # the page inside a <UiExample> frame
 │   ├── [...slug]/index.md.ts   # Markdown version of every page, all collections
 │   ├── [...slug]/index.mdx.ts  # authored source of every page, all collections
 │   ├── [...section]/llms.txt.ts  # per-section llms.txt, nested sections included
@@ -133,7 +161,7 @@ Rules:
 
 | Goal | Action |
 |---|---|
-| New doc page | Create `src/content/docs/<slug>.mdx`. Sidebar picks it up. |
+| New doc page | Create `src/content/markdoc-md/<slug>.mdx`. Sidebar picks it up. |
 | New partial | Create `src/content/partials/<slug>.mdx`. Use via `<Render file="<slug>" />`. |
 | UI from registry | `npx @cloudflare/nimbus-docs add <slug>`. Register in `src/components.ts` if used in MDX. |
 | Feature recipe | `npx @cloudflare/nimbus-docs add <feature-slug> --print`. Prints the recipe for you to follow; it changes no files itself. |
@@ -152,7 +180,7 @@ List installable items: `npx @cloudflare/nimbus-docs list`.
 
 ## Sidebar
 
-The sidebar mirrors `src/content/docs/`. A folder becomes a group, and its `index.mdx` is the group's landing page; set `sidebar.group.label` there to rename the group. Within a group, `sidebar.order` sorts entries (lowest first, otherwise alphabetical), `sidebar.label` shortens a page's rail title, and `sidebar.hidden: true` builds a page without listing it.
+The sidebar mirrors `src/content/markdoc-md/`. A folder becomes a group, and its `index.mdx` is the group's landing page; set `sidebar.group.label` there to rename the group. Within a group, `sidebar.order` sorts entries (lowest first, otherwise alphabetical), `sidebar.label` shortens a page's rail title, and `sidebar.hidden: true` builds a page without listing it.
 
 To add an external link or fix the top-level order, set `sidebar.items` in `defineNimbusConfig` in `astro.config.ts`. Items you list replace the generated top level, and a listed item's `label` wins over the folder's `sidebar.group.label`:
 
@@ -165,7 +193,7 @@ sidebar: {
 },
 ```
 
-The header's section tabs come from the same list: each top-level item that autogenerates from another collection (`{ label: "API", autogenerate: { collection: "api", prefix: "/reference" } }`) becomes a tab, and the tabs show once there are two. Folders of `src/content/docs/` and external links stay in the sidebar. For any other header link, edit `src/components/Header.astro`.
+The header's section tabs come from the same list: each top-level item that autogenerates from another collection (`{ label: "API", autogenerate: { collection: "api", prefix: "/reference" } }`) becomes a tab, and the tabs show once there are two. Folders of `src/content/markdoc-md/` and external links stay in the sidebar. For any other header link, edit `src/components/Header.astro`.
 
 Everything else: <https://nimbus-docs.com/navigation/sidebar/>.
 

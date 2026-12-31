@@ -1,0 +1,44 @@
+---
+title: Configuration
+description: One file, mdscribe.json, names the models and the plugins of an install. Keys stay in the environment.
+sidebar:
+  order: 2
+---
+
+An install is configured in `mdscribe.json`. Core checks the file at start and stops with a message that names every wrong entry. <Badge variant="success">Built</Badge>
+
+```json title="mdscribe.json"
+{
+  "model": "clinic/medgemma-2",
+  "providers": {
+    "clinic": {
+      "type": "openai-compatible",
+      "baseURL": "https://llm.clinic.example/v1",
+      "apiKeyEnv": "CLINIC_LLM_API_KEY"
+    }
+  },
+  "plugins": {
+    "documents": {
+      "maxPages": 40,
+      "ocr": { "type": "model", "model": "clinic/medgemma-2" }
+    }
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `model` | string, required | The model that writes, as `provider/model`. The provider must be listed below |
+| `providers.<name>.type` | `"openai-compatible"` | The only provider type |
+| `providers.<name>.baseURL` | URL, required | The address of the API |
+| `providers.<name>.apiKeyEnv` | string | The environment variable that holds the key. Leave it out for an endpoint without a key |
+| `providers.<name>.headers` | object | Extra HTTP headers |
+| `plugins.<id>` | object | The settings of one plugin, checked by that plugin |
+
+Never write a key into the file: an unknown field such as `apiKey` is an error.
+
+## Plugins in the file
+
+- **The order counts.** Plugins run in the order they are listed. See [How a step runs](/mdscribe/core/plugins#how-a-step-runs). <Badge variant="success">Built</Badge>
+- **An unknown id is an error**, so a typo does not switch a plugin off unnoticed. <Badge variant="success">Built</Badge>
+- **An entry turns a plugin on.** A plugin that the host installed but the file does not list stays off; `"documents": {}` turns it on with its defaults. <Badge variant="success">Built</Badge>
