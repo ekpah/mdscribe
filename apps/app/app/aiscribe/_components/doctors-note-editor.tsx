@@ -382,15 +382,15 @@ export const DoctorsNoteEditor = ({
 		[letter.message, soleSectionId],
 	);
 
-	// Each generated section streams into its editor as a proposal to review.
+	// Each generated section streams into its editor as a proposal to review. Only new text
+	// does: a page refresh passes new `sections` and must not bring back a reviewed proposal.
 	useEffect(() => {
-		for (const section of sections) {
-			const text = generatedSections[section.id];
+		for (const [sectionId, text] of Object.entries(generatedSections)) {
 			if (text) {
-				handleAgentPropose(section.id, text);
+				handleAgentPropose(sectionId, text);
 			}
 		}
-	}, [generatedSections, handleAgentPropose, sections]);
+	}, [generatedSections, handleAgentPropose]);
 
 	const evidenceBySection = useMemo(
 		() => collectSectionEvidence(letter.message, soleSectionId),

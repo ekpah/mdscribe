@@ -165,6 +165,7 @@
 
 ### Fixed
 
+- In the letter editor a proposal that was accepted or rejected no longer comes back when the page refreshes in the background.
 - The accept and reject buttons of a proposed text have names for screen readers.
 - A choice that only a calculation declares, such as `{% calc "score" formula="[diabetes]*2" %}{% switch "diabetes" type="boolean" %}…{% /switch %}{% /calc %}`, can be chosen in the calculation's details on the template page: Ja/Nein for a yes/no choice, a button per option otherwise. Before, the details showed only "…".
 - On the demo's letter page an `ai` text inside a `switch` or `condition` case now stands in that case: its field shows only while the case is selected, the choice offers all of its cases, and copying keeps the text and the fixed text after the choice. Before, the page cut the template at every `ai` tag, which broke the choice around it. Markdoc now renders every `ai` text where it stands; the texts keep their names, so filling is unchanged.
