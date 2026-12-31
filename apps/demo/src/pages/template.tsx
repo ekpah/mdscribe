@@ -250,7 +250,17 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 					inline={inline}
 					instruction={instructions.get(name) ?? ""}
 					onAccept={() => setManual(name, undefined)}
-					onChange={(text) => setManual(name, text)}
+					// The first change by hand replaces the AI's text, so only a newer one is a suggestion.
+					onChange={(text) =>
+						onValuesChange((all) => ({
+							...all,
+							[name]: {
+								...all[name],
+								ai: all[name]?.manual === undefined ? undefined : all[name].ai,
+								manual: text,
+							},
+						}))
+					}
 					onReject={() =>
 						onValuesChange((all) => ({
 							...all,
