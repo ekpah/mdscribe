@@ -2,8 +2,9 @@
 // prompt plus the template itself (content, instructions, examples). All
 // document-specific rules live in the template, so there is no harness.
 import { getTemplateSections, removeAsideSections } from "markdoc-md/parse";
-import type { TemplateSection } from "markdoc-md/parse";
 
+import { frameOutsideTexts, letterTexts } from "@/features/template-tags/letter";
+import type { LetterText } from "@/features/template-tags/letter";
 import { hasContent, toTrimmedString, todaysDateDE } from "@/orpc/scribe/_lib/text";
 import { MARKDOC_TAG_GUIDANCE } from "@/orpc/scribe/context/template/guidance";
 import type { PromptMessage } from "@/orpc/scribe/types";
@@ -84,6 +85,11 @@ Die Vorlage besteht aus {% section %}-Abschnitten. Geben Sie jeden verlangten Ab
 Keine Abschnittstitel, keine Vorbemerkungen, kein Text außerhalb der Abschnitte. Abschnitte bauen aufeinander auf; Fakten nicht unnötig zwischen Abschnitten wiederholen.
 </ausgabe>`;
 
+// Only for a letter with `ai` texts outside its sections (`frameOutsideTexts`).
+const OUTSIDE_TEXT_OUTPUT = `<freitexte>
+Abschnitte mit einer id wie "/1" stehen im festen Text der Vorlage. Der feste Text um sie herum steht bereits im Dokument: nur den Text ausgeben, der an ihrer Stelle fehlt, passend zu Satzbau und Zeichensetzung davor und danach, ohne den festen Text zu wiederholen.
+</freitexte>`;
+
 interface TemplatePromptTemplate {
 	content: string;
 	examples: string[];
@@ -102,10 +108,9 @@ export interface TemplatePromptInput extends Partial<Record<TextInputId, string>
 	userContext?: string;
 }
 
-const renderTemplate = (template: TemplatePromptTemplate): string => {
+const renderTemplate = (template: TemplatePromptTemplate, content: string): string => {
 	const blocks = [
-		// Asides are rendered by AI Scribe from the inputs; the model never sees them.
-		`<content>\n${removeAsideSections(template.content).trim()}\n</content>`,
+		`<content>\n${content.trim()}\n</content>`,
 		hasContent(template.information)
 			? `<anweisungen>\n${template.information.trim()}\n</anweisungen>`
 			: "",
@@ -116,7 +121,7 @@ const renderTemplate = (template: TemplatePromptTemplate): string => {
 	return `<template titel="${template.title}">\n${blocks.join("\n")}\n</template>`;
 };
 
-const renderDocument = (sections: TemplateSection[], values: Record<string, string>): string => {
+const renderDocument = (sections: LetterText[], values: Record<string, string>): string => {
 	const written = sections.filter((section) => hasContent(values[section.id]));
 	if (written.length === 0) {
 		return "";
@@ -139,7 +144,10 @@ export const evidenceInputs = ({ background }: TemplatePromptInput): NamedInput[
 		: [];
 
 export const composeTemplatePrompt = (input: TemplatePromptInput): PromptMessage[] => {
-	const sections = getTemplateSections(input.template.content);
+	// Asides are rendered by AI Scribe from the inputs; the model never sees them.
+	const content = removeAsideSections(input.template.content);
+	const sections = getTemplateSections(content).length > 0 ? letterTexts(content) : [];
+	const hasOutsideTexts = sections.some((section) => section.outside);
 	const target = sections.find((section) => section.id === input.targetSectionId);
 	// A template without sections is one text; regenerating it rewrites its current draft.
 	const draft =
@@ -148,7 +156,7 @@ export const composeTemplatePrompt = (input: TemplatePromptInput): PromptMessage
 			: "";
 	const user = [
 		`Das heutige Datum ist der ${input.todaysDate ?? todaysDateDE()}.`,
-		renderTemplate(input.template),
+		renderTemplate(input.template, hasOutsideTexts ? frameOutsideTexts(content) : content),
 		input.userContext ?? "",
 		renderDocument(sections, input.sections ?? {}),
 		target
@@ -164,7 +172,13 @@ export const composeTemplatePrompt = (input: TemplatePromptInput): PromptMessage
 		{
 			content:
 				sections.length > 0
-					? `${corePrompt(SECTION_TAG_GUIDANCE)}\n\n${SECTION_OUTPUT}`
+					? [
+							corePrompt(SECTION_TAG_GUIDANCE),
+							SECTION_OUTPUT,
+							hasOutsideTexts ? OUTSIDE_TEXT_OUTPUT : "",
+						]
+							.filter(hasContent)
+							.join("\n\n")
 					: `${corePrompt(MARKDOC_TAG_GUIDANCE)}\n\n${PLAIN_OUTPUT}`,
 			role: "system",
 		},

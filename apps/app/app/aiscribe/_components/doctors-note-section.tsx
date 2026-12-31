@@ -46,7 +46,7 @@ const SECTION_SURFACE_CLASS = "col-start-1 row-start-1 px-3 py-2 pr-20";
 const CITATION_CLASS =
 	"cursor-pointer underline decoration-solarized-blue/50 decoration-dotted underline-offset-4 hover:bg-solarized-blue/10";
 
-/** One `{% section %}` of the letter's template. */
+/** One text of the letter: a `{% section %}` of its template, or an `{% ai %}` outside them. */
 export interface DoctorsNoteSectionConfig {
 	id: string;
 	label: string;

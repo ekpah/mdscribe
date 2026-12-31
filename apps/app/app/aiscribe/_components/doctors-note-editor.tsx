@@ -2,11 +2,21 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { Kbd } from "@repo/design-system/components/ui/kbd";
-import { Check, Copy, FileText, ListChecks, LoaderCircle } from "lucide-react";
+import { cn } from "@repo/design-system/lib/utils";
+import { Check, Copy, FileText, LoaderCircle } from "lucide-react";
 import { parseMarkdocToInputs } from "markdoc-md/parse";
 import { DynamicMarkdocRenderer } from "markdoc-md/react";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { CitationPreviewDialog } from "@/app/_components/citation-preview-dialog";
@@ -42,15 +52,44 @@ import {
 } from "./use-case-generation";
 
 const SECTION_MIN_HEIGHT = 200;
+/** One line: an `{% ai %}` text in the fixed text grows with what is written. */
+const OUTSIDE_TEXT_MIN_HEIGHT = 40;
 
 /** A `{% section type="aside" %}`: a working view rendered from the template, never generated. */
 interface DoctorsNoteAside {
-	/** The letter part it sits above; the end of the letter when unset. */
-	before?: string;
 	id: string;
+	kind: "aside";
 	label: string;
 	template: string;
 }
+
+/** The letter in reading order: its sections, the asides and the fixed text between them. */
+export type DoctorsNotePart =
+	| DoctorsNoteAside
+	| { id: string; kind: "section" }
+	/** `markdoc` has each `{% ai %}` as `{% ai name="…" /%}`, the id of its text in `sections`. */
+	| { kind: "text"; markdoc: string };
+
+/** The editor of the `ai` text named `name`, at its place in the fixed text. */
+type RenderText = (name: string) => ReactNode;
+const TextSlot = createContext<RenderText>(() => null);
+
+const LetterAi = ({ name }: { name: string }) => useContext(TextSlot)(name);
+
+const LETTER_CONFIG: typeof templateLanguage.config = {
+	...templateLanguage.config,
+	tags: {
+		...templateLanguage.config.tags,
+		ai: {
+			attributes: { inline: { type: Boolean }, name: { required: true, type: String } },
+			render: "LetterAi",
+			selfClosing: true,
+		},
+	},
+};
+/** An `ai` text's place in a part's `markdoc`. */
+const TEXT_PLACE = /\{% ai name="([^"]+)"[^%]*%\}/gu;
+const LETTER_COMPONENTS = { ...inlineInputComponents, LetterAi };
 
 const asideComponents = { ...inlineInputComponents, ...templateTagComponents };
 
@@ -81,9 +120,33 @@ const AsideView = ({
 	</InlineFieldsProvider>
 );
 
-const NO_ASIDES: DoctorsNoteAside[] = [];
+/**
+ * The fixed text between the sections, with its fields as inline inputs. The renderer styles
+ * its text inline for rich-text copies; on screen it reads like the sections around it.
+ */
+const LetterTextView = ({
+	fields,
+	markdoc,
+	values,
+}: {
+	fields: InlineFields;
+	markdoc: string;
+	values: Record<string, unknown>;
+}) => (
+	<InlineFieldsProvider value={fields}>
+		<DynamicMarkdocRenderer
+			className="prose prose-slate prose-sm max-w-none text-sm [&_article]:font-sans! [&_article]:text-[length:inherit]! [&_article]:leading-[1.45]!"
+			components={LETTER_COMPONENTS}
+			config={LETTER_CONFIG}
+			layout="template"
+			markdocContent={markdoc}
+			onVariableChange={fields.setValue}
+			variables={values}
+		/>
+	</InlineFieldsProvider>
+);
 
-/** The whole template, whose fields one fill run fills for the asides. */
+/** The whole template, whose fields one fill run fills for the fixed text and the asides. */
 interface DoctorsNoteFieldTemplate {
 	content: string;
 	examples: string[];
@@ -92,9 +155,9 @@ interface DoctorsNoteFieldTemplate {
 
 /**
  * One set of field values for the template, filled from the case with the same
- * fill run as the template page; the asides show them.
+ * fill run as the template page; the fixed text and the asides show them.
  */
-const useAsideFields = (
+const useLetterFields = (
 	fieldTemplate: DoctorsNoteFieldTemplate | undefined,
 	inputContext: InputContextController,
 ) => {
@@ -123,19 +186,21 @@ const useAsideFields = (
 		[clearHandlers, selectCitations, setValue, states],
 	);
 	const [isFilling, setIsFilling] = useState(false);
-	const fillFromCase = useCallback(async () => {
-		setIsFilling(true);
-		try {
-			const submission = await inputContext.prepareSubmission();
-			setSubmittedFiles(submission.preparedContextFiles);
-			await fill?.(submission.audioFiles, submission.textContext, submission.contextFiles);
-		} catch (error) {
-			toast.error(
-				error instanceof Error && error.message ? error.message : USER_MESSAGES.unknownError,
-			);
-		}
-		setIsFilling(false);
-	}, [fill, inputContext, setSubmittedFiles]);
+	const fillFromCase = useCallback(
+		async (submission: InputContextSubmission) => {
+			setIsFilling(true);
+			try {
+				setSubmittedFiles(submission.preparedContextFiles);
+				await fill?.(submission.audioFiles, submission.textContext, submission.contextFiles);
+			} catch (error) {
+				toast.error(
+					error instanceof Error && error.message ? error.message : USER_MESSAGES.unknownError,
+				);
+			}
+			setIsFilling(false);
+		},
+		[fill, setSubmittedFiles],
+	);
 	return {
 		citationPreview,
 		fillFromCase,
@@ -146,39 +211,13 @@ const useAsideFields = (
 	};
 };
 
-/** Fills the template's fields from the sources, for the asides. */
-const FillFieldsButton = ({
-	disabled,
-	isFilling,
-	onFill,
-}: {
-	disabled: boolean;
-	isFilling: boolean;
-	onFill: () => void;
-}) => (
-	<Button
-		disabled={disabled || isFilling}
-		onClick={onFill}
-		size="sm"
-		title="Felder der Arbeitsansichten aus den Quellen ausfüllen"
-		variant="outline"
-	>
-		{isFilling ? (
-			<LoaderCircle aria-hidden className="h-4 w-4 animate-spin" />
-		) : (
-			<ListChecks aria-hidden className="h-4 w-4" />
-		)}
-		<span className="max-sm:sr-only">Werte ausfüllen</span>
-	</Button>
-);
-
 interface DoctorsNoteEditorProps {
 	title: string;
-	/** The template's aside sections, each shown above its letter part. */
-	asides?: DoctorsNoteAside[];
-	/** The template whose fields fill the asides, as on the template page. */
+	/** The template whose fields the fixed text and the asides show; unset when they show none. */
 	fieldTemplate?: DoctorsNoteFieldTemplate;
-	/** The template's `{% section %}` blocks; each one is an editor field. */
+	/** The whole letter in reading order. */
+	parts: DoctorsNotePart[];
+	/** The texts to write, in reading order: `{% section %}` blocks and `{% ai %}` outside them. */
 	sections: DoctorsNoteSectionConfig[];
 	templateId: string;
 	/** Optional callback when section values change. */
@@ -193,8 +232,8 @@ interface DoctorsNoteEditorProps {
 
 export const DoctorsNoteEditor = ({
 	title,
-	asides = NO_ASIDES,
 	fieldTemplate,
+	parts,
 	sections,
 	templateId,
 	onValuesChange,
@@ -211,7 +250,7 @@ export const DoctorsNoteEditor = ({
 	});
 	// The case input is shared by the whole-letter generation and each section's ✨.
 	const inputContext = useCase();
-	const asideFields = useAsideFields(fieldTemplate, inputContext);
+	const letterFields = useLetterFields(fieldTemplate, inputContext);
 	const handleSectionChange = useCallback(
 		(sectionId: string, value: string) => {
 			setSectionValues((prev) => {
@@ -335,7 +374,7 @@ export const DoctorsNoteEditor = ({
 		prefetchCitations,
 		templateId,
 	});
-	const isGenerating = letter.isLoading;
+	const isGenerating = letter.isLoading || letterFields.isFilling;
 	// A template without sections has one section, which an unframed answer fills.
 	const soleSectionId = sections.length === 1 ? sections[0]?.id : undefined;
 	const generatedSections = useMemo(
@@ -358,31 +397,54 @@ export const DoctorsNoteEditor = ({
 		[letter.message, soleSectionId],
 	);
 	// From the top bar or ⌘↵ in the sources; the controls hand over a submission they prepared.
+	const { fillFromCase, hasFields } = letterFields;
 	const handleGenerateLetter = useCallback(
-		async (submission?: InputContextSubmission) => {
-			// A single text is the document itself: its current content is the draft to rewrite.
-			await letter.generate(
-				soleSectionId
-					? {
-							sections: { [soleSectionId]: sectionValues[soleSectionId] ?? "" },
-							targetSectionId: soleSectionId,
-						}
-					: {},
-				submission,
-			);
+		async (prepared?: InputContextSubmission) => {
+			let submission = prepared;
+			try {
+				submission ??= await inputContext.prepareSubmission();
+			} catch (error) {
+				toast.error(
+					error instanceof Error && error.message ? error.message : USER_MESSAGES.unknownError,
+				);
+				return;
+			}
+			await Promise.all([
+				// A single text is the document itself: its current content is the draft to rewrite.
+				letter.generate(
+					soleSectionId
+						? {
+								sections: { [soleSectionId]: sectionValues[soleSectionId] ?? "" },
+								targetSectionId: soleSectionId,
+							}
+						: {},
+					submission,
+				),
+				hasFields ? fillFromCase(submission) : undefined,
+			]);
 		},
-		[letter, sectionValues, soleSectionId],
+		[fillFromCase, hasFields, inputContext, letter, sectionValues, soleSectionId],
 	);
 
-	// The copied letter: each written section under its title, rendered like a template;
-	// a single section is copied without its title.
-	const letterMarkdown = sections
-		.filter((section) => effectiveSectionValues[section.id]?.trim())
-		.map((section) =>
-			soleSectionId
-				? (effectiveSectionValues[section.id]?.trim() ?? "")
-				: `## ${section.label}\n\n${effectiveSectionValues[section.id]?.trim()}`,
-		)
+	const sectionsById = new Map(sections.map((section) => [section.id, section]));
+	// The copied letter in reading order: the fixed text and each written section under its
+	// title, rendered like a template; a single section is copied without its title.
+	const letterMarkdown = parts
+		.flatMap((part) => {
+			if (part.kind === "text") {
+				return [
+					part.markdoc.replaceAll(
+						TEXT_PLACE,
+						(_place, name: string) => effectiveSectionValues[name]?.trim() ?? "",
+					),
+				];
+			}
+			const text = part.kind === "section" ? effectiveSectionValues[part.id]?.trim() : "";
+			if (!text) {
+				return [];
+			}
+			return [soleSectionId ? text : `## ${sectionsById.get(part.id)?.label}\n\n${text}`];
+		})
 		.join("\n\n");
 	const copySourceRef = useRef<HTMLDivElement>(null);
 	const [isCopied, setIsCopied] = useState(false);
@@ -408,6 +470,61 @@ export const DoctorsNoteEditor = ({
 		: { copy: "Brief kopieren", generate: "Brief generieren" };
 	const canGenerate = !disabled && (inputContext.hasAnyContext || Boolean(soleText.trim()));
 
+	const renderSection = (section: DoctorsNoteSectionConfig, minHeight: number) => (
+		<DoctorsNoteSection
+			caseInput={caseInput}
+			config={section}
+			context={getContextForSection(section.id)}
+			disabled={disabled || letter.isLoading}
+			evidence={evidenceBySection[section.id]}
+			hasCaseInput={inputContext.hasAnyContext}
+			minHeight={minHeight}
+			onChange={sectionChangeHandlers[section.id]}
+			onCitationSelect={showCitations}
+			onProposalResolved={proposalResolvedHandlers[section.id]}
+			onSuggestionValueChange={handleSuggestionValueChange}
+			prefetchCitations={prefetchCitations}
+			proposal={agentProposals[section.id] ?? null}
+			templateId={templateId}
+			value={sectionValues[section.id] || ""}
+		/>
+	);
+	const renderOutsideText: RenderText = (name) => {
+		const section = sectionsById.get(name);
+		return section ? (
+			<div className="not-prose my-2">{renderSection(section, OUTSIDE_TEXT_MIN_HEIGHT)}</div>
+		) : null;
+	};
+	const renderPart = (part: DoctorsNotePart, index: number) => {
+		if (part.kind === "text") {
+			return (
+				<LetterTextView
+					fields={letterFields.inlineFields}
+					key={`text-${index}`}
+					markdoc={part.markdoc}
+					values={letterFields.values}
+				/>
+			);
+		}
+		if (part.kind === "aside") {
+			return (
+				<AsideView
+					aside={part}
+					fields={letterFields.inlineFields}
+					key={part.id}
+					values={letterFields.values}
+				/>
+			);
+		}
+		const section = sectionsById.get(part.id);
+		return section ? (
+			<section className="space-y-2" key={part.id}>
+				<h2 className="font-semibold text-foreground text-sm">{section.label}</h2>
+				<div className="min-w-0">{renderSection(section, SECTION_MIN_HEIGHT)}</div>
+			</section>
+		) : null;
+	};
+
 	return (
 		<div className="flex size-full flex-col overflow-hidden">
 			<div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 pt-2 sm:h-10 sm:flex-nowrap">
@@ -422,16 +539,6 @@ export const DoctorsNoteEditor = ({
 						<FileText aria-hidden className="h-4 w-4" />
 						<span className="max-sm:sr-only">Vorlage öffnen</span>
 					</Button>
-					{/* Only a template with asides passes its fields. */}
-					{asideFields.hasFields ? (
-						<FillFieldsButton
-							disabled={disabled || !inputContext.hasAnyContext}
-							isFilling={asideFields.isFilling}
-							onFill={() => {
-								void asideFields.fillFromCase();
-							}}
-						/>
-					) : null}
 					<Button
 						disabled={!canGenerate || isGenerating}
 						onClick={() => {
@@ -462,61 +569,19 @@ export const DoctorsNoteEditor = ({
 			{/* The document on the left; its sources on the right, on phones above it. */}
 			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_26rem] lg:overflow-hidden">
 				<div className="space-y-6 lg:h-full lg:overflow-y-auto lg:pr-1">
-					<div className="space-y-6">
-						{sections.map((section) => {
-							const sectionChangeHandler = sectionChangeHandlers[section.id];
-							if (!sectionChangeHandler) {
-								return null;
-							}
-
-							return (
-								<Fragment key={section.id}>
-									{asides
-										.filter((aside) => aside.before === section.id)
-										.map((aside) => (
-											<AsideView
-												aside={aside}
-												fields={asideFields.inlineFields}
-												key={aside.id}
-												values={asideFields.values}
-											/>
-										))}
-									<section className="space-y-2">
-										<h2 className="font-semibold text-foreground text-sm">{section.label}</h2>
-										<div className="min-w-0">
-											<DoctorsNoteSection
-												config={section}
-												context={getContextForSection(section.id)}
-												disabled={disabled || isGenerating}
-												evidence={evidenceBySection[section.id]}
-												minHeight={SECTION_MIN_HEIGHT}
-												onChange={sectionChangeHandler}
-												onCitationSelect={showCitations}
-												prefetchCitations={prefetchCitations}
-												onProposalResolved={proposalResolvedHandlers[section.id]}
-												onSuggestionValueChange={handleSuggestionValueChange}
-												proposal={agentProposals[section.id] ?? null}
-												caseInput={caseInput}
-												hasCaseInput={inputContext.hasAnyContext}
-												templateId={templateId}
-												value={sectionValues[section.id] || ""}
-											/>
-										</div>
-									</section>
-								</Fragment>
-							);
-						})}
-						{asides
-							.filter((aside) => !aside.before)
-							.map((aside) => (
-								<AsideView
-									aside={aside}
-									fields={asideFields.inlineFields}
-									key={aside.id}
-									values={asideFields.values}
-								/>
-							))}
-					</div>
+					{/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- it reads the values, which change with every render */}
+					<TextSlot.Provider value={renderOutsideText}>
+						<div
+							className={cn(
+								"space-y-6",
+								// Fields are 16px on touch screens, so all text around them is too, also proposals.
+								parts.some((part) => part.kind === "text") &&
+									"pointer-coarse:[&_:is(.prose,.field-sizing-content)]:text-base! pointer-coarse:[&_.prose_article]:text-[length:inherit]!",
+							)}
+						>
+							{parts.map(renderPart)}
+						</div>
+					</TextSlot.Provider>
 
 					{/* Footer hint */}
 					<div className="flex items-center justify-center gap-4 text-muted-foreground text-xs">
@@ -527,7 +592,12 @@ export const DoctorsNoteEditor = ({
 					</div>
 					<div hidden>
 						<div ref={copySourceRef}>
-							<DynamicMarkdocRenderer layout="template" markdocContent={letterMarkdown} />
+							<DynamicMarkdocRenderer
+								config={templateLanguage.config}
+								layout="template"
+								markdocContent={letterMarkdown}
+								variables={letterFields.values}
+							/>
 						</div>
 					</div>
 				</div>
@@ -566,8 +636,8 @@ export const DoctorsNoteEditor = ({
 			</div>
 			<CitationPreviewDialog onOpenChange={handleCitationChange} previews={citationPreviews} />
 			<CitationPreviewDialog
-				onOpenChange={asideFields.citationPreview.onOpenChange}
-				previews={asideFields.citationPreview.previews}
+				onOpenChange={letterFields.citationPreview.onOpenChange}
+				previews={letterFields.citationPreview.previews}
 			/>
 		</div>
 	);

@@ -241,6 +241,7 @@ export const SuggestionDiff = ({
 							<TooltipTrigger
 								render={
 									<Button
+										aria-label="Alle akzeptieren"
 										className="h-7 w-7 p-0 bg-solarized-green text-primary-foreground hover:bg-solarized-green/90 disabled:opacity-50"
 										disabled={isStreaming}
 										onClick={handleAccept}
@@ -258,6 +259,7 @@ export const SuggestionDiff = ({
 							<TooltipTrigger
 								render={
 									<Button
+										aria-label="Verwerfen"
 										className="h-7 w-7 p-0 disabled:opacity-50"
 										disabled={isStreaming}
 										onClick={handleReject}

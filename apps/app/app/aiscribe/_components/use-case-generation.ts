@@ -52,7 +52,8 @@ export const getSectionTexts = (text: string, soleSectionId?: string): Record<st
 export const collectSectionEvidence = (message?: OcrUIMessage, soleSectionId?: string) => {
 	const text = getMessageText(message);
 	const ranges = Object.entries(getSectionTexts(text, soleSectionId)).map(([id, sectionText]) => {
-		const start = text.indexOf(sectionText);
+		// From the section's own frame on: a short text may also stand in an earlier section.
+		const start = text.indexOf(sectionText, Math.max(0, text.indexOf(`"${id}"`)));
 		return { end: start + sectionText.length, id, start };
 	});
 	const evidence: Record<string, SectionEvidence[]> = {};

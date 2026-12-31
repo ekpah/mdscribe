@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { splitSectionOutput } from "markdoc-md/parse";
 
+import { letterTexts } from "@/features/template-tags/letter";
 import { composeTemplatePrompt, evidenceInputs } from "@/orpc/scribe/prompts/template";
 
 const LETTER = `{% section id="diagnosen" title="Diagnosen" %}
@@ -132,5 +133,58 @@ Arbeitsansicht FEV1 {% info "FEV1" /%}
 		});
 		expect(user?.content).not.toContain("<aufgabe>");
 		expect(user?.content).not.toContain("lufu");
+	});
+});
+
+describe("texts outside the sections", () => {
+	const letter = `Sehr geehrte Kollegen,
+
+wir berichten über {% info "Name" /%}, {% ai %}Alter und Aufnahmegrund{% /ai %}.
+
+{% section id="lufu" title="Lungenfunktion" type="aside" %}
+{% ai %}nur für die Arbeitsansicht{% /ai %}
+{% /section %}
+
+${LETTER}
+
+{% ai %}
+Bitte an die Weiterbehandler
+{% /ai %}
+
+Mit freundlichen Grüßen`;
+	const outside = { ...template, content: letter };
+
+	test("each AI text outside is asked for in a frame of its own, at its place in the fixed text", () => {
+		const [system, user] = composeTemplatePrompt({ notes: "Notizen", template: outside });
+		expect(user?.content).toContain(
+			'über {% info "Name" /%}, {% section id="/1" title="Freitext 1" %}{% ai %}Alter und Aufnahmegrund{% /ai %}{% /section %}.',
+		);
+		expect(user?.content).toContain(LETTER);
+		// The frames and the editor's fields must carry the same ids, whose order is reading order.
+		const content = user?.content.match(/<content>([\s\S]*)<\/content>/)?.[1] ?? "";
+		expect(Object.keys(splitSectionOutput(content))).toEqual(["/1", "diagnosen", "epikrise", "/2"]);
+		expect(letterTexts(letter).map(({ id }) => id)).toEqual(["/1", "diagnosen", "epikrise", "/2"]);
+		expect(system?.content).toContain("<freitexte>");
+	});
+
+	test("one can be rewritten alone, with its draft and the sections as context", () => {
+		const [, user] = composeTemplatePrompt({
+			sections: { "/2": "Bitte Kontrolle.", diagnosen: "Pneumonie" },
+			targetSectionId: "/2",
+			template: outside,
+		});
+		expect(user?.content).toContain('„Freitext 2“ (id="/2") neu');
+		const document = user?.content.match(/<dokument>([\s\S]*)<\/dokument>/)?.[1] ?? "";
+		expect(splitSectionOutput(document)).toEqual({
+			"/2": "Bitte Kontrolle.",
+			diagnosen: "Pneumonie",
+		});
+	});
+
+	test("fixed text without AI texts changes neither the template nor the instructions", () => {
+		const content = `Sehr geehrte Kollegen,\n\n${LETTER}\n\nMit freundlichen Grüßen`;
+		const [system, user] = composeTemplatePrompt({ template: { ...template, content } });
+		expect(user?.content).toContain(content);
+		expect(system?.content).not.toContain("<freitexte>");
 	});
 });
