@@ -15,6 +15,7 @@ writeFileSync(
 	join(dir, "mdscribe.json"),
 	JSON.stringify({
 		model: "klinik/medgemma",
+		plugins: { documents: { maxFileMegabytes: 1 } },
 		providers: { klinik: { baseURL: "http://127.0.0.1:1/v1", type: "openai-compatible" } },
 	}),
 );
@@ -38,6 +39,8 @@ const signIn = async (server: Server, username: string, password: string) => {
 	const cookie = response.headers.get("set-cookie")?.split(";")[0];
 	return { cookie, ok: response.ok };
 };
+
+const answer = async (response: Response) => [response.status, await response.text()];
 
 const headersFor = (cookie: string | undefined) => new Headers({ cookie: cookie ?? "" });
 
@@ -159,7 +162,7 @@ describe("demo server", () => {
 		};
 		const body = JSON.stringify(template);
 
-		for (const path of ["/templates", "/documents", "/fill"]) {
+		for (const path of ["/templates", "/files/documents", "/fill"]) {
 			const refused = await call(path, undefined, { body, method: "POST" });
 			expect([path, refused.status]).toEqual([path, 401]);
 		}
@@ -204,13 +207,46 @@ describe("demo server", () => {
 		expect(await signedOut.json()).toBeNull();
 		const session = await call("/session", reader.cookie);
 		expect(await session.json()).toMatchObject({
-			maxFileMegabytes: 20,
+			plugins: { documents: { maxFileMegabytes: 1 } },
 			templates: [{ ...template, id }],
 			user: { isAdmin: false, username: "leser" },
 		});
 		await call(`/templates/${id}`, admin.cookie, { method: "DELETE" });
 		const gone = await call(`/templates/${id}`, admin.cookie, { body, method: "PUT" });
 		expect(gone.status).toBe(404);
+	});
+
+	test("hands a file only to a plugin in mdscribe.json, within its limit", async () => {
+		const server = await createServer(env);
+		const app = createApp(server);
+		const { cookie } = await signIn(server, "admin", env.MDSCRIBE_ADMIN_PASSWORD);
+		const upload = (plugin: string, file: File) => {
+			const body = new FormData();
+			body.append("file", file);
+			return app.request(`${env.MDSCRIBE_URL}/api/files/${plugin}`, {
+				body,
+				headers: { cookie: cookie ?? "", origin: env.MDSCRIBE_URL },
+				method: "POST",
+			});
+		};
+		const note = new File(["Atemnot seit drei Tagen"], "notiz.txt", { type: "text/plain" });
+
+		expect(await answer(await upload("audio", note))).toEqual([
+			404,
+			"Das Plugin „audio“ ist hier nicht eingerichtet.",
+		]);
+		const big = new File([new Uint8Array(1024 * 1024 + 1)], "gross.pdf", {
+			type: "application/pdf",
+		});
+		expect(await answer(await upload("documents", big))).toEqual([
+			413,
+			"Die Datei ist größer als 1 MB.",
+		]);
+		// The plugin's own refusal reaches the panel as it wrote it.
+		expect(await answer(await upload("documents", note))).toEqual([
+			422,
+			"Nur PDF-Dateien und Fotos können gelesen werden.",
+		]);
 	});
 
 	test("resets a forgotten admin password from the command line and ends its sessions", async () => {

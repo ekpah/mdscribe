@@ -4,7 +4,7 @@ import { Textarea } from "@repo/design-system/components/ui/textarea";
 import { cn } from "@repo/design-system/lib/utils";
 import { ArrowLeftIcon, ShieldCheckIcon } from "lucide-react";
 
-import { CaseFiles, useCase } from "../case";
+import { usePanels, useCase } from "../case";
 import nightPanorama from "../images/panorama-nacht.webp";
 import dayPanorama from "../images/panorama-tag.webp";
 import { useSession } from "../session";
@@ -15,6 +15,7 @@ const CaseForm = () => {
 	const { background, filled, setBackground } = useCase();
 	const hasTemplates = useSession().templates.length > 0;
 	const { setOpenMobile } = useSidebar();
+	const panels = usePanels();
 	const next = filled
 		? "Wähle jetzt eine Vorlage aus der Liste links."
 		: "Danach wählst du links eine Vorlage.";
@@ -30,10 +31,12 @@ const CaseForm = () => {
 						value={background}
 					/>
 				</label>
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<span className="font-medium text-sm">Dateien</span>
-					<CaseFiles />
-				</div>
+				{panels.map((panel) => (
+					<div className="flex min-w-0 flex-col gap-1.5" key={panel.id}>
+						<span className="font-medium text-sm">{panel.title}</span>
+						{panel.panel}
+					</div>
+				))}
 			</div>
 			<div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
 				{/* On phones the template list is behind the menu, so a button opens it. */}

@@ -25,7 +25,6 @@ import {
 	Eraser,
 	FileDown,
 	LoaderCircle,
-	Paperclip,
 	Pencil,
 	Sparkles,
 	Square,
@@ -38,7 +37,7 @@ import { toast } from "sonner";
 import { Link } from "wouter";
 
 import { templateLanguage } from "../../template-language";
-import { CaseFiles, useCase } from "../case";
+import { readFiles, usePanels, useCase } from "../case";
 import { useSession } from "../session";
 import type { Template } from "../session";
 
@@ -105,20 +104,22 @@ const LETTER_COMPONENTS = { ...inlineInputs, LetterAi };
  */
 export const TemplatePage = ({ template }: { template: Template }) => {
 	const { isAdmin } = useSession().user;
-	const { background, entries, letters, setBackground, setLetter } = useCase();
-	const documents = entries.flatMap((entry) => (entry.document ? [entry.document] : []));
+	const { background, files, letters, setBackground, setLetter } = useCase();
+	const panels = usePanels();
+	const entries = panels.flatMap((panel) => panel.entries);
+	const read = readFiles(files);
+	const waiting = panels.find((panel) => panel.entries.some(({ status }) => status === "waiting"));
 	const values = letters[template.id] ?? NO_VALUES;
 	const onValuesChange = useCallback(
 		(action: SetStateAction<TagValues>) => setLetter(template.id, action),
 		[setLetter, template.id],
 	);
-	// Photos wait until they are turned upright and their OCR is started, as in MDScribe.
+	// A panel may wait for the user, such as to turn photos upright before their OCR.
 	const blocked = [
-		entries.some((entry) => entry.status === "awaiting-alignment") &&
-			"Erst die Fotos ausrichten und ihre OCR starten.",
+		waiting && `Erst ${waiting.waiting ?? "die Dateien fertig machen"}.`,
 		entries.some((entry) => entry.status === "pending") && "Die Dateien werden noch gelesen …",
 		!background.trim() &&
-			documents.length === 0 &&
+			Object.values(read).every((results) => results.length === 0) &&
 			"Gib erst Hintergrund ein oder lade Dateien hoch.",
 	].find((reason) => typeof reason === "string");
 	const tags = useMemo(() => fillableTags(template.content, templateLanguage), [template.content]);
@@ -159,7 +160,13 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 		const failed: FillEvent[] = [];
 		try {
 			const response = await fetch("/api/fill", {
-				body: JSON.stringify({ background, documents, only, templateId: template.id, values }),
+				body: JSON.stringify({
+					background,
+					files: read,
+					only,
+					templateId: template.id,
+					values,
+				}),
 				headers: { "content-type": "application/json" },
 				method: "POST",
 				signal: controller.signal,
@@ -457,16 +464,14 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 						onBackgroundChange={setBackground}
 						onOpenChange={setSourcesOpen}
 						open={sourcesOpen}
-						panels={[
-							{
-								description: "Vorbefunde, Briefe oder Fotos von Befunden zum aktuellen Fall.",
-								filled: entries.length > 0,
-								icon: <Paperclip aria-hidden className="size-3.5" />,
-								id: "files",
-								panel: <CaseFiles />,
-								title: "Dateien",
-							},
-						]}
+						panels={panels.map(({ description, icon, id, panel, title, ...rest }) => ({
+							description,
+							filled: rest.entries.length > 0,
+							icon,
+							id,
+							panel,
+							title,
+						}))}
 					/>
 					{tags.length > 0 && running ? (
 						<Button

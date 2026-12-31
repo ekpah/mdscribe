@@ -1,4 +1,3 @@
-import type { DocumentEntry } from "@mdscribe/plugin-documents/ui";
 import { Button, buttonVariants } from "@repo/design-system/components/ui/button";
 import {
 	DropdownMenu,
@@ -16,15 +15,21 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 
-import { useCase } from "./case";
+import { usePanels, useCase } from "./case";
 
 /** What the files still need, the most urgent first; nothing once all are read. */
-const fileState = (entries: DocumentEntry[]) => {
+const fileState = (panels: ReturnType<typeof usePanels>) => {
+	const entries = panels.flatMap((panel) => panel.entries);
+	const waiting = panels.find((panel) => panel.entries.some(({ status }) => status === "waiting"));
 	if (entries.some(({ status }) => status === "error")) {
 		return { icon: TriangleAlertIcon, label: "Datei nicht gelesen", tone: "text-solarized-red" };
 	}
-	if (entries.some(({ status }) => status === "awaiting-alignment")) {
-		return { icon: TriangleAlertIcon, label: "Foto ausrichten", tone: "text-solarized-orange" };
+	if (waiting) {
+		return {
+			icon: TriangleAlertIcon,
+			label: waiting.waiting ?? "Datei wartet auf dich",
+			tone: "text-solarized-orange",
+		};
 	}
 	if (entries.some(({ status }) => status === "pending")) {
 		return {
@@ -44,7 +49,8 @@ const count = (number: number, one: string, many: string) =>
  * the button says what is in it and leads back to it, and starting anew asks first.
  */
 export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
-	const { background, clear, entries, filled, letters } = useCase();
+	const { background, clear, filled, letters } = useCase();
+	const panels = usePanels();
 	const label = (
 		<>
 			<FilePlus2Icon className="size-4" />
@@ -65,12 +71,16 @@ export const NewCase = ({ onNavigate }: { onNavigate: () => void }) => {
 
 	const summary = [
 		background.trim() && "Text",
-		count(entries.length, "Datei", "Dateien"),
+		count(
+			panels.reduce((sum, panel) => sum + panel.entries.length, 0),
+			"Datei",
+			"Dateien",
+		),
 		count(Object.keys(letters).length, "Brief", "Briefe"),
 	]
 		.filter(Boolean)
 		.join(" · ");
-	const state = fileState(entries);
+	const state = fileState(panels);
 	const Icon = state?.icon ?? CircleCheckIcon;
 	return (
 		<div className="overflow-hidden rounded-md border border-solarized-blue/40 bg-solarized-blue/5">

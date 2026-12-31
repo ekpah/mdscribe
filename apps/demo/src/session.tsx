@@ -12,9 +12,10 @@ export interface Template extends ExchangeTemplate {
 	updatedAt: string;
 }
 
-/** What the server sends a signed-in user: the shared template library and the limits. */
+/** What the server sends a signed-in user: the plugins, the shared template library and the user. */
 export interface SessionData {
-	maxFileMegabytes: number;
+	/** The plugins in `mdscribe.json`, by id. */
+	plugins: Record<string, { maxFileMegabytes: number }>;
 	templates: Template[];
 	user: { id: string; isAdmin: boolean; username: string };
 }

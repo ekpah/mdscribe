@@ -29,21 +29,22 @@ import type { ReadDocument } from "./index";
 
 /**
  * The UI part, laid out like the file list of MDScribe's AI Scribe: drop PDFs and
- * photos, send each to the host's read endpoint, and check the result against the
+ * photos, `send` each to the plugin on the server, and check the result against the
  * original. Photos wait until the user has turned them upright and started the
  * text recognition, because nothing detects their orientation. The host keeps the
- * entries for the session and passes the read documents to `documentsPromptPart`.
+ * entries in the case and sends the read documents along when it fills a letter.
  */
 
 type QuarterTurn = 0 | 90 | 180 | 270;
 
 export interface DocumentEntry {
-	/** Set once the file was read. */
-	document?: ReadDocument;
 	error?: string;
 	file: File;
 	id: string;
-	status: "awaiting-alignment" | "complete" | "error" | "pending";
+	/** The read document, set once the file was read. */
+	result?: ReadDocument;
+	/** `waiting`: a photo waits to be turned upright and its OCR started. */
+	status: "complete" | "error" | "pending" | "waiting";
 	/** How far the user turned a photo in the preview, clockwise. */
 	viewRotation?: QuarterTurn;
 }
@@ -53,8 +54,8 @@ interface DocumentsPanelProps {
 	entries: DocumentEntry[];
 	maxFileMegabytes?: number;
 	onChange: (update: (entries: DocumentEntry[]) => DocumentEntry[]) => void;
-	/** Reads one file on the server, such as a POST of `FormData` with `file` to the plugin endpoint. */
-	read: (file: File) => Promise<ReadDocument>;
+	/** Reads one file with the plugin on the server. */
+	send: (file: File) => Promise<ReadDocument>;
 }
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/tiff";
@@ -181,13 +182,13 @@ const ImagePreview = ({
 						size="sm"
 						type="button"
 					>
-						{entry.status === "awaiting-alignment"
+						{entry.status === "waiting"
 							? "Ausrichtung bestätigen und OCR starten"
 							: "OCR erneut starten"}
 					</Button>
 				</div>
 			</div>
-			{entry.status === "awaiting-alignment" ? (
+			{entry.status === "waiting" ? (
 				<p className="px-3 py-2 text-muted-foreground text-sm">
 					Bitte das Bild vor der OCR manuell korrekt ausrichten. Es gibt keine automatische
 					Dreherkennung.
@@ -223,7 +224,7 @@ const PdfPreview = ({ file }: { file: File }) => {
 };
 
 const OcrText = ({ entry }: { entry: DocumentEntry }) => {
-	if (!entry.document) {
+	if (!entry.result) {
 		return (
 			<div className="flex h-full min-h-64 items-center justify-center p-6 text-center text-muted-foreground text-sm">
 				{entry.status === "pending"
@@ -234,7 +235,7 @@ const OcrText = ({ entry }: { entry: DocumentEntry }) => {
 	}
 	return (
 		<div className="flex flex-col gap-4 text-sm">
-			{entry.document.pages.map((page) => (
+			{entry.result.pages.map((page) => (
 				<section key={page.pageNumber}>
 					<p className="mb-1 font-medium text-muted-foreground text-xs">
 						Seite {page.pageNumber}
@@ -305,7 +306,7 @@ export const DocumentsPanel = ({
 	entries,
 	maxFileMegabytes = 20,
 	onChange,
-	read,
+	send,
 }: DocumentsPanelProps) => {
 	const [previewId, setPreviewId] = useState<string | null>(null);
 	const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
@@ -316,9 +317,9 @@ export const DocumentsPanel = ({
 		);
 
 	const readFile = async (id: string, file: File) => {
-		update(id, { document: undefined, error: undefined, file, status: "pending", viewRotation: 0 });
+		update(id, { error: undefined, result: undefined, file, status: "pending", viewRotation: 0 });
 		try {
-			update(id, { document: await read(file), status: "complete" });
+			update(id, { result: await send(file), status: "complete" });
 		} catch (error) {
 			update(id, {
 				error: error instanceof Error ? error.message : "Die Datei konnte nicht gelesen werden.",
@@ -358,10 +359,7 @@ export const DocumentsPanel = ({
 				continue;
 			}
 			const image = file.type.startsWith("image/");
-			onChange((current) => [
-				...current,
-				{ file, id, status: image ? "awaiting-alignment" : "pending" },
-			]);
+			onChange((current) => [...current, { file, id, status: image ? "waiting" : "pending" }]);
 			if (!image) {
 				void readFile(id, file);
 			}
@@ -416,11 +414,7 @@ export const DocumentsPanel = ({
 								<button
 									className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 									onClick={() => setPreviewId(id)}
-									title={
-										status === "awaiting-alignment"
-											? "Datei anzeigen und ausrichten"
-											: "Datei anzeigen"
-									}
+									title={status === "waiting" ? "Datei anzeigen und ausrichten" : "Datei anzeigen"}
 									type="button"
 								>
 									<Paperclip className="h-3.5 w-3.5 shrink-0 text-solarized-blue" />
@@ -430,7 +424,7 @@ export const DocumentsPanel = ({
 									</span>
 									<Eye className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 								</button>
-								{status === "awaiting-alignment" ? (
+								{status === "waiting" ? (
 									<Button
 										aria-label={`OCR für ${file.name} starten`}
 										className="h-7 shrink-0 gap-1 px-2 text-xs"
@@ -515,4 +509,16 @@ export const DocumentsPanel = ({
 			</div>
 		</div>
 	);
+};
+
+/** What the host needs to show this plugin's panel in the case's sources. */
+export const documentsPanel = {
+	description: "Vorbefunde, Briefe oder Fotos von Befunden zum aktuellen Fall.",
+	icon: <Paperclip aria-hidden className="size-3.5" />,
+	/** The plugin's id in `mdscribe.json`. */
+	id: "documents",
+	Panel: DocumentsPanel,
+	title: "Dateien",
+	/** What entries in `waiting` need first. */
+	waiting: "Fotos ausrichten und OCR starten",
 };

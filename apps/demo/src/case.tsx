@@ -1,23 +1,62 @@
 import { shownValues } from "@mdscribe/core/case";
 import type { TagValues } from "@mdscribe/core/case";
-import type { ReadDocument } from "@mdscribe/plugin-documents";
-import { DocumentsPanel } from "@mdscribe/plugin-documents/ui";
-import type { DocumentEntry } from "@mdscribe/plugin-documents/ui";
+import { documentsPanel } from "@mdscribe/plugin-documents/ui";
 import { createContext, use, useMemo, useState } from "react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ComponentType, ReactNode, SetStateAction } from "react";
 
 import { useSession } from "./session";
+
+/** One file or recording in a plugin's panel; the panel may add its own fields. */
+export interface FileEntry {
+	error?: string;
+	file: File;
+	id: string;
+	/** What the plugin made of the file on the server; sent along when filling. */
+	result?: unknown;
+	/** `waiting`: the panel waits for the user, such as to turn a photo upright. */
+	status: "complete" | "error" | "pending" | "waiting";
+}
+
+type Update<Entry> = (update: (entries: Entry[]) => Entry[]) => void;
+
+/** What the case gives every plugin's panel. */
+interface PanelProps<Entry extends FileEntry> {
+	entries: Entry[];
+	maxFileMegabytes: number;
+	onChange: Update<Entry>;
+	/** Sends one file to the plugin on the server and resolves to its result. */
+	send: (file: File) => Promise<NonNullable<Entry["result"]>>;
+}
+
+/** A plugin's panel, as its UI part exports it. */
+interface FilePanel<Entry extends FileEntry> {
+	description: string;
+	icon: ReactNode;
+	/** The plugin's id in `mdscribe.json`. */
+	id: string;
+	Panel: ComponentType<PanelProps<Entry>>;
+	title: string;
+	/** What entries in `waiting` need, such as "Fotos ausrichten". */
+	waiting?: string;
+}
+
+const panel = <Entry extends FileEntry>(definition: FilePanel<Entry>) =>
+	definition as unknown as FilePanel<FileEntry>;
+
+/** Every plugin panel the demo ships; only those in `mdscribe.json` show. */
+const PANELS = [panel(documentsPanel)];
 
 interface Case {
 	background: string;
 	clear: () => void;
-	entries: DocumentEntry[];
+	/** Each plugin's files and recordings, by plugin id. */
+	files: Record<string, FileEntry[]>;
 	/** Whether the case holds text, files or a letter. */
 	filled: boolean;
 	/** The letters of the case: what each template's tags hold, by template id. */
 	letters: Record<string, TagValues>;
-	setBackground: Dispatch<SetStateAction<string>>;
-	setEntries: Dispatch<SetStateAction<DocumentEntry[]>>;
+	setBackground: (background: string) => void;
+	setFiles: (plugin: string, update: (entries: FileEntry[]) => FileEntry[]) => void;
 	setLetter: (templateId: string, action: SetStateAction<TagValues>) => void;
 }
 
@@ -40,7 +79,7 @@ export const CaseProvider = ({
 	onClear: () => void;
 }) => {
 	const [background, setBackground] = useState("");
-	const [entries, setEntries] = useState<DocumentEntry[]>([]);
+	const [files, setAllFiles] = useState<Record<string, FileEntry[]>>({});
 	const [letters, setLetters] = useState<Record<string, TagValues>>({});
 	const value = useMemo(() => {
 		const written = Object.fromEntries(
@@ -49,18 +88,22 @@ export const CaseProvider = ({
 		return {
 			background,
 			clear: onClear,
-			entries,
-			filled: Boolean(background.trim()) || entries.length > 0 || Object.keys(written).length > 0,
+			files,
+			filled:
+				Boolean(background.trim()) ||
+				Object.values(files).some((entries) => entries.length > 0) ||
+				Object.keys(written).length > 0,
 			letters: written,
 			setBackground,
-			setEntries,
+			setFiles: (plugin: string, update: (entries: FileEntry[]) => FileEntry[]) =>
+				setAllFiles((current) => ({ ...current, [plugin]: update(current[plugin] ?? []) })),
 			setLetter: (templateId: string, action: SetStateAction<TagValues>) =>
 				setLetters((current) => ({
 					...current,
 					[templateId]: typeof action === "function" ? action(current[templateId] ?? {}) : action,
 				})),
 		};
-	}, [background, entries, letters, onClear]);
+	}, [background, files, letters, onClear]);
 	return <CaseContext value={value}>{children}</CaseContext>;
 };
 
@@ -72,27 +115,52 @@ export const useCase = (): Case => {
 	return value;
 };
 
-/** Reads one file on the server. */
-const readOnServer = async (file: File): Promise<ReadDocument> => {
+/** What the plugins made of the case's files, by plugin id, as `/api/fill` takes it. */
+export const readFiles = (files: Record<string, FileEntry[]>) =>
+	Object.fromEntries(
+		Object.entries(files).map(([plugin, entries]) => [
+			plugin,
+			entries.flatMap((entry) => (entry.status === "complete" ? [entry.result] : [])),
+		]),
+	);
+
+/** Hands one file to a plugin on the server. */
+const send = async (plugin: string, file: File): Promise<never> => {
 	const body = new FormData();
 	body.append("file", file);
-	const response = await fetch("/api/documents", { body, method: "POST" });
+	const response = await fetch(`/api/files/${encodeURIComponent(plugin)}`, {
+		body,
+		method: "POST",
+	});
 	if (!response.ok) {
-		throw new Error(await response.text());
+		throw new Error((await response.text()) || "Die Datei konnte nicht gelesen werden.");
 	}
-	return (await response.json()) as ReadDocument;
+	return (await response.json()) as never;
 };
 
-/** The files of the current case. */
-export const CaseFiles = () => {
-	const { entries, setEntries } = useCase();
-	const { maxFileMegabytes } = useSession();
-	return (
-		<DocumentsPanel
-			entries={entries}
-			maxFileMegabytes={maxFileMegabytes}
-			onChange={setEntries}
-			read={readOnServer}
-		/>
-	);
+/** The panels of the plugins in `mdscribe.json`, each showing its part of the case. */
+export const usePanels = () => {
+	const { plugins } = useSession();
+	const { files, setFiles } = useCase();
+	return PANELS.flatMap(({ Panel, ...definition }) => {
+		const settings = plugins[definition.id];
+		if (!settings) {
+			return [];
+		}
+		const entries = files[definition.id] ?? [];
+		return [
+			{
+				...definition,
+				entries,
+				panel: (
+					<Panel
+						entries={entries}
+						maxFileMegabytes={settings.maxFileMegabytes}
+						onChange={(update) => setFiles(definition.id, update)}
+						send={(file) => send(definition.id, file)}
+					/>
+				),
+			},
+		];
+	});
 };
