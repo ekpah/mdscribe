@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import type { LanguageModel } from "ai";
 import { z } from "zod";
+
+import type { Plugin } from "./plugins";
 
 /**
  * One install's configuration, read from `mdscribe.json`. Core owns `model` and
@@ -39,12 +40,6 @@ const coreConfigSchema = z
 
 export type MdscribeConfig = z.infer<typeof coreConfigSchema>;
 
-/** What a plugin declares so Core can check its part of the config. */
-export interface ConfigurablePlugin<Settings> {
-	id: string;
-	settings: z.ZodType<Settings>;
-}
-
 export class ConfigError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -63,14 +58,11 @@ const splitModelRef = (ref: string): [providerId: string, modelId: string] => {
 };
 
 /**
- * Checks a parsed `mdscribe.json`: Core's part, every plugin's part, and that
- * the standard model names a configured provider. Unknown plugin ids are errors,
- * so a typo does not silently switch a plugin off.
+ * Checks a parsed `mdscribe.json`: Core's part, the part of every plugin it lists, and that
+ * the standard model names a configured provider. Only listed plugins run, in the order of
+ * `plugins`. Unknown plugin ids are errors, so a typo does not silently switch a plugin off.
  */
-export const parseConfig = (
-	input: unknown,
-	plugins: ConfigurablePlugin<unknown>[] = [],
-): MdscribeConfig => {
+export const parseConfig = (input: unknown, plugins: Plugin[] = []): MdscribeConfig => {
 	const core = coreConfigSchema.safeParse(input);
 	if (!core.success) {
 		throw new ConfigError(`Invalid mdscribe.json:\n${describeIssues(core.error, "")}`);
@@ -87,8 +79,8 @@ export const parseConfig = (
 			problems.push(`- plugins.${id}: unknown plugin`);
 		}
 	}
-	for (const plugin of plugins) {
-		const settings = plugin.settings.safeParse(config.plugins[plugin.id] ?? {});
+	for (const plugin of plugins.filter(({ id }) => id in config.plugins)) {
+		const settings = plugin.settings.safeParse(config.plugins[plugin.id]);
 		if (settings.success) {
 			config.plugins[plugin.id] = settings.data;
 		} else {
@@ -102,10 +94,7 @@ export const parseConfig = (
 };
 
 /** Reads and checks `mdscribe.json`. */
-export const loadConfig = async (
-	path: string,
-	plugins: ConfigurablePlugin<unknown>[] = [],
-): Promise<MdscribeConfig> => {
+export const loadConfig = async (path: string, plugins: Plugin[] = []): Promise<MdscribeConfig> => {
 	let text: string;
 	try {
 		text = await readFile(path, "utf-8");
@@ -121,10 +110,10 @@ export const loadConfig = async (
 	return parseConfig(json, plugins);
 };
 
-/** A plugin's checked settings from a config that `parseConfig` accepted. */
+/** A plugin's checked settings from a config that `parseConfig` accepted; its defaults when it is not listed. */
 export const pluginSettings = <Settings>(
 	config: MdscribeConfig,
-	plugin: ConfigurablePlugin<Settings>,
+	plugin: Pick<Plugin<Settings>, "id" | "settings">,
 ): Settings => plugin.settings.parse(config.plugins[plugin.id] ?? {});
 
 /** The chat model behind `provider/model`, with its key read from the environment. */
@@ -132,7 +121,7 @@ export const resolveModel = (
 	config: MdscribeConfig,
 	ref: string,
 	env: Record<string, string | undefined> = process.env,
-): LanguageModel => {
+) => {
 	const [providerId, modelId] = splitModelRef(ref);
 	const provider = config.providers[providerId];
 	if (!provider) {

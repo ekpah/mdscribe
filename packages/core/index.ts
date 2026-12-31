@@ -1,8 +1,20 @@
 export { ConfigError, modelRefSchema, parseConfig, pluginSettings, resolveModel } from "./config";
-export type { ConfigurablePlugin, MdscribeConfig } from "./config";
+export type { MdscribeConfig } from "./config";
 export { createMdscribe } from "./mdscribe";
-export type { PromptPart } from "./fill";
-export { mdscribeSource } from "./sources";
+export { UserError } from "./plugins";
+export type { FillRequest } from "./fill";
+export type {
+	FileRead,
+	Files,
+	Handler,
+	LetterText,
+	PatientContext,
+	Plugin,
+	PluginApi,
+	PromptPart,
+	Trigger,
+	Triggers,
+} from "./plugins";
 export {
 	ExchangeFormatError,
 	looksLikeExchange,

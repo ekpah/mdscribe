@@ -1,37 +1,20 @@
-import { pluginSettings, resolveModel } from "@mdscribe/core";
-import type { MdscribeConfig } from "@mdscribe/core";
+import { resolveModel, UserError } from "@mdscribe/core";
+import type { FileRead, Plugin, PluginApi } from "@mdscribe/core";
 import { generateText } from "ai";
 import sharp from "sharp";
 import { z } from "zod";
 
-import { documentsPlugin } from "./index";
+import { documentsPlugin, documentsPromptPart } from "./index";
 import type { DocumentPage, DocumentsSettings, ReadDocument } from "./index";
 
 /**
- * The headless part: a PDF or photo in, text out. PDF pages with a text layer
- * are read directly; scanned pages and photos go to the configured OCR. The
- * original file is never kept and never reaches the model.
+ * The headless part, which hooks itself into Core: a PDF or photo in, text out
+ * (`file.read`). PDF pages with a text layer are read directly; scanned pages and
+ * photos go to the configured OCR. The original file is never kept and never reaches the
+ * model; the browser keeps the text and sends it with each fill as `files.documents`.
  */
 
-export interface DocumentFile {
-	data: Uint8Array;
-	mimeType: string;
-	name: string;
-}
-
-export interface ReadOptions {
-	config: MdscribeConfig;
-	env?: Record<string, string | undefined>;
-	signal?: AbortSignal;
-}
-
-/** A problem the user can act on; its message is safe to show. */
-export class DocumentReadError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "DocumentReadError";
-	}
-}
+type Documents = PluginApi<DocumentsSettings>;
 
 /** Fewer letters than this on a PDF page means a scan, maybe with a stamped page number. */
 const MIN_TEXT_LAYER_CHARS = 20;
@@ -58,10 +41,9 @@ const withTimeout = (signal?: AbortSignal) =>
 		? AbortSignal.any([signal, AbortSignal.timeout(OCR_TIMEOUT_MS)])
 		: AbortSignal.timeout(OCR_TIMEOUT_MS);
 
-const createRecognizer = (ocr: Ocr, options: ReadOptions): RecognizePage => {
-	const env = options.env ?? process.env;
+const createRecognizer = (ocr: Ocr, mdscribe: Documents): RecognizePage => {
 	if (ocr.type === "model") {
-		const model = resolveModel(options.config, ocr.model, env);
+		const model = resolveModel(mdscribe.config, ocr.model);
 		return async (image, signal) => {
 			const { text } = await generateText({
 				abortSignal: withTimeout(signal),
@@ -76,7 +58,7 @@ const createRecognizer = (ocr: Ocr, options: ReadOptions): RecognizePage => {
 			return text;
 		};
 	}
-	const apiKey = ocr.apiKeyEnv ? env[ocr.apiKeyEnv] : undefined;
+	const apiKey = ocr.apiKeyEnv ? process.env[ocr.apiKeyEnv] : undefined;
 	if (ocr.apiKeyEnv && !apiKey) {
 		throw new Error(`OCR: environment variable ${ocr.apiKeyEnv} is not set`);
 	}
@@ -128,7 +110,7 @@ const recognize = async (
 		console.warn("Document OCR failed", {
 			name: error instanceof Error ? error.name : "UnknownError",
 		});
-		throw new DocumentReadError("Die Texterkennung ist fehlgeschlagen.");
+		throw new UserError("Die Texterkennung ist fehlgeschlagen.");
 	}
 };
 
@@ -148,15 +130,15 @@ const readPdf = async (
 	});
 	try {
 		const parsed = await parser.parse(Buffer.from(data)).catch(() => {
-			throw new DocumentReadError("Die PDF-Datei konnte nicht gelesen werden.");
+			throw new UserError("Die PDF-Datei konnte nicht gelesen werden.");
 		});
 		if (parsed.totalPages > settings.maxPages) {
-			throw new DocumentReadError(
+			throw new UserError(
 				`Das Dokument hat ${parsed.totalPages} Seiten; erlaubt sind ${settings.maxPages}.`,
 			);
 		}
 		if (parsed.pages.length !== parsed.totalPages || parsed.pageErrors.length > 0) {
-			throw new DocumentReadError("Das Dokument konnte nicht vollständig gelesen werden.");
+			throw new UserError("Das Dokument konnte nicht vollständig gelesen werden.");
 		}
 		const pages: DocumentPage[] = [];
 		for (const page of parsed.pages) {
@@ -171,13 +153,13 @@ const readPdf = async (
 			}
 			const recognizePage = getRecognizer();
 			if (!recognizePage) {
-				throw new DocumentReadError(
+				throw new UserError(
 					`Seite ${page.pageNum} ist ein Scan ohne Textebene, und es ist keine Texterkennung eingerichtet.`,
 				);
 			}
 			const [rendered] = await parser.screenshot(Buffer.from(data), [page.pageNum]);
 			if (!rendered) {
-				throw new DocumentReadError(`Seite ${page.pageNum} konnte nicht gerendert werden.`);
+				throw new UserError(`Seite ${page.pageNum} konnte nicht gerendert werden.`);
 			}
 			const image = await encodePageImage(rendered.imageBuffer);
 			pages.push({
@@ -193,35 +175,36 @@ const readPdf = async (
 };
 
 /** Reads one uploaded file into text, page by page. */
-export const readDocument = async (
-	file: DocumentFile,
-	options: ReadOptions,
+const readDocument = async (
+	file: FileRead["file"],
+	mdscribe: Documents,
+	signal?: AbortSignal,
 ): Promise<ReadDocument> => {
-	const settings = pluginSettings(options.config, documentsPlugin);
+	const { settings } = mdscribe;
 	if (file.data.byteLength > settings.maxFileMegabytes * 1024 * 1024) {
-		throw new DocumentReadError(`Die Datei ist größer als ${settings.maxFileMegabytes} MB.`);
+		throw new UserError(`Die Datei ist größer als ${settings.maxFileMegabytes} MB.`);
 	}
 	let recognizer: RecognizePage | null | undefined;
 	// Only scans need OCR, so a missing OCR key matters only then.
 	const getRecognizer = () => {
-		recognizer ??= settings.ocr ? createRecognizer(settings.ocr, options) : null;
+		recognizer ??= settings.ocr ? createRecognizer(settings.ocr, mdscribe) : null;
 		return recognizer;
 	};
 	if (file.mimeType === "application/pdf") {
 		return {
 			name: file.name,
-			pages: await readPdf(file.data, settings, getRecognizer, options.signal),
+			pages: await readPdf(file.data, settings, getRecognizer, signal),
 		};
 	}
 	if (!IMAGE_TYPES.has(file.mimeType)) {
-		throw new DocumentReadError("Nur PDF-Dateien und Fotos können gelesen werden.");
+		throw new UserError("Nur PDF-Dateien und Fotos können gelesen werden.");
 	}
 	const recognizePage = getRecognizer();
 	if (!recognizePage) {
-		throw new DocumentReadError("Für Fotos ist keine Texterkennung eingerichtet.");
+		throw new UserError("Für Fotos ist keine Texterkennung eingerichtet.");
 	}
 	const image = await encodePageImage(file.data).catch(() => {
-		throw new DocumentReadError("Das Bild konnte nicht gelesen werden.");
+		throw new UserError("Das Bild konnte nicht gelesen werden.");
 	});
 	return {
 		name: file.name,
@@ -229,8 +212,49 @@ export const readDocument = async (
 			{
 				pageNumber: 1,
 				source: "ocr",
-				text: await recognize(recognizePage, image, options.signal),
+				text: await recognize(recognizePage, image, signal),
 			},
 		],
 	};
+};
+
+// The documents come from the browser, so their shape is checked here.
+const documentsSchema = z
+	.array(
+		z.object({
+			name: z.string().max(300),
+			pages: z.array(
+				z.object({
+					pageNumber: z.number().int().positive(),
+					source: z.enum(["ocr", "text"]),
+					text: z.string(),
+				}),
+			),
+		}),
+	)
+	.max(50);
+
+/** The plugin as the server registers it. */
+export const documentsServerPlugin: Plugin<DocumentsSettings> = {
+	...documentsPlugin,
+	register(on) {
+		on("file.read", (mdscribe, e, next) =>
+			e.plugin === documentsPlugin.id ? readDocument(e.file, mdscribe, e.signal) : next(e),
+		);
+		on("context.patient.create", (_, e, next) =>
+			next({
+				...e,
+				context: {
+					...e.context,
+					[documentsPlugin.id]: documentsSchema.parse(e.files[documentsPlugin.id] ?? []),
+				},
+			}),
+		);
+		on("prompt.create", (_, e, next) => {
+			const part = documentsPromptPart(
+				(e.context[documentsPlugin.id] as ReadDocument[] | undefined) ?? [],
+			);
+			return next(part ? { ...e, parts: [...e.parts, part] } : e);
+		});
+	},
 };

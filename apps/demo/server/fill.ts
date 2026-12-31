@@ -1,4 +1,3 @@
-import { documentsPromptPart } from "@mdscribe/plugin-documents";
 import { z } from "zod";
 
 import type { Server } from "./setup";
@@ -8,22 +7,9 @@ const MAX_CHARS = 400_000;
 const value = z.union([z.string(), z.number(), z.boolean()]);
 
 const requestSchema = z.object({
+	// What each plugin read from files, by plugin id; each plugin checks its own entries.
+	files: z.record(z.string().max(100), z.array(z.unknown()).max(50)).default({}),
 	background: z.string().max(MAX_CHARS).default(""),
-	documents: z
-		.array(
-			z.object({
-				name: z.string().max(300),
-				pages: z.array(
-					z.object({
-						pageNumber: z.number().int().positive(),
-						source: z.enum(["ocr", "text"]),
-						text: z.string(),
-					}),
-				),
-			}),
-		)
-		.max(50)
-		.default([]),
 	only: z.array(z.string().max(200)).max(500).optional(),
 	templateId: z.string().min(1),
 	// What each tag holds, by origin; the letter's own `ai` texts included.
@@ -47,30 +33,23 @@ export const fillResponse = async (
 	if (!input.success) {
 		return new Response("Ungültige Anfrage.", { status: 400 });
 	}
-	const { background, documents, only, templateId, values } = input.data;
-	const documentChars = documents
-		.flatMap((document) => document.pages)
-		.reduce((sum, page) => sum + page.text.length, 0);
-	if (background.length + JSON.stringify(values).length + documentChars > MAX_CHARS) {
+	const { background, files, only, templateId, values } = input.data;
+	if (
+		background.length + JSON.stringify(values).length + JSON.stringify(files).length >
+		MAX_CHARS
+	) {
 		return new Response("Die Eingaben sind zu lang.", { status: 413 });
 	}
-	if (!background.trim() && documentChars === 0) {
+	if (!background.trim() && !Object.values(files).some((entries) => entries.length > 0)) {
 		return new Response("Gib erst Hintergrund ein oder lade ein Dokument hoch.", { status: 400 });
 	}
 	const template = await templates.get(templateId);
 	if (!template) {
 		return new Response("Die Vorlage gibt es nicht.", { status: 404 });
 	}
-	const documentsPart = documentsPromptPart(documents);
 	let events: ReturnType<typeof fill>;
 	try {
-		events = fill({
-			abortSignal: request.signal,
-			case: { background, values },
-			only,
-			parts: documentsPart ? [documentsPart] : [],
-			template,
-		});
+		events = fill({ abortSignal: request.signal, background, files, only, template, values });
 	} catch (error) {
 		return new Response(error instanceof Error ? error.message : "Ungültige Anfrage.", {
 			status: 400,

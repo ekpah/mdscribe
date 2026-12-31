@@ -24,13 +24,19 @@
 		"@ai-sdk/openai-compatible": "catalog:",
 		"@markdoc/markdoc": "^0.7.0",
 		"ai": "catalog:",
+		"html-to-text": "^9.0.5",
 		"kysely": "^0.29.9",
 		"markdoc-md": "workspace:*",
+		"react": "catalog:",
+		"react-dom": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@types/bun": "catalog:",
+		"@types/html-to-text": "^9.0.4",
 		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
 		"typescript": "catalog:"
 	}
 }

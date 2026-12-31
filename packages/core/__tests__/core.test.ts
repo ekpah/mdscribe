@@ -1,19 +1,24 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { markdocMd } from "markdoc-md/config";
 import { z } from "zod";
 
 import { applyEvent, fillableTags, letterPieces, shownValues } from "../case";
 import type { FillEvent, TagValues, Value } from "../case";
-import { fill } from "../fill";
 import {
 	ConfigError,
+	createMdscribe,
 	parseConfig,
 	parseExchange,
 	pluginSettings,
 	resolveModel,
 	serializeTemplate,
+	UserError,
 } from "../index";
+import type { FillRequest, Plugin } from "../index";
 import { letterParts } from "../sections";
 import { createTemplateStore, migrateCore, openSqlite } from "../store";
 import type { CoreTables } from "../store";
@@ -38,10 +43,13 @@ const documents = {
 };
 
 describe("config", () => {
-	test("fills plugin defaults and keeps provider and model", () => {
-		const config = parseConfig(baseConfig, [documents]);
-		expect(pluginSettings(config, documents)).toEqual({ maxPages: 40 });
-		expect(config.model).toBe("klinik/medgemma-2");
+	test("fills the defaults of listed plugins only and keeps provider and model", () => {
+		const listed = parseConfig({ ...baseConfig, plugins: { documents: {} } }, [documents]);
+		expect(listed.plugins).toEqual({ documents: { maxPages: 40 } });
+		expect(listed.model).toBe("klinik/medgemma-2");
+		const unlisted = parseConfig(baseConfig, [documents]);
+		expect(unlisted.plugins).toEqual({});
+		expect(pluginSettings(unlisted, documents)).toEqual({ maxPages: 40 });
 	});
 
 	test("rejects a model whose provider is missing", () => {
@@ -341,31 +349,77 @@ describe("fill", () => {
 		port: 0,
 	});
 	afterAll(() => server.stop(true));
-	const config = parseConfig({
-		...baseConfig,
-		providers: {
-			klinik: { ...baseConfig.providers.klinik, baseURL: `http://127.0.0.1:${server.port}/v1` },
-		},
+	const directory = mkdtempSync(join(tmpdir(), "mdscribe-"));
+	/** An install with the plugins `listed` names in `mdscribe.json`, in that order. */
+	const install = (listed: Record<string, object>, plugins: Plugin[] = []) => {
+		const path = join(directory, `${crypto.randomUUID()}.json`);
+		writeFileSync(
+			path,
+			JSON.stringify({
+				model: "klinik/medgemma-2",
+				plugins: listed,
+				providers: {
+					klinik: { baseURL: `http://127.0.0.1:${server.port}/v1`, type: "openai-compatible" },
+				},
+			}),
+		);
+		return createMdscribe({ config: path, plugins, templateLanguage });
+	};
+	const settings = z.object({}).strict();
+	/** A plugin that adds a block with its id, or does what `register` says. */
+	const plugin = (id: string, register?: Plugin["register"]): Plugin => ({
+		id,
+		register:
+			register ??
+			((on) =>
+				on("prompt.create", (_, e, next) =>
+					next({
+						...e,
+						parts: [...e.parts, { context: `<${id}>x</${id}>`, pluginId: id, system: id }],
+					}),
+				)),
+		settings,
 	});
-	const model = resolveModel(config, config.model, { KLINIK_KEY: "test-key" });
 	const template = { content: LETTER, examples: [], information: "", title: "COPD" };
+	const request = (values: FillRequest["values"] = {}, only?: string[]): FillRequest => ({
+		files: {},
+		background: "COPD, CRP 48",
+		only,
+		template,
+		todaysDate: "14.12.2026",
+		values,
+	});
+	const sent = () => {
+		const [values, texts] = [false, true].map((stream) =>
+			requests
+				.find((one) => Boolean(one.stream) === stream)
+				?.messages.map(({ content }) => content),
+		);
+		return { texts: texts ?? [], values: values ?? [] };
+	};
 
 	test("fills fields as checked values and streams ai texts, never the fixed text", async () => {
 		requests.length = 0;
 		valuesStatus = 200;
-		const events = await collect(
-			fill({
-				case: { background: "COPD, CRP 48", values: { gold: { manual: "" } } },
-				model,
-				parts: [
-					{ context: "<datei_kontext>Hb 9</datei_kontext>", pluginId: "documents", system: "DOC" },
-					{ context: " ", pluginId: "audio", system: "AUDIO" },
-				],
-				template,
-				templateLanguage,
-				todaysDate: "14.12.2026",
-			}),
-		);
+		const listed = await install({ documents: {} }, [
+			plugin("documents", (on) =>
+				on("prompt.create", (_, e, next) =>
+					next({
+						...e,
+						parts: [
+							...e.parts,
+							{
+								context: "<datei_kontext>Hb 9</datei_kontext>",
+								pluginId: "documents",
+								system: "DOC",
+							},
+							{ context: " ", pluginId: "audio", system: "AUDIO" },
+						],
+					}),
+				),
+			),
+		]);
+		const events = await collect(listed.fill(request({ gold: { manual: "" } })));
 		const values = events.find((event) => event.type === "values" && event.tags.includes("fev1"));
 		expect(values).toEqual({
 			emptied: ["gold"],
@@ -397,53 +451,181 @@ describe("fill", () => {
 		});
 		expect(events).toContainEqual({ message: expect.any(String), tags: ["/2"], type: "error" });
 
-		const textRequest = requests.find((request) => request.stream);
-		const [system, user] = textRequest?.messages.map((message) => message.content) ?? [];
+		const [system, user = ""] = sent().texts;
 		expect(system).toContain("DOC");
 		expect(system).not.toContain("AUDIO");
 		expect(user).toContain('{% ai id="verlauf/2" %}Entlassmedikation{% /ai %}');
+		expect(user).toContain('<values>\n{"gold":{"manual":""}}\n</values>');
 		expect(user).toContain('<kontext id="background">\nCOPD, CRP 48\n</kontext>');
 		expect(user).toContain("<datei_kontext>Hb 9</datei_kontext>");
 		expect(user).toContain("14.12.2026");
+		// Nothing has a value yet, so there is no letter to show.
+		expect(user).not.toContain("<brief>\n");
+	});
+
+	test("both calls send the same instructions and the same message up to their task", async () => {
+		requests.length = 0;
+		valuesStatus = 200;
+		const mdscribe = await install({ a: {} }, [plugin("a")]);
+		await collect(mdscribe.fill(request({ fev1: { manual: 1.2 } })));
+		const { texts, values } = sent();
+		expect(values[0]).toBe(texts[0] ?? "");
+		const shared = (texts[1] ?? "").slice(0, (texts[1] ?? "").indexOf("<aufgabe>"));
+		expect(shared).toContain("<a>x</a>");
+		expect(values[1]?.startsWith(shared)).toBe(true);
+		expect(values[1]?.slice(shared.length)).toStartWith("<felder>");
+	});
+
+	test("shows the letter as it reads now, old AI texts marked, unless a plugin hides it", async () => {
+		const values = {
+			fev1: { manual: 1.25 },
+			gruppe: { ai: "E" },
+			soll: { source: 2.5 },
+			"verlauf/1": { ai: "Alter KI-Text." },
+			"verlauf/2": { manual: "Tiotropium von Hand" },
+		};
+		const plain = await install({});
+		requests.length = 0;
+		await collect(plain.fill(request(values)));
+		const user = sent().texts[1] ?? "";
+		const letter = user.slice(user.indexOf("<brief>"), user.indexOf("</brief>"));
+		expect(letter).toBe(
+			[
+				"<brief>",
+				"Musterstadt, …",
+				"…",
+				"",
+				"## Diagnosen",
+				"COPD GOLD …, Gruppe E",
+				"",
+				"## Lungenfunktion",
+				"FEV1 1.25 (50 % Soll)",
+				"",
+				"## Verlauf",
+				"<ki>Alter KI-Text.</ki>",
+				"Medikation:",
+				"Tiotropium von Hand",
+				"",
+				"…\n",
+			].join("\n"),
+		);
+
+		requests.length = 0;
+		const hide = plugin("hide", (on) =>
+			on("context.patient.create", async (_, e, next) => ({
+				...(await next(e)),
+				letter: [],
+				values: {},
+			})),
+		);
+		const hiding = await install({ hide: {} }, [hide]);
+		await collect(hiding.fill(request(values)));
+		const hidden = [...sent().texts, ...sent().values].join("\n");
+		expect(hidden).not.toContain("<brief>\n");
+		expect(hidden).not.toContain("<values>\n");
+		expect(hidden).not.toContain("Alter KI-Text");
+		expect(hidden).not.toContain("1.25");
+	});
+
+	test("runs plugins in the order of mdscribe.json and gives each its settings", async () => {
+		requests.length = 0;
+		const seen: unknown[] = [];
+		const withSettings: Plugin<{ size: number }> = {
+			id: "sized",
+			register: (on) =>
+				on("context.patient.create", (mdscribe, e, next) => {
+					seen.push(mdscribe.settings);
+					return next(e);
+				}),
+			settings: z.object({ size: z.number().default(3) }),
+		};
+		const mdscribe = await install({ b: {}, sized: {}, a: {} }, [
+			plugin("a"),
+			plugin("b"),
+			withSettings,
+			plugin("unlisted"),
+		]);
+		await collect(mdscribe.fill(request()));
+		const user = sent().texts[1] ?? "";
+		expect(user.indexOf("<b>x</b>")).toBeLessThan(user.indexOf("<a>x</a>"));
+		expect(user).not.toContain("<unlisted>");
+		expect(seen).toEqual([{ size: 3 }]);
+	});
+
+	test("does not ask the model when a plugin fails, and names the plugin but not the cause", async () => {
+		const failing = {
+			forgets: plugin("forgets", (on) =>
+				on("prompt.create", (_, e, next) => {
+					// oxlint-disable-next-line no-void, node/callback-return -- The plugin forgets to return what `next` gives.
+					void next(e);
+					return undefined as never;
+				}),
+			),
+			throws: plugin("throws", (on) =>
+				on("context.patient.create", () => {
+					throw new Error("Patient Müller");
+				}),
+			),
+			user: plugin("user", (on) =>
+				on("prompt.create", () => {
+					throw new UserError("Erst die Aufnahme beenden.");
+				}),
+			),
+		};
+		const messages = [];
+		for (const [id, broken] of Object.entries(failing)) {
+			const mdscribe = await install({ [id]: {} }, [broken]);
+			requests.length = 0;
+			const events = await collect(mdscribe.fill(request()));
+			expect(requests).toHaveLength(0);
+			expect(events).toHaveLength(1);
+			expect(events[0]).toMatchObject({
+				tags: fillableTags(LETTER, templateLanguage).map(({ name }) => name),
+				type: "error",
+			});
+			messages.push(events[0]?.type === "error" ? events[0].message : "");
+		}
+		expect(messages).toEqual([
+			"Das Plugin „forgets“ hat bei prompt.create nichts zurückgegeben.",
+			"Das Plugin „throws“ ist bei context.patient.create fehlgeschlagen (Error).",
+			"Erst die Aufnahme beenden.",
+		]);
 	});
 
 	test("fills only the named tags, and a failed call still lets the other arrive", async () => {
 		requests.length = 0;
-		const only = await collect(
-			fill({
-				case: { background: "x", values: {} },
-				model,
-				only: ["verlauf/1"],
-				template,
-				templateLanguage,
-			}),
-		);
-		expect(requests.filter((request) => !request.stream)).toHaveLength(0);
+		const mdscribe = await install({});
+		const only = await collect(mdscribe.fill(request({}, ["verlauf/1"])));
+		expect(requests.filter((one) => !one.stream)).toHaveLength(0);
 		expect(only.at(-1)).toMatchObject({
 			tags: ["verlauf/1"],
 			values: { "verlauf/1": "Rasche Besserung." },
 		});
-		expect(() =>
-			fill({
-				case: { background: "", values: {} },
-				model,
-				only: ["nix"],
-				template,
-				templateLanguage,
-			}),
-		).toThrow("nix");
+		expect(() => mdscribe.fill(request({}, ["nix"]))).toThrow("nix");
 
 		valuesStatus = 400;
-		const events = await collect(
-			fill({
-				case: { background: "x", values: {} },
-				model,
-				only: ["fev1", "/1"],
-				template,
-				templateLanguage,
-			}),
-		);
+		const events = await collect(mdscribe.fill(request({}, ["fev1", "/1"])));
+		valuesStatus = 200;
 		expect(events).toContainEqual({ message: expect.any(String), tags: ["fev1"], type: "error" });
 		expect(events).toContainEqual(expect.objectContaining({ tags: ["/1"], type: "values" }));
+	});
+
+	test("reads a file through the plugin it is for", async () => {
+		const reader = plugin("reader", (on) =>
+			on("file.read", (_, e, next) =>
+				e.plugin === "reader" ? { name: e.file.name, text: "gelesen" } : next(e),
+			),
+		);
+		const mdscribe = await install({ reader: {} }, [reader]);
+		const file = { data: new Uint8Array([1]), mimeType: "audio/webm", name: "a.webm" };
+		expect(await mdscribe.readFile({ file, plugin: "reader" })).toEqual({
+			name: "a.webm",
+			text: "gelesen",
+		});
+		const error = await mdscribe
+			.readFile({ file, plugin: "audio" })
+			.catch((error_: unknown) => error_);
+		expect(error).toBeInstanceOf(UserError);
+		expect(String(error)).toContain("Das Plugin „audio“ nimmt keine Dateien an.");
 	});
 });

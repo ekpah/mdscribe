@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createMdscribe } from "@mdscribe/core";
 import { createTemplateStore, migrateCore, openSqlite } from "@mdscribe/core/store";
 import type { CoreTables } from "@mdscribe/core/store";
-import { documentsPlugin } from "@mdscribe/plugin-documents";
+import { documentsServerPlugin } from "@mdscribe/plugin-documents/server";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
@@ -98,7 +98,7 @@ export const createServer = async (env: Record<string, string | undefined> = pro
 	const settings = readSettings(env);
 	const mdscribe = await createMdscribe({
 		config: settings.configPath,
-		plugins: [documentsPlugin],
+		plugins: [documentsServerPlugin],
 		templateLanguage,
 	});
 	const db = openSqlite<CoreTables>(join(settings.dataDir, "mdscribe.db"));

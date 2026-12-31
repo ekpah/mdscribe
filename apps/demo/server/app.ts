@@ -1,6 +1,5 @@
-import { pluginSettings } from "@mdscribe/core";
+import { pluginSettings, UserError } from "@mdscribe/core";
 import { documentsPlugin } from "@mdscribe/plugin-documents";
-import { DocumentReadError, readDocument } from "@mdscribe/plugin-documents/server";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { createMiddleware } from "hono/factory";
@@ -107,13 +106,18 @@ export const createApp = (server: Server) => {
 		}
 		try {
 			return c.json(
-				await readDocument(
-					{ data: new Uint8Array(await file.arrayBuffer()), mimeType: file.type, name: file.name },
-					{ config: mdscribe.config, signal: c.req.raw.signal },
-				),
+				await mdscribe.readFile({
+					file: {
+						data: new Uint8Array(await file.arrayBuffer()),
+						mimeType: file.type,
+						name: file.name,
+					},
+					plugin: documentsPlugin.id,
+					signal: c.req.raw.signal,
+				}),
 			);
 		} catch (error) {
-			if (error instanceof DocumentReadError) {
+			if (error instanceof UserError) {
 				return c.text(error.message, 422);
 			}
 			// Only the kind of error: its message may hold document text.

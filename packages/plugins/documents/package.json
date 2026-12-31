@@ -28,6 +28,7 @@
 		"@types/bun": "catalog:",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
+		"markdoc-md": "workspace:*",
 		"pdf-lib": "^1.17.1",
 		"typescript": "catalog:"
 	}
