@@ -15,7 +15,7 @@
 
 ## markdoc-md docs and tag changes
 
-- `apps/docs` holds the markdoc-md docs (Nimbus/Astro, `src/content/markdoc-md`, served at `/docs/markdoc-md`). On `main` they describe exactly what `packages/markdoc-md` and the app's template tags ship; the full target design is on the branch `docs/markdoc-md-draft`. Its second part, `src/content/mdscribe`, served at `/docs/mdscribe`, holds the docs of MDScribe Core with its plugin API and of the components in `packages/ui`, including parts that are only decided or proposed and marked as such; see `apps/docs/AGENT.md`.
+- `apps/docs` holds the markdoc-md docs (Nimbus/Astro, `src/content/markdoc-md`, served at `/docs/markdoc-md`). On `main` they describe exactly what `packages/markdoc-md` and the app's template tags ship; the full target design is on the branch `docs/markdoc-md-draft`. Its second part, `src/content/mdscribe`, served at `/docs/mdscribe`, holds the docs of MDScribe Core with its plugin API and of the components in `packages/ui`, describing only what is built; see `apps/docs/AGENT.md`.
 - Whenever a thread proposes a new template tag or changes a tag's syntax, attributes, validation or rendering, prepare a draft as described in "Proposing or changing a tag" in `apps/docs/AGENT.md`:
   - write a short summary of the proposal and its open decisions;
   - update the tag's docs page, which is committed together with the implementation;

@@ -61,19 +61,6 @@ The rules are the same for every trigger: <Badge variant="success">Built</Badge>
 - **Call `next` at most once.** A second call counts as failed, because every later plugin would run twice.
 - **Plugins run in the order of `mdscribe.json`.** The first one is the outermost. A plugin that is not listed there does not run.
 
-### Steps that stream
-
-`fill` and `model.call` will stream, so their handlers will be generators. <Badge variant="info">Decided</Badge>  `yield* next(e)` passes every event on and then returns the result:
-
-```ts
-on("fill", async function* (mdscribe, e, next) {
-  const { values, context } = yield* next(e);
-  // …everything is filled; more events may follow
-});
-```
-
-To change single events, loop over them with `for await (const event of next(e))`.
-
 ### When a handler fails
 
 When a handler throws, returns nothing or calls `next` twice, Core stops the step and names the plugin. It does not go on without the plugin: the letter would lack, say, the uploaded findings, and nobody would notice. <Badge variant="success">Built</Badge>
@@ -93,22 +80,17 @@ throw new UserError("Die Aufnahme ist leer.");
 
 | Trigger | Wraps | Use it to |
 | --- | --- | --- |
-| [`start`](/mdscribe/core/plugins/triggers#start) | The start of the server, once | Load a list, check that a service answers |
 | [`file.read`](/mdscribe/core/plugins/triggers#fileread) | A file or recording the clinician adds | Turn it into text |
-| [`fill`](/mdscribe/core/plugins/triggers#fill) | One click on "fill", with everything inside | Add citations at the end |
 | [`context.patient.create`](/mdscribe/core/plugins/triggers#contextpatientcreate) | The patient context, once per fill | Add a transcript or the text of a file |
-| [`source.read`](/mdscribe/core/plugins/triggers#sourceread) | The lookup of one source address | Answer `audio://` or `documents://` |
 | [`prompt.create`](/mdscribe/core/plugins/triggers#promptcreate) | The parts of the prompt, once per fill | Turn a field of the context into text, add instructions |
-| [`model.call`](/mdscribe/core/plugins/triggers#modelcall) | One request to a model | Log tokens and costs |
 
 ## Plugin fields
 
 | Field | Meaning | Status |
 | --- | --- | --- |
-| `id` | Key under `plugins` in `mdscribe.json` and scheme of the plugin's sources, such as `documents://` | <Badge variant="success">Built</Badge> |
+| `id` | Key under `plugins` in `mdscribe.json` and under `files` and the context | <Badge variant="success">Built</Badge> |
 | `settings` | Zod schema for the plugin's entry in `mdscribe.json`. Core checks it at start | <Badge variant="success">Built</Badge> |
 | `register(on)` | Hooks into triggers. Runs only if `mdscribe.json` lists the plugin | <Badge variant="success">Built</Badge> |
-| `schema` | The plugin's own tables, and fields it adds to Core's objects. All queries go through Core. A field without `required` is optional, unlike in better-auth, where a field without it is required | <Badge variant="info">Decided</Badge> |
 
 ## What a plugin leaves alone
 

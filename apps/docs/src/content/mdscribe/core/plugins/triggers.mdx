@@ -5,56 +5,15 @@ sidebar:
   order: 1
 ---
 
-This is the list of all triggers. [Plugins](/mdscribe/core/plugins) explains handlers, `next`, order and errors. Three are in the code, because the documents plugin needs them. Each other trigger follows with the first plugin that needs it.
+These are the triggers Core has today. [Plugins](/mdscribe/core/plugins) explains handlers, `next`, order and errors. Core has exactly the triggers its plugins need; a new one comes with the first plugin that needs it. <Badge variant="success">Built</Badge>
 
-| Trigger | Status | Runs | Handler |
-| --- | --- | --- | --- |
-| [`start`](#start) | <Badge variant="info">Decided</Badge> | Once, when the server starts | async function |
-| [`file.read`](#fileread) | <Badge variant="success">Built</Badge> | Once per file or recording the clinician adds | async function |
-| [`fill`](#fill) | <Badge variant="info">Decided</Badge> | Once per `mdscribe.fill` | generator |
-| [`context.patient.create`](#contextpatientcreate) | <Badge variant="success">Built</Badge> | Once per fill, before the model is asked | async function |
-| [`source.read`](#sourceread) | <Badge variant="info">Decided</Badge> | Once per source address in the template | async function |
-| [`prompt.create`](#promptcreate) | <Badge variant="success">Built</Badge> | Once per fill, after the context is finished | async function |
-| [`model.call`](#modelcall) | <Badge variant="info">Decided</Badge> | Once per request to a model | generator |
+| Trigger | Runs | Handler |
+| --- | --- | --- |
+| [`file.read`](#fileread) | Once per file or recording the clinician adds | async function |
+| [`context.patient.create`](#contextpatientcreate) | Once per fill, before the model is asked | async function |
+| [`prompt.create`](#promptcreate) | Once per fill, after the context is finished | async function |
 
-`start` comes first, before any letter, and `file.read` runs when a file is added. The others nest. With all of them, one click on "fill the letter" runs:
-
-```text
-fill
-├─ context.patient.create
-├─ source.read  for each address, such as audio://
-├─ prompt.create
-├─ model.call   for the values
-├─ model.call   for the ai texts: the provider did not answer
-└─ model.call   for the ai texts: the retry
-```
-
-## start
-
-<Badge variant="info">Decided</Badge> Runs once inside `createMdscribe`, after Core has checked `mdscribe.json` and prepared the plugins' tables, and before the host can call anything. Use it to load or check what the plugin needs later:
-
-```ts
-register(on) {
-  let words = "";
-
-  on("start", async (mdscribe, e, next) => {
-    words = await readFile("words.txt", "utf-8");
-    return next(e);
-  });
-
-  on("context.patient.create", (mdscribe, e, next) =>
-    next({ ...e, context: { ...e.context, words } }),
-  );
-}
-```
-
-The list now stands in the [context](/mdscribe/core/context) of every fill; in [`prompt.create`](#promptcreate) the plugin turns it into text for the model.
-
-`e` is empty; the settings are in `mdscribe.config`. `next(e)` starts the plugins after this one and returns nothing.
-
-If a handler fails or does not call `next`, `createMdscribe` throws an error that names the plugin, and the server does not start. The person who installs MDScribe sees the problem at once, not a clinician in the middle of a letter.
-
-`start` belongs to the server, not to a user or a letter. It does not run again when someone signs in or begins a new case, because Core knows neither. Two server processes run it once each. Never keep patient data in a variable like `words`: every request shares it.
+`file.read` runs when a file is added. One click on "fill the letter" then runs `context.patient.create` and `prompt.create` once each, before Core asks the model.
 
 ## file.read
 
@@ -74,28 +33,6 @@ on("file.read", async (mdscribe, e, next) => {
 | `signal` | Ends the work when the user leaves the page |
 
 The browser keeps the result under the plugin's id and sends it with every fill as `files`. The server stores neither the file nor the text. Core has no route of its own: the host writes one, `POST /api/files/:plugin`, which checks the sign-in and calls `mdscribe.readFile({ plugin, file, signal })`. Core does not know what the plugin does with it. If no plugin answers, it throws a [`UserError`](/mdscribe/core/plugins#when-a-handler-fails).
-
-## fill
-
-<Badge variant="info">Decided</Badge> Runs around one [`mdscribe.fill`](/mdscribe/core#fill-a-template), whether it fills the whole letter or one section. The [events](/mdscribe/core#what-comes-back) stream through. After them, a handler may yield further events, such as the same texts with citations. Core itself knows no citations; they are a plugin's work:
-
-```ts
-on("fill", async function* (mdscribe, e, next) {
-  const { values, context } = yield* next(e);
-  yield* cite(values, context, mdscribe); // more "values" events
-});
-```
-
-| In `e` | Meaning |
-| --- | --- |
-| `template` | The template, with its instructions and examples |
-| `background`, `values` | What the host passed: the typed background, and what the letter held before |
-| `tags` | What will be filled, each with `name`, `kind` (`"field"` or `"ai"`) and `sections` |
-
-| `next(e)` returns | Meaning |
-| --- | --- |
-| `values` | The values after this fill. A tag that failed has no new value |
-| `context` | The [context](/mdscribe/core/context) as the plugins left it |
 
 ## context.patient.create
 
@@ -123,24 +60,6 @@ on("context.patient.create", (mdscribe, e, next) =>
 
 [Context](/mdscribe/core/context) shows how to append, add a field, replace and remove.
 
-## source.read
-
-Runs for each address in a template's [`source`](/markdoc-md/concepts/sources), after the context is finished. A plugin answers the addresses of its own scheme and passes the others on: <Badge variant="warning">Proposed</Badge>
-
-```ts
-on("source.read", (mdscribe, e, next) => {
-  if (e.url.protocol !== "audio:") return next(e);
-  return find(e.context.audio, e.url);
-});
-```
-
-| In `e` | Meaning |
-| --- | --- |
-| `url` | The address, such as `audio://latest?regex=…` |
-| `context` | The finished [context](/mdscribe/core/context) |
-
-It returns the list of values found. Core answers `mdscribe://` itself. When nobody answers an address, `fill` reports an `error` for the field and goes on.
-
 ## prompt.create
 
 Runs once per `mdscribe.fill`, after every plugin changed the context and before the model is asked. Here a plugin turns its field of the context into text for the model. <Badge variant="success">Built</Badge>
@@ -157,33 +76,3 @@ on("prompt.create", (mdscribe, e, next) =>
 | `parts` | The [parts](/mdscribe/core/system-prompt#a-prompt-part) so far: Core's own first, then those of earlier plugins |
 
 `next(e)` returns the final list of parts, and the handler must return it. Add yours before `next`, so the parts stand in the prompt in the order of `mdscribe.json`.
-
-## model.call
-
-<Badge variant="info">Decided</Badge> Runs around every single request to a model: each retry, each step of an agent, and requests that plugins make through `mdscribe.model("provider/model")`, such as text recognition. A usage log hooks in here because `fill` cannot see retries.
-
-```ts
-on("model.call", async function* (mdscribe, e, next) {
-  const result = yield* next(e);
-  console.info(e.model, e.purpose, result.reason, result.durationMs);
-});
-```
-
-| In `e` | Meaning |
-| --- | --- |
-| `callId` | Id of this request |
-| `operationId` | Id of the `mdscribe.fill` it belongs to, the same for both of its model calls. Missing for a request outside a fill |
-| `purpose` | What it is for, such as `values`, `text` or `ocr` |
-| `model` | `provider/model` |
-
-| `next(e)` returns | Meaning |
-| --- | --- |
-| `reason` | `answer`, `aborted` or `error` |
-| `usage`, `providerMetadata` | Tokens, and what the provider reports, such as costs |
-| `text`, `reasoning` | What the model wrote |
-| `responseId` | The provider's id of the answer |
-| `durationMs`, `firstTokenMs` | Total time and time to the first token |
-
-`next(e)` always returns a result, also after an error or when the user closed the browser: Core runs the chain to its end by itself.
-
-Requests to services without a chat model, such as an OCR service or live transcription, run through `model.call` too. They count pages or seconds instead of tokens; the fields for that come with the first plugin that needs them.

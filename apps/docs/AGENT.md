@@ -18,13 +18,9 @@ markdoc-md is the template language for medicine, for humans and agents alike (`
 
 `src/content/mdscribe/` documents MDScribe for people who host it or write plugins. `core/` holds MDScribe Core and its plugin API, `ui/` the components of `@mdscribe/ui`. It is a collection of its own, routed by `src/pages/mdscribe/[...slug].astro`, and shows as the second tab in the header. Link to its pages as `/mdscribe/…`, and to the template language as `/markdoc-md/…`. Everything above about scope applies to `src/content/markdoc-md/` only: markdoc-md pages do not explain Core, plugins or prompts.
 
-Unlike the markdoc-md pages, these pages also describe an API that is agreed or proposed before it is built. **Every such statement carries a mark**, written with children so the Markdown version keeps it:
+Like the markdoc-md pages, these pages describe only what the code on the same commit ships; plans for later triggers and plugins live in the plugin plans of the MDScribe Plan, not here. **Every statement carries the mark** `<Badge variant="success">Built</Badge>`, written with children so the Markdown version keeps it.
 
-- `<Badge variant="success">Built</Badge>`: in the code on this commit.
-- `<Badge variant="info">Decided</Badge>`: ekpah agreed; not in the code.
-- `<Badge variant="warning">Proposed</Badge>`: open. List it under "MDScribe: open decisions" in `TODO.md`.
-
-Change a mark only when the code landed or ekpah decided. When a trigger, its fields or `PromptPart` change, update `core/context.mdx`, `core/plugins/triggers.mdx` and `core/system-prompt.mdx` in the same commit. `core/system-prompt.mdx` quotes `INSTRUCTIONS`, `valuesTask` and `textsTask` from `packages/core/fill.ts` word for word; copy them again when they change.
+When a trigger, its fields or `PromptPart` change, update `core/context.mdx`, `core/plugins/triggers.mdx` and `core/system-prompt.mdx` in the same commit. `core/system-prompt.mdx` quotes `INSTRUCTIONS`, `valuesTask` and `textsTask` from `packages/core/fill.ts` word for word; copy them again when they change.
 
 `core/` covers Core only. A plugin such as `documents` is a package of its own and has no page there; use it at most as an example.
 

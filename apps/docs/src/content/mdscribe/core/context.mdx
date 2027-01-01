@@ -59,8 +59,6 @@ const ctx = {
   </Step>
 </Steps>
 
-Later, a step between the second and the third will read fields with a [source](/markdoc-md/concepts/sources) without the model, through the trigger [`source.read`](/mdscribe/core/plugins/triggers#sourceread). <Badge variant="info">Decided</Badge>
-
 ## Add to the context
 
 A handler gets the context, copies it with its change and passes the copy on. There are two ways to add something. <Badge variant="success">Built</Badge>
@@ -138,7 +136,6 @@ This is why a plugin can keep a whole FHIR bundle in the context without sending
 | Reaches the model | By itself | Through `prompt.create` |
 | Instructions for the model | Core's for the background, which is written for earlier letters and findings | Your own |
 | Holds | Text | Text and objects |
-| Address for [sources](/markdoc-md/concepts/sources) | `mdscribe://patient/background`, together with the typed text | The plugin's own, such as `audio://` |
 
 Append when the text is more background, such as an old letter. Use a field when the model should treat the text differently, such as a conversation from today, or when a citation should point to it.
 
@@ -182,11 +179,3 @@ A handler may also fetch data itself, such as from a FHIR server. The letter the
 ## When a handler fails
 
 If a handler of `context.patient.create` or `prompt.create` throws, returns nothing or calls `next` twice, Core does not ask the model, and `fill` reports an `error` that names the plugin. Otherwise the letter would be written without the transcript, and nobody would notice. The usual mistake is a missing `return` before `next`. <Badge variant="success">Built</Badge>
-
-## Look at the context
-
-`mdscribe.getContext` builds the same object without asking a model, for example to show what the plugins added: <Badge variant="info">Decided</Badge>
-
-```ts
-const ctx = await mdscribe.getContext({ template, background, values, files });
-```
