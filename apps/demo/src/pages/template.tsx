@@ -18,6 +18,14 @@ import {
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@repo/design-system/components/ui/dialog";
+import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
@@ -30,7 +38,9 @@ import {
 	Ellipsis,
 	Eraser,
 	FileDown,
+	Info,
 	LoaderCircle,
+	NotebookText,
 	Pencil,
 	Sparkles,
 	Square,
@@ -102,6 +112,59 @@ const LETTER_CONFIG: typeof templateLanguage.config = {
 };
 const LETTER_COMPONENTS = { ...inlineInputs, LetterAi };
 
+/** The template's instructions or examples, to read; admins change them in the editor. */
+const AboutDialog = ({
+	onClose,
+	template,
+	view,
+}: {
+	onClose: () => void;
+	template: Template;
+	view: "information" | "examples" | null;
+}) => {
+	const information = template.information.trim()
+		? [{ label: undefined, text: template.information }]
+		: [];
+	const texts =
+		view === "examples"
+			? template.examples
+					.filter((example) => example.trim())
+					.map((example, index) => ({ label: `Beispiel ${index + 1}`, text: example }))
+			: information;
+	return (
+		<Dialog onOpenChange={(open) => !open && onClose()} open={view !== null}>
+			<DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl">
+				<DialogHeader>
+					<DialogTitle>{view === "examples" ? "Beispiele" : "Informationen"}</DialogTitle>
+					<DialogDescription>
+						{view === "examples"
+							? "Briefe, an deren Stil sich die KI beim Füllen hält."
+							: "Was die KI beim Füllen dieser Vorlage beachtet."}
+					</DialogDescription>
+				</DialogHeader>
+				<div className="-mx-6 flex flex-col gap-4 overflow-y-auto px-6">
+					{texts.length === 0 ? (
+						<p className="text-muted-foreground text-sm">
+							{view === "examples"
+								? "Diese Vorlage hat keine Beispiele."
+								: "Diese Vorlage hat keine Informationen."}
+						</p>
+					) : (
+						texts.map(({ label, text }) => (
+							<section className="flex flex-col gap-1" key={label ?? "information"}>
+								{label ? <h3 className="font-medium text-sm">{label}</h3> : null}
+								<p className="whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-sm leading-relaxed">
+									{text}
+								</p>
+							</section>
+						))
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
+	);
+};
+
 /**
  * The one page for a template: its text, where the fixed parts stand as written and only the
  * tags are edited, and the current case's sources on the right. "Brief füllen" fills every tag
@@ -131,6 +194,8 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 	const tags = useMemo(() => fillableTags(template.content, templateLanguage), [template.content]);
 	const pieces = useMemo(() => letterPieces(template.content), [template.content]);
 	const [copied, setCopied] = useState<string | null>(null);
+	const [about, setAbout] = useState<"information" | "examples" | null>(null);
+	const [confirmClear, setConfirmClear] = useState(false);
 	const [running, setRunning] = useState<string | null>(null);
 	// On phones the sources fold away, so the letter shows; wider screens always show them.
 	const [sourcesOpen, setSourcesOpen] = useState(() => !background.trim() && entries.length === 0);
@@ -170,6 +235,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 		setSourcesOpen(false);
 		setStreaming({});
 		const failed: FillEvent[] = [];
+		let filledAny = false;
 		try {
 			const response = await fetch("/api/fill", {
 				body: JSON.stringify({
@@ -193,6 +259,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 						[event.tag]: (current[event.tag] ?? "") + event.text,
 					}));
 				} else if (event.type === "values") {
+					filledAny ||= event.tags.length > 0;
 					onValuesChange((current) => applyEvent({ background, values: current }, event).values);
 					setStreaming((current) =>
 						Object.fromEntries(
@@ -206,7 +273,11 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 			const missing = failed.flatMap((event) => (event.type === "error" ? event.tags : []));
 			const missingFields = tags.some((tag) => tag.kind === "field" && missing.includes(tag.name));
 			const missingTexts = tags.filter((tag) => tag.kind === "ai" && missing.includes(tag.name));
-			if (missing.length > 0) {
+			if (missing.length > 0 && !filledAny) {
+				toast.error("Füllen fehlgeschlagen. Der Brief bleibt, wie er war.", {
+					description: failed[0]?.type === "error" ? failed[0].message : undefined,
+				});
+			} else if (missing.length > 0) {
 				toast.error(
 					`Nicht gefüllt: ${[
 						missingFields ? "die Werte" : "",
@@ -324,10 +395,10 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 					<DropdownMenuContent align="end" className="w-56">
 						<DropdownMenuItem
 							disabled={Object.keys(values).length === 0 || Boolean(running)}
-							onClick={() => onValuesChange({})}
+							onClick={() => setConfirmClear(true)}
 						>
 							<Eraser aria-hidden className="size-4" />
-							Alle Eingaben leeren
+							Alle Eingaben leeren …
 						</DropdownMenuItem>
 						<DropdownMenuItem
 							onClick={async () => {
@@ -340,6 +411,14 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 							<FileDown aria-hidden className="size-4" />
 							Vorlage kopieren
 						</DropdownMenuItem>
+						<DropdownMenuItem onClick={() => setAbout("information")}>
+							<Info aria-hidden className="size-4" />
+							Informationen
+						</DropdownMenuItem>
+						<DropdownMenuItem onClick={() => setAbout("examples")}>
+							<NotebookText aria-hidden className="size-4" />
+							Beispiele
+						</DropdownMenuItem>
 						{isAdmin ? (
 							<DropdownMenuItem render={<Link href={`/templates/${template.id}/edit`} />}>
 								<Pencil aria-hidden className="size-4" />
@@ -348,6 +427,33 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 						) : null}
 					</DropdownMenuContent>
 				</DropdownMenu>
+				<AboutDialog onClose={() => setAbout(null)} template={template} view={about} />
+				<Dialog onOpenChange={setConfirmClear} open={confirmClear}>
+					<DialogContent showCloseButton={false}>
+						<DialogHeader>
+							<DialogTitle>Alle Eingaben leeren?</DialogTitle>
+							<DialogDescription>
+								Alle Werte und Texte dieses Briefs gehen verloren, auch deine Änderungen. Der
+								Hintergrund und die Dateien bleiben.
+							</DialogDescription>
+						</DialogHeader>
+						<DialogFooter>
+							<Button onClick={() => setConfirmClear(false)} variant="outline">
+								Abbrechen
+							</Button>
+							<Button
+								onClick={() => {
+									onValuesChange({});
+									setConfirmClear(false);
+								}}
+								variant="destructive"
+							>
+								<Eraser aria-hidden className="size-4" />
+								Leeren
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
 			</div>
 			{/* The letter on the left; its sources on the right, on phones above it. */}
 			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto py-2 lg:grid-cols-[minmax(0,1fr)_24rem] lg:overflow-hidden">
