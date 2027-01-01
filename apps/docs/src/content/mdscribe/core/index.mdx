@@ -37,7 +37,7 @@ const mdscribe = await createMdscribe({
 
 ## Fill a template
 
-`mdscribe.fill` fills every tag that takes input: the values of `info` and `switch`, and the texts of `ai`. The template's fixed text is never written by the model. <Badge variant="success">Built</Badge>
+`mdscribe.fill` fills every tag that takes input: the values of `info` and `switch`, the entries of a `list`, and the texts of `ai`. The template's fixed text is never written by the model. <Badge variant="success">Built</Badge>
 
 ```ts
 const events = mdscribe.fill({

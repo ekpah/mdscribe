@@ -27,13 +27,13 @@ import { DynamicMarkdocRenderer } from "markdoc-md/react";
 />;
 ```
 
-`onVariableChange(name, value)` gets what the reader entered. Store it as `manual`. `undefined` means that the typed value is dropped, so the AI's value shows again.
+`onVariableChange(name, value)` gets what the reader entered. Store it as `manual`. `undefined` means that the typed value is dropped, so the AI's value shows again. A list's value is its entries, one object per entry; when the AI brings a newer list than the one typed by hand, the list offers it to accept, which calls `onVariableChange(name, undefined)`.
 
 ## Exports
 
 | Export | What it does |
 | --- | --- |
-| `inlineInputs` | Renders `info`, `switch`, `condition`, `calc` and `score` as inputs. Other tags keep their normal look |
+| `inlineInputs` | Renders `info`, `switch`, `list`, `condition`, `calc` and `score` as inputs. Other tags keep their normal look |
 | `copyInlineSelection` | An `onCopy` handler that keeps the entered values in copied text |
 | `getRenderedClipboardContent` | Reads the finished text of an element as HTML and plain text |
 | `copyToClipboard` | Copies that result |

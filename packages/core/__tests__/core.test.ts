@@ -205,10 +205,18 @@ describe("fillable tags", () => {
 		]);
 	});
 
-	test("leaves out lists and the fields of their entries, which are not filled yet", () => {
+	test("fills a list as one tag with the fields of an entry, but not its calculations", () => {
 		const template =
-			'{% info "name" /%}\n\n{% section id="med" title="Medikation" %}\n{% list "medikamente" %}{% info "wirkstoff" /%} {% info "dosis" type="number" /%}{% /list %}\n{% /section %}';
-		expect(fillableTags(template, templateLanguage).map(({ name }) => name)).toEqual(["name"]);
+			'{% info "name" /%}\n\n{% section id="med" title="Medikation" %}\n{% list "medikamente" %}{% info "wirkstoff" /%} {% info "dosis" type="number" unit="mg" /%} {% calc primary="tagesdosis" formula="[dosis] * 2" /%}{% /list %}\n{% /section %}';
+		const tags = fillableTags(template, templateLanguage);
+		expect(tags.map(({ name }) => name)).toEqual(["name", "medikamente"]);
+		const list = tags.find(({ name }) => name === "medikamente");
+		expect(list?.type).toBe("list");
+		expect(list?.sections).toEqual(["med"]);
+		expect(list?.fields?.map(({ name, type, unit }) => ({ name, type, unit }))).toEqual([
+			{ name: "wirkstoff", type: "string", unit: undefined },
+			{ name: "dosis", type: "number", unit: "mg" },
+		]);
 	});
 });
 
@@ -315,6 +323,14 @@ describe("fill", () => {
 			{ field: "gruppe", value: "B" },
 			{ field: "prozent", value: 99 },
 			{ field: "unbekannt", value: "x" },
+			{
+				field: "exazerbationen",
+				value: [
+					{ datum: "2026-03-02", schwere: "mittelschwer", therapie: "Prednisolon" },
+					// Nothing here fits its field, so the entry is dropped.
+					{ datum: "im Frühjahr", schwere: "leicht", therapie: null },
+				],
+			},
 		],
 	})}\n\`\`\``;
 	// Frames split mid-tag, as a stream delivers them; "/2" is never written.
@@ -551,6 +567,57 @@ COPD {% condition "prozent" %}{% case lt=50 %}GOLD 3{% /case %}{% case default=t
 			origin: "manual",
 			value: 62,
 		});
+	});
+
+	test("fills a list entry by entry, checks each field, and offers a newer list to accept", async () => {
+		requests.length = 0;
+		valuesStatus = 200;
+		const content = `{% section id="exa" title="Exazerbationen" %}
+{% list "exazerbationen" label="Exazerbation" %}
+- {% info "datum" type="date" /%}: {% switch "schwere" %}{% case "mittelschwer" %}mittelschwer{% /case %}{% case "schwer" %}schwer{% /case %}{% /switch %}, {% info "therapie" /%}
+{% /list %}
+{% /section %}`;
+		const mdscribe = await install({});
+		const typed: TagValues = { exazerbationen: { manual: [] } };
+		const events = await collect(mdscribe.fill(request(typed, undefined, content)));
+		const found = events.find(
+			(event) => event.type === "values" && event.tags.includes("exazerbationen"),
+		);
+		expect(found).toEqual({
+			emptied: ["exazerbationen"],
+			origin: "ai",
+			tags: ["exazerbationen"],
+			type: "values",
+			values: {
+				exazerbationen: [{ datum: "02.03.2026", schwere: "mittelschwer", therapie: "Prednisolon" }],
+			},
+		});
+		const fields = JSON.parse(
+			/<felder>\n(.*)\n<\/felder>/u.exec(sent().values[1] ?? "")?.[1] ?? "[]",
+		);
+		expect(fields[0].columns.map(({ name }: { name: string }) => name)).toEqual([
+			"datum",
+			"schwere",
+			"therapie",
+		]);
+		expect(fields[0].columns[1].options).toEqual(["mittelschwer", "schwer"]);
+
+		// Emptied by hand and found again, the AI's list shows.
+		const filled = run(typed, found as FillEvent).exazerbationen;
+		expect(shownValues({ exazerbationen: filled ?? {} }).exazerbationen?.origin).toBe("ai");
+		// A list changed by hand stays; a different AI list comes as a suggestion, the same one does not.
+		const byHand = [{ datum: "02.03.2026", schwere: "schwer", therapie: "Prednisolon" }];
+		const changed = run({ exazerbationen: { manual: byHand } }, found as FillEvent);
+		expect(shownValues(changed).exazerbationen).toEqual({
+			origin: "manual",
+			suggestion: { value: filled?.ai as Value },
+			value: byHand,
+		});
+		const same = run(
+			{ exazerbationen: { manual: byHand } },
+			ai({ exazerbationen: [...byHand] }, ["exazerbationen"]),
+		);
+		expect(shownValues(same).exazerbationen).toEqual({ origin: "manual", value: byHand });
 	});
 
 	test("runs plugins in the order of mdscribe.json and gives each its settings", async () => {

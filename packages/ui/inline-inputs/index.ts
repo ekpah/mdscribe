@@ -12,6 +12,7 @@ import type { MarkdocComponentMap } from "markdoc-md/react";
 import { InlineCalc } from "./calc-tag";
 import { InlineCondition } from "./condition-tag";
 import { InlineInfo } from "./info-tag";
+import { InlineList } from "./list-tag";
 import { InlineSwitch } from "./switch-tag";
 
 /**
@@ -22,6 +23,7 @@ export const inlineInputs: MarkdocComponentMap = {
 	Calc: InlineCalc,
 	Condition: InlineCondition,
 	Info: InlineInfo,
+	List: InlineList,
 	Score: InlineCalc,
 	Switch: InlineSwitch,
 };

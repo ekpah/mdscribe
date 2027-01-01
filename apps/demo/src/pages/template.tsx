@@ -5,7 +5,7 @@ import {
 	letterVariables,
 	shownValues,
 } from "@mdscribe/core/case";
-import type { FillEvent, TagValues } from "@mdscribe/core/case";
+import type { FillEvent, TagValues, Value } from "@mdscribe/core/case";
 import { serializeTemplate } from "@mdscribe/core/exchange";
 import {
 	AiText,
@@ -147,16 +147,18 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 	const sectionTags = (id: string) =>
 		tags.filter((tag) => tag.sections.includes(id)).map((tag) => tag.name);
 
-	// `undefined` drops what was typed by hand, so the AI's value shows again.
+	// `undefined` drops what was typed by hand, so the AI's value shows again. Like an AI text,
+	// the first change of a list by hand replaces the AI's entries, so only a newer list is a suggestion.
 	const setManual = useCallback(
 		(key: string, value: VariableValue | ListValue) => {
-			// Core does not fill lists yet, so no component here writes one.
-			if (!Array.isArray(value)) {
-				onValuesChange((current) => ({
-					...current,
-					[key]: { ...current[key], manual: value ?? undefined },
-				}));
-			}
+			onValuesChange((current) => ({
+				...current,
+				[key]: {
+					...current[key],
+					...(Array.isArray(value) && current[key]?.manual === undefined ? { ai: undefined } : {}),
+					manual: (value as Value) ?? undefined,
+				},
+			}));
 		},
 		[onValuesChange],
 	);

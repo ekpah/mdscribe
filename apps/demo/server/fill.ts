@@ -4,7 +4,8 @@ import type { Server } from "./setup";
 
 const MAX_CHARS = 400_000;
 
-const value = z.union([z.string(), z.number(), z.boolean()]);
+const scalar = z.union([z.string(), z.number(), z.boolean()]);
+const value = z.union([scalar, z.array(z.record(z.string().max(200), scalar))]);
 
 const requestSchema = z.object({
 	// What each plugin read from files, by plugin id; each plugin checks its own entries.

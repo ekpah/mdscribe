@@ -3,7 +3,7 @@ import type { LanguageModel } from "ai";
 import type { TemplateLanguage } from "markdoc-md/config";
 import { z } from "zod";
 
-import { fillableTags, letterPieces, toFieldValue } from "./case";
+import { fillableTags, isEmptied, letterPieces, toFieldValue } from "./case";
 import type { FillableTag, FillEvent, TagValues, Value } from "./case";
 import type { ExchangeTemplate } from "./exchange";
 import { letterText } from "./letter";
@@ -45,8 +45,17 @@ Sie sind ein erfahrener Klinikarzt mit ausgeprägter schriftlicher Ausdrucksfäh
 
 const fieldPrompt = (tags: FillableTag[]) =>
 	`<felder>\n${JSON.stringify(
-		tags.map(({ description, name, options, type, unit }) => ({
+		tags.map(({ description, fields, name, options, type, unit }) => ({
 			description,
+			columns: fields?.map(
+				({ description: about, name: column, options: choices, type: kind, unit: of }) => ({
+					description: about,
+					name: column,
+					options: choices,
+					type: kind,
+					unit: of,
+				}),
+			),
 			name,
 			options,
 			type,
@@ -57,7 +66,7 @@ const fieldPrompt = (tags: FillableTag[]) =>
 const valuesTask = (tags: FillableTag[]) => `${fieldPrompt(tags)}
 
 <aufgabe>
-Füllen Sie alle fachlich passenden Felder aus <felder>. Ableitungen sind erlaubt, soweit die Quellen sie stützen. Beachten Sie Beschreibung, Typ und Einheit. Verwenden Sie exakte Feldnamen, jeden höchstens einmal; lassen Sie nicht belegbare oder mehrdeutige Angaben weg. Zahlen als JSON-Zahlen ohne Einheit, Datumswerte als YYYY-MM-DD, boolean als true/false und Auswahlfelder nur mit einem Wert aus options. Berechnete Werte rechnet die Anwendung selbst.
+Füllen Sie alle fachlich passenden Felder aus <felder>. Ableitungen sind erlaubt, soweit die Quellen sie stützen. Beachten Sie Beschreibung, Typ und Einheit. Verwenden Sie exakte Feldnamen, jeden höchstens einmal; lassen Sie nicht belegbare oder mehrdeutige Angaben weg. Zahlen als JSON-Zahlen ohne Einheit, Datumswerte als YYYY-MM-DD, boolean als true/false und Auswahlfelder nur mit einem Wert aus options. Ein Feld vom Typ list ist ein JSON-Array mit einem Objekt pro belegtem Eintrag; die Objekte haben die Felder aus columns nach denselben Regeln, Unbekanntes bleibt null. Berechnete Werte rechnet die Anwendung selbst.
 Antworten Sie mit kompaktem JSON: {"suggestions":[{"field":"Exakter Feldname","value":"Wert"}]}
 </aufgabe>`;
 
@@ -162,7 +171,15 @@ const normalizeGeneratedJson = (text: string): string => {
 
 const answerSchema = z.object({
 	suggestions: z.array(
-		z.object({ field: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) }),
+		z.object({
+			field: z.string(),
+			value: z.union([
+				z.string(),
+				z.number(),
+				z.boolean(),
+				z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+			]),
+		}),
 	),
 });
 
@@ -359,7 +376,9 @@ export const fill = (
 		throw new Error(`"${unknown}" is no tag of this template.`);
 	}
 	const tags = request.only ? all.filter((tag) => request.only?.includes(tag.name)) : all;
-	const emptied = tags.map((tag) => tag.name).filter((name) => request.values[name]?.manual === "");
+	const emptied = tags
+		.map((tag) => tag.name)
+		.filter((name) => isEmptied(request.values[name]?.manual));
 	const fields = tags.filter((tag) => tag.kind === "field");
 	const texts = tags.filter((tag) => tag.kind === "ai");
 	return (async function* fillTags(): AsyncGenerator<FillEvent, void> {
