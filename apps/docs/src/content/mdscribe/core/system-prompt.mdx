@@ -73,11 +73,19 @@ The event runs once per fill, and both model calls use the same parts.
 | Field | Type | Meaning | Status |
 | --- | --- | --- | --- |
 | `pluginId` | string | The plugin that added it | <Badge variant="success">Built</Badge> |
-| `context` | string | Text for the inputs, already wrapped in a tag of its own | <Badge variant="success">Built</Badge> |
+| `context` | string, optional | Text for the inputs, already wrapped in a tag of its own | <Badge variant="success">Built</Badge> |
 | `system` | string, optional | Instructions for the system prompt | <Badge variant="success">Built</Badge> |
-| `sources` | list, optional | The same text split into citable sources, each with `address`, `label` and `text`. A citation may point to them. Whether they replace `context` is open | <Badge variant="warning">Proposed</Badge> |
 
-Some plugins only want to say how to write, such as a clinic's house style. They leave `context` out. <Badge variant="warning">Proposed</Badge> Today Core drops a part without `context`, together with its instructions.
+A plugin may add instructions and nothing else, such as a clinic's house style. It leaves `context` out: <Badge variant="success">Built</Badge>
+
+```ts
+on("prompt.create", (mdscribe, e, next) => {
+  const system = "<hausstil>Diagnosen immer mit ICD-10-Code.</hausstil>";
+  return next({ ...e, parts: [...e.parts, { pluginId: "style", system }] });
+});
+```
+
+A part whose `context` is there but empty is dropped together with its `system`, so rules about files are not sent without a file.
 
 Write a part like this:
 

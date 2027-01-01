@@ -414,6 +414,7 @@ describe("fill", () => {
 								system: "DOC",
 							},
 							{ context: " ", pluginId: "audio", system: "AUDIO" },
+							{ pluginId: "style", system: "STYLE" },
 						],
 					}),
 				),
@@ -454,6 +455,8 @@ describe("fill", () => {
 		const [system, user = ""] = sent().texts;
 		expect(system).toContain("DOC");
 		expect(system).not.toContain("AUDIO");
+		// Instructions alone are enough.
+		expect(system).toContain("STYLE");
 		expect(user).toContain('{% ai id="verlauf/2" %}Entlassmedikation{% /ai %}');
 		expect(user).toContain('<values>\n{"gold":{"manual":""}}\n</values>');
 		expect(user).toContain('<kontext id="background">\nCOPD, CRP 48\n</kontext>');
@@ -566,6 +569,13 @@ describe("fill", () => {
 					throw new Error("Patient Müller");
 				}),
 			),
+			twice: plugin("twice", (on) =>
+				on("context.patient.create", async (_, e, next) => {
+					// oxlint-disable-next-line node/callback-return -- The plugin calls `next` twice.
+					await next(e);
+					return next(e);
+				}),
+			),
 			user: plugin("user", (on) =>
 				on("prompt.create", () => {
 					throw new UserError("Erst die Aufnahme beenden.");
@@ -588,6 +598,7 @@ describe("fill", () => {
 		expect(messages).toEqual([
 			"Das Plugin „forgets“ hat bei prompt.create nichts zurückgegeben.",
 			"Das Plugin „throws“ ist bei context.patient.create fehlgeschlagen (Error).",
+			"Das Plugin „twice“ hat next bei context.patient.create mehr als einmal aufgerufen.",
 			"Erst die Aufnahme beenden.",
 		]);
 	});

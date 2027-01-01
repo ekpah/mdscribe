@@ -77,12 +77,12 @@ The browser keeps the result under the plugin's id and sends it with every fill 
 
 ## fill
 
-<Badge variant="info">Decided</Badge> Runs around one [`mdscribe.fill`](/mdscribe/core#fill-a-template), whether it fills the whole letter or one section. The [events](/mdscribe/core#what-comes-back) stream through. After them, a handler may yield further events, such as the same texts with citations:
+<Badge variant="info">Decided</Badge> Runs around one [`mdscribe.fill`](/mdscribe/core#fill-a-template), whether it fills the whole letter or one section. The [events](/mdscribe/core#what-comes-back) stream through. After them, a handler may yield further events, such as the same texts with citations. Core itself knows no citations; they are a plugin's work:
 
 ```ts
 on("fill", async function* (mdscribe, e, next) {
-  const { values, sources } = yield* next(e);
-  yield* cite(values, sources, mdscribe); // more "values" events
+  const { values, context } = yield* next(e);
+  yield* cite(values, context, mdscribe); // more "values" events
 });
 ```
 
@@ -96,7 +96,6 @@ on("fill", async function* (mdscribe, e, next) {
 | --- | --- |
 | `values` | The values after this fill. A tag that failed has no new value |
 | `context` | The [context](/mdscribe/core/context) as the plugins left it |
-| `sources` | The texts a citation may point to, collected from the [parts](/mdscribe/core/system-prompt#a-prompt-part) of the prompt. <Badge variant="warning">Proposed</Badge> |
 
 ## context.patient.create
 
@@ -176,7 +175,6 @@ on("model.call", async function* (mdscribe, e, next) {
 | `operationId` | Id of the `mdscribe.fill` it belongs to, the same for both of its model calls. Missing for a request outside a fill |
 | `purpose` | What it is for, such as `values`, `text` or `ocr` |
 | `model` | `provider/model` |
-| `labels` | What the host attached with [`mdscribe.for`](/mdscribe/core#labels) |
 
 | `next(e)` returns | Meaning |
 | --- | --- |
@@ -188,4 +186,4 @@ on("model.call", async function* (mdscribe, e, next) {
 
 `next(e)` always returns a result, also after an error or when the user closed the browser: Core runs the chain to its end by itself.
 
-Services without a chat model, such as an OCR service or live transcription, are not covered yet. They count pages or seconds instead of tokens.
+Requests to services without a chat model, such as an OCR service or live transcription, run through `model.call` too. They count pages or seconds instead of tokens; the fields for that come with the first plugin that needs them.

@@ -28,12 +28,13 @@ export interface PatientContext {
 	[pluginId: string]: unknown;
 }
 
-/** One block of the message to the model, such as `<kontext id="background">…</kontext>`. */
+/** What a plugin adds to the prompt: a block of the message, instructions, or both. */
 export interface PromptPart {
-	context: string;
+	/** The block, such as `<kontext id="background">…</kontext>`. */
+	context?: string;
 	/** `core` for Core's blocks. */
 	pluginId: string;
-	/** How the model should treat this block; sent only while the block is. */
+	/** Instructions for the system prompt. Left out when `context` is there but empty. */
 	system?: string;
 }
 
@@ -97,19 +98,12 @@ export class UserError extends Error {
 }
 
 /**
- * Any other failure inside a plugin's handler, also one that returned nothing, as a `PluginError`
- * that names the plugin, the trigger and the kind of error, never the cause's text, which may
- * hold patient data.
+ * Any other failure inside a plugin's handler, also one that returned nothing or called `next`
+ * twice, as a `PluginError` that names the plugin, the trigger and the kind of error, never the
+ * cause's text, which may hold patient data.
  */
-const pluginError = (plugin: string, trigger: Trigger, kind?: string) =>
-	Object.assign(
-		new Error(
-			kind === undefined
-				? `Das Plugin „${plugin}“ hat bei ${trigger} nichts zurückgegeben.`
-				: `Das Plugin „${plugin}“ ist bei ${trigger} fehlgeschlagen (${kind}).`,
-		),
-		{ name: "PluginError" },
-	);
+const pluginError = (plugin: string, problem: string) =>
+	Object.assign(new Error(`Das Plugin „${plugin}“ ${problem}.`), { name: "PluginError" });
 
 interface Hook {
 	api: PluginApi<unknown>;
@@ -129,7 +123,7 @@ export const createHooks = (config: MdscribeConfig, plugins: Plugin[]) => {
 			hooks.push({ api, handler, id, trigger });
 		});
 	}
-	// Errors that came out of `next` belong to a later handler or to Core, not to this one.
+	// Errors that came out of `next` already say what went wrong, here or further in.
 	const passed = new WeakSet<object>();
 
 	/** Runs a trigger's chain; `base` is Core's own work at its end. */
@@ -145,23 +139,34 @@ export const createHooks = (config: MdscribeConfig, plugins: Plugin[]) => {
 				return base(event);
 			}
 			let result: Result<T> | undefined;
+			let called = false;
+			const rest = async (next: Event<T>) => {
+				try {
+					if (called) {
+						throw pluginError(hook.id, `hat next bei ${trigger} mehr als einmal aufgerufen`);
+					}
+					called = true;
+					return await step(index + 1, next);
+				} catch (error) {
+					if (typeof error === "object" && error !== null) {
+						passed.add(error);
+					}
+					throw error;
+				}
+			};
 			try {
-				result = await hook.handler(hook.api, Object.freeze(event), (next) =>
-					step(index + 1, next).catch((error: unknown) => {
-						if (typeof error === "object" && error !== null) {
-							passed.add(error);
-						}
-						throw error;
-					}),
-				);
+				result = await hook.handler(hook.api, Object.freeze(event), rest);
 			} catch (error) {
 				throw error instanceof UserError ||
 					(typeof error === "object" && error !== null && passed.has(error))
 					? error
-					: pluginError(hook.id, trigger, error instanceof Error ? error.name : typeof error);
+					: pluginError(
+							hook.id,
+							`ist bei ${trigger} fehlgeschlagen (${error instanceof Error ? error.name : typeof error})`,
+						);
 			}
 			if (result === undefined) {
-				throw pluginError(hook.id, trigger);
+				throw pluginError(hook.id, `hat bei ${trigger} nichts zurückgegeben`);
 			}
 			return result;
 		};

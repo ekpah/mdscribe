@@ -181,12 +181,12 @@ A handler may also fetch data itself, such as from a FHIR server. The letter the
 
 ## When a handler fails
 
-If a handler of `context.patient.create` or `prompt.create` throws or returns nothing, Core does not ask the model, and `fill` reports an `error` that names the plugin. Otherwise the letter would be written without the transcript, and nobody would notice. The usual mistake is a missing `return` before `next`. <Badge variant="success">Built</Badge>
+If a handler of `context.patient.create` or `prompt.create` throws, returns nothing or calls `next` twice, Core does not ask the model, and `fill` reports an `error` that names the plugin. Otherwise the letter would be written without the transcript, and nobody would notice. The usual mistake is a missing `return` before `next`. <Badge variant="success">Built</Badge>
 
 ## Look at the context
 
-`mdscribe.context` builds the same object without asking a model, for example to show what the plugins added: <Badge variant="info">Decided</Badge>
+`mdscribe.getContext` builds the same object without asking a model, for example to show what the plugins added: <Badge variant="info">Decided</Badge>
 
 ```ts
-const ctx = await mdscribe.context({ template, background, values });
+const ctx = await mdscribe.getContext({ template, background, values, files });
 ```

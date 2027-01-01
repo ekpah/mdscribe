@@ -130,14 +130,13 @@ interface Prompt {
 }
 
 const buildPrompt = (request: FillRequest, parts: PromptPart[]): Prompt => ({
-	// A plugin's instructions apply only while its block is sent.
 	instructions: [
 		...new Set([INSTRUCTIONS, ...parts.map((part) => part.system)].filter(hasContent)),
 	].join("\n\n"),
 	message: [
 		`Das heutige Datum ist der ${request.todaysDate ?? todaysDateDE()}.`,
 		renderTemplate(request.template),
-		...parts.map((part) => part.context.trim()),
+		...parts.map((part) => part.context?.trim()),
 	]
 		.filter(hasContent)
 		.join("\n\n"),
@@ -385,7 +384,8 @@ export const fill = (
 			);
 			prompt = buildPrompt(
 				request,
-				parts.filter((part) => hasContent(part.context)),
+				// An empty block goes with its instructions; a part without one is instructions only.
+				parts.filter((part) => part.context === undefined || hasContent(part.context)),
 			);
 		} catch (error) {
 			if (!request.abortSignal?.aborted) {

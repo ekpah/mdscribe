@@ -131,14 +131,6 @@ app.post("/api/files/:plugin", signedIn, async (c) => {
 
 The call triggers [`file.read`](/mdscribe/core/plugins/triggers#fileread). The browser keeps the result and sends it with every fill as `files`. A real route also limits the size of the file, as `apps/demo` does.
 
-## Labels
-
-`mdscribe.for(labels)` returns the same object with labels attached, such as the id of the signed-in user. Core passes them to plugins unread, so a usage log can group calls by user although Core knows no users. <Badge variant="warning">Proposed</Badge>
-
-```ts
-const mine = mdscribe.for({ user: session.user.id });
-```
-
 ## Templates
 
 `fill` gets the template as an object and never reads a database. A host without a library of its own can use `createTemplateStore(db)` from `@mdscribe/core/store`, which keeps templates in SQLite and has `list`, `get`, `create`, `update` and `remove`. Templates have no owner, because Core knows no users. <Badge variant="success">Built</Badge>

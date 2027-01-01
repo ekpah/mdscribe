@@ -31,15 +31,12 @@ The full target design is on the branch `docs/markdoc-md-draft`. Its pages for t
 
 The pages under `src/content/mdscribe/` mark these as "Proposed".
 
-- [ ] Calling `next` twice should be an error; Core does not check it yet.
 - [ ] `start`, `fill`, `source.read`, `model.call`: the fields of `e` and what happens on an error. Each is built with the first plugin that needs it. The fields of `model.call` are designed in thread T-01a2a3a8-87a6-7065-b0e9-796cd95f12cf.
-- [ ] A prompt part: finished text or a list of `sources`, which a citation plugin reads after `fill`. It replaces `citable(ctx)`.
-- [ ] A prompt part may have `system` without `context`.
-- [ ] `mdscribe.for(labels)`.
-- [ ] Whether OCR over HTTP and live transcription use `model.call` or a trigger of their own, with pages or seconds instead of tokens.
+- [ ] How a usage plugin learns which user a fill belongs to, because Core knows no users. Settle it with that plugin, for example with a field of `mdscribe.fill` that plugins can extend.
+- [ ] The fields of `model.call` for OCR over HTTP and live transcription, which count pages or seconds instead of tokens. Settle them with the first plugin that needs them.
 - [ ] The new prompt with `<brief>` and `<values>` is not tried with a real model, large or small.
 
-Decided, but not built: the four triggers above, `mdscribe.context`, and `schema` for a plugin's tables with `db` in `createMdscribe`.
+Decided, but not built: the four triggers above, `mdscribe.getContext`, and `schema` for a plugin's tables with `db` in `createMdscribe`.
 
 ## Shipping the site
 

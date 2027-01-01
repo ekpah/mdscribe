@@ -58,7 +58,7 @@ The rules are the same for every trigger: <Badge variant="success">Built</Badge>
 
 - **Copy `e`, never change it.** Pass `{ ...e, … }` to `next`, so no plugin changes what another one already saw.
 - **Return the result of `next`.** A handler that returns nothing counts as failed.
-- **Call `next` at most once.** Core does not check this yet. <Badge variant="warning">Proposed</Badge>
+- **Call `next` at most once.** A second call counts as failed, because every later plugin would run twice.
 - **Plugins run in the order of `mdscribe.json`.** The first one is the outermost. A plugin that is not listed there does not run.
 
 ### Steps that stream
@@ -67,7 +67,7 @@ The rules are the same for every trigger: <Badge variant="success">Built</Badge>
 
 ```ts
 on("fill", async function* (mdscribe, e, next) {
-  const { values, sources } = yield* next(e);
+  const { values, context } = yield* next(e);
   // …everything is filled; more events may follow
 });
 ```
@@ -76,7 +76,7 @@ To change single events, loop over them with `for await (const event of next(e))
 
 ### When a handler fails
 
-When a handler throws or returns nothing, Core stops the step and names the plugin. It does not go on without the plugin: the letter would lack, say, the uploaded findings, and nobody would notice. <Badge variant="success">Built</Badge>
+When a handler throws, returns nothing or calls `next` twice, Core stops the step and names the plugin. It does not go on without the plugin: the letter would lack, say, the uploaded findings, and nobody would notice. <Badge variant="success">Built</Badge>
 
 | The handler fails in | What happens |
 | --- | --- |
