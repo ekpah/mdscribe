@@ -110,12 +110,6 @@ export const loadConfig = async (path: string, plugins: Plugin[] = []): Promise<
 	return parseConfig(json, plugins);
 };
 
-/** A plugin's checked settings from a config that `parseConfig` accepted; its defaults when it is not listed. */
-export const pluginSettings = <Settings>(
-	config: MdscribeConfig,
-	plugin: Pick<Plugin<Settings>, "id" | "settings">,
-): Settings => plugin.settings.parse(config.plugins[plugin.id] ?? {});
-
 /** The chat model behind `provider/model`, with its key read from the environment. */
 export const resolveModel = (
 	config: MdscribeConfig,

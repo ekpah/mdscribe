@@ -8,16 +8,8 @@ import { z } from "zod";
 
 import { applyEvent, fillableTags, letterPieces, shownValues } from "../case";
 import type { FillEvent, TagValues, Value } from "../case";
-import {
-	ConfigError,
-	createMdscribe,
-	parseConfig,
-	parseExchange,
-	pluginSettings,
-	resolveModel,
-	serializeTemplate,
-	UserError,
-} from "../index";
+import { parseExchange, serializeTemplate } from "../exchange";
+import { ConfigError, createMdscribe, parseConfig, resolveModel, UserError } from "../index";
 import type { FillRequest, Plugin } from "../index";
 import { letterParts } from "../sections";
 import { createTemplateStore, migrateCore, openSqlite } from "../store";
@@ -49,7 +41,6 @@ describe("config", () => {
 		expect(listed.model).toBe("klinik/medgemma-2");
 		const unlisted = parseConfig(baseConfig, [documents]);
 		expect(unlisted.plugins).toEqual({});
-		expect(pluginSettings(unlisted, documents)).toEqual({ maxPages: 40 });
 	});
 
 	test("rejects a model whose provider is missing", () => {

@@ -1,4 +1,4 @@
-export { ConfigError, modelRefSchema, parseConfig, pluginSettings, resolveModel } from "./config";
+export { ConfigError, modelRefSchema, parseConfig, resolveModel } from "./config";
 export type { MdscribeConfig } from "./config";
 export { createMdscribe } from "./mdscribe";
 export { UserError } from "./plugins";
@@ -15,11 +15,3 @@ export type {
 	Trigger,
 	Triggers,
 } from "./plugins";
-export {
-	ExchangeFormatError,
-	looksLikeExchange,
-	parseExchange,
-	serializeCollection,
-	serializeTemplate,
-} from "./exchange";
-export type { ExchangeTemplate, ParsedExchange } from "./exchange";
