@@ -24,6 +24,7 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { ReadDocument } from "./index";
 
@@ -223,6 +224,71 @@ const PdfPreview = ({ file }: { file: File }) => {
 	) : null;
 };
 
+const HTML_TABLE = /<table[\s\S]*?<\/table>/giu;
+
+/** A table the OCR returned as HTML, as a table; only its cells' text is used, nothing of it runs. */
+const HtmlTable = ({ html }: { html: string }) => {
+	const rows = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("tr")];
+	return (
+		<div className="overflow-x-auto">
+			<table className="border-collapse text-xs">
+				<tbody>
+					{rows.map((row, rowIndex) => (
+						<tr key={rowIndex}>
+							{[...row.querySelectorAll("th, td")].map((cell, cellIndex) => {
+								const Cell = cell.tagName === "TH" ? "th" : "td";
+								return (
+									<Cell
+										className={cn(
+											"border px-2 py-1 text-left align-top",
+											Cell === "th" && "bg-muted font-medium",
+										)}
+										colSpan={Number(cell.getAttribute("colspan")) || undefined}
+										key={cellIndex}
+										rowSpan={Number(cell.getAttribute("rowspan")) || undefined}
+									>
+										{cell.textContent?.trim()}
+									</Cell>
+								);
+							})}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+};
+
+/** A page's text; the OCR writes tables as HTML, which show as tables. */
+const PageText = ({ text }: { text: string }) => {
+	if (!text.trim()) {
+		return <p className="text-muted-foreground">(leer)</p>;
+	}
+	const parts: ReactNode[] = [];
+	let start = 0;
+	for (const match of text.matchAll(HTML_TABLE)) {
+		const before = text.slice(start, match.index);
+		if (before.trim()) {
+			parts.push(
+				<p className="whitespace-pre-wrap" key={start}>
+					{before.trim()}
+				</p>,
+			);
+		}
+		parts.push(<HtmlTable html={match[0]} key={match.index} />);
+		start = match.index + match[0].length;
+	}
+	const rest = text.slice(start);
+	if (rest.trim()) {
+		parts.push(
+			<p className="whitespace-pre-wrap" key={start}>
+				{rest.trim()}
+			</p>,
+		);
+	}
+	return <div className="flex flex-col gap-2">{parts}</div>;
+};
+
 const OcrText = ({ entry }: { entry: DocumentEntry }) => {
 	if (!entry.result) {
 		return (
@@ -241,7 +307,7 @@ const OcrText = ({ entry }: { entry: DocumentEntry }) => {
 						Seite {page.pageNumber}
 						{page.source === "ocr" ? " · Texterkennung" : " · Textebene des PDFs"}
 					</p>
-					<p className="whitespace-pre-wrap">{page.text || "(leer)"}</p>
+					<PageText text={page.text} />
 				</section>
 			))}
 		</div>

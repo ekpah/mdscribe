@@ -1,7 +1,7 @@
 import { convert } from "html-to-text";
 import type { TemplateLanguage } from "markdoc-md/config";
-import { DynamicMarkdocRenderer, useInfoTag } from "markdoc-md/react";
-import type { InfoProps } from "markdoc-md/react";
+import { DynamicMarkdocRenderer, useCalcTag, useInfoTag } from "markdoc-md/react";
+import type { CalcProps, InfoProps, VariableValue } from "markdoc-md/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -35,13 +35,19 @@ const toText = (html: string) =>
 		wordwrap: false,
 	}).trim();
 
-/** An `info` tag as the letter shows it, with a mark where it has no value yet. */
-const Info = (props: InfoProps) => {
-	const { display } = useInfoTag(props);
-	return display === undefined || display === ""
+/** A value as the letter shows it, numbers with a decimal comma as in the template. */
+const asText = (display: VariableValue, props: { renderUnit?: boolean; unit?: string }) =>
+	display === undefined || display === ""
 		? MISSING
-		: `${display}${props.renderUnit && props.unit ? ` ${props.unit}` : ""}`;
-};
+		: `${typeof display === "number" ? String(display).replace(".", ",") : display}${
+				props.renderUnit && props.unit ? ` ${props.unit}` : ""
+			}`;
+
+/** An `info` tag as the letter shows it, with a mark where it has no value yet. */
+const Info = (props: InfoProps) => asText(useInfoTag(props).display, props);
+
+/** A calculation as the letter shows it. */
+const Calc = (props: CalcProps) => asText(useCalcTag(props).display, props);
 
 /** Each part of the letter except the asides; empty while no tag has a value. */
 export const letterText = (
@@ -82,7 +88,7 @@ export const letterText = (
 				renderToStaticMarkup(
 					createElement(DynamicMarkdocRenderer, {
 						className: "",
-						components: { Info, LetterAi },
+						components: { Calc, Info, LetterAi, Score: Calc },
 						config: letterConfig,
 						layout: "template",
 						markdocContent: piece.markdoc,

@@ -17,9 +17,10 @@ export const openSqlite = <Tables>(filename: string): Kysely<Tables> => {
 		mkdirSync(dirname(filename), { recursive: true });
 	}
 	const database = new DatabaseSync(filename);
-	// WAL lets the page server read while a draft request writes; the timeout
-	// waits for a short write lock instead of failing.
-	database.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+	// The timeout waits for a short write lock instead of failing; it comes first, because
+	// switching a new file to WAL takes a lock too. WAL lets the page server read while a
+	// request writes.
+	database.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
 	return new Kysely<Tables>({
 		dialect: new SqliteDialect({
 			database: {

@@ -80,7 +80,9 @@ const only = fillableTags(template.content, templateLanguage)
 | --- | --- |
 | `{ type: "delta", tag, text }` | The next piece of an `ai` text while it is written |
 | `{ type: "values", origin, values, tags, emptied }` | Finished values and texts. `tags` lists what was asked for or written, and `emptied` the tags that were empty by hand and may be filled again |
-| `{ type: "error", tags, message }` | These tags could not be filled |
+| `{ type: "error", tags, message }` | These tags could not be filled. `message` is German and says why, such as a case too long for the model, but never repeats the provider's error, which holds the request |
+
+A text or the values the model cut off at its length limit do not count as written: their tags come back in an `error` event, and what streamed of them stays a `delta`. <Badge variant="success">Built</Badge>
 
 The host sends the events to the browser, one JSON object per line, and applies each with `applyEvent(current, event)`, which returns the new case. `apps/demo/src/pages/template.tsx` shows a page that does this.
 
@@ -134,6 +136,6 @@ The call triggers [`file.read`](/mdscribe/core/plugins/triggers#fileread). The b
 
 ## Templates
 
-`fill` gets the template as an object and never reads a database. A host without a library of its own can use `createTemplateStore(db)` from `@mdscribe/core/store`, which keeps templates in SQLite and has `list`, `get`, `create`, `update` and `remove`. Templates have no owner, because Core knows no users. <Badge variant="success">Built</Badge>
+`fill` gets the template as an object and never reads a database. A host without a library of its own can use `createTemplateStore(db)` from `@mdscribe/core/store`, which keeps templates in SQLite and has `list`, `get`, `create`, `update` and `remove`. `migrateCore(db, alongside)` creates its tables on each start, together with the host's own migrations in `alongside`, in one transaction, so a second process starting at the same time waits and a failed start changes nothing. Templates have no owner, because Core knows no users. <Badge variant="success">Built</Badge>
 
 `@mdscribe/core/exchange` reads and writes the text format for copying templates between installs. <Badge variant="success">Built</Badge>

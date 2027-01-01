@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { sql } from "kysely";
 import { markdocMd } from "markdoc-md/config";
 import { z } from "zod";
 
@@ -11,6 +12,7 @@ import type { FillEvent, TagValues, Value } from "../case";
 import { parseExchange, serializeTemplate } from "../exchange";
 import { ConfigError, createMdscribe, parseConfig, resolveModel, UserError } from "../index";
 import type { FillRequest, Plugin } from "../index";
+import { letterText } from "../letter";
 import { letterParts } from "../sections";
 import { createTemplateStore, migrateCore, openSqlite } from "../store";
 import type { CoreTables } from "../store";
@@ -108,6 +110,44 @@ describe("template store", () => {
 		expect(await store.remove(brief.id)).toBe(true);
 		expect(await store.remove(brief.id)).toBe(false);
 		expect(await store.get(brief.id)).toBeNull();
+	});
+
+	test("three starts at once on a new file all migrate, and a failed start changes nothing", async () => {
+		const file = join(mkdtempSync(join(tmpdir(), "mdscribe-store-")), "mdscribe.db");
+		const storeModule = join(import.meta.dir, "../store");
+		const starts = [1, 2, 3].map(() =>
+			Bun.spawn(
+				[
+					"bun",
+					"-e",
+					`import { migrateCore, openSqlite } from ${JSON.stringify(storeModule)}; await migrateCore(openSqlite(process.env.DB));`,
+				],
+				{ env: { ...process.env, DB: file }, stderr: "pipe" },
+			),
+		);
+		const failed = await Promise.all(
+			starts.map(async (start) =>
+				(await start.exited) === 0 ? "" : await new Response(start.stderr).text(),
+			),
+		);
+		expect(failed).toEqual(["", "", ""]);
+
+		const shared = openSqlite<CoreTables>(file);
+		const { rows } = await sql<{
+			n: number;
+		}>`select count(*) as n from mdscribe_core_migration`.execute(shared);
+		expect(rows[0]?.n).toBe(1);
+		// The host's migration fails, so its table and its part of the start are rolled back.
+		const start = migrateCore(shared, async () => {
+			await sql`create table host_table (id text)`.execute(shared);
+			throw new Error("host migration failed");
+		});
+		await expect(start).rejects.toThrow("host migration failed");
+		const tables = await sql<{
+			name: string;
+		}>`select name from sqlite_master where name = 'host_table'`.execute(shared);
+		expect(tables.rows).toEqual([]);
+		await shared.destroy();
 	});
 });
 
@@ -315,6 +355,8 @@ describe("fill", () => {
 	}
 	const requests: Sent[] = [];
 	let valuesStatus = 200;
+	/** How both calls end: normally, at the model's length limit, or refused because the case is too long. */
+	let ending: "stop" | "length" | "too-long" = "stop";
 	const VALUES = `\`\`\`json\n${JSON.stringify({
 		suggestions: [
 			{ field: "fev1", value: "1,25" },
@@ -343,12 +385,18 @@ describe("fill", () => {
 		fetch: async (incoming) => {
 			const body = (await incoming.json()) as Sent;
 			requests.push(body);
+			if (ending === "too-long") {
+				return Response.json(
+					{ error: { message: "This model's maximum context length is 8192 tokens." } },
+					{ status: 400 },
+				);
+			}
 			if (!body.stream) {
 				return valuesStatus === 200
 					? Response.json({
 							choices: [
 								{
-									finish_reason: "stop",
+									finish_reason: ending,
 									index: 0,
 									message: { content: VALUES, role: "assistant" },
 								},
@@ -360,9 +408,14 @@ describe("fill", () => {
 						})
 					: new Response("kaputt", { status: valuesStatus });
 			}
-			const done = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop", index: 0 }], created: 0, id: "c", model: "medgemma-2", object: "chat.completion.chunk" })}\n\n`;
+			const done = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: ending, index: 0 }], created: 0, id: "c", model: "medgemma-2", object: "chat.completion.chunk" })}\n\n`;
+			// At the length limit the model stops in the middle of a text.
+			const texts =
+				ending === "length"
+					? [TEXTS[0], ' Kollegen,{% /ai %}{% ai id="verlauf/1" %}Rasche Bes']
+					: TEXTS;
 			return new Response(
-				[...TEXTS.map((content) => chunk({ content })), done, "data: [DONE]\n\n"].join(""),
+				[...texts.map((content) => chunk({ content })), done, "data: [DONE]\n\n"].join(""),
 				{ headers: { "content-type": "text/event-stream" } },
 			);
 		},
@@ -513,7 +566,7 @@ describe("fill", () => {
 				"COPD GOLD …, Gruppe E",
 				"",
 				"## Lungenfunktion",
-				"FEV1 1.25 (50 % Soll)",
+				"FEV1 1,25 (50 % Soll)",
 				"",
 				"## Verlauf",
 				"<ki>Alter KI-Text.</ki>",
@@ -539,6 +592,16 @@ describe("fill", () => {
 		expect(hidden).not.toContain("<values>\n");
 		expect(hidden).not.toContain("Alter KI-Text");
 		expect(hidden).not.toContain("1.25");
+		expect(hidden).not.toContain("1,25");
+	});
+
+	test("writes numbers in the letter with a decimal comma, dates as they are", () => {
+		const [part] = letterText(
+			'FEV1 {% info "fev1" type="number" unit="l" /%} l, {% calc primary="p" formula="[fev1] / 2.8 * 100" round=1 /%} %, {% info "seit" /%}',
+			{ fev1: { manual: 1.25 }, seit: { manual: "14.03.2026" } },
+			templateLanguage,
+		);
+		expect(part?.text).toBe("FEV1 1,25 l, 44,6 %, 14.03.2026");
 	});
 
 	test("a section uses the result of a calculation in another one", async () => {
@@ -709,6 +772,50 @@ COPD {% condition "prozent" %}{% case lt=50 %}GOLD 3{% /case %}{% case default=t
 		valuesStatus = 200;
 		expect(events).toContainEqual({ message: expect.any(String), tags: ["fev1"], type: "error" });
 		expect(events).toContainEqual(expect.objectContaining({ tags: ["/1"], type: "values" }));
+	});
+
+	test("a text cut off at the length limit does not count as written", async () => {
+		const mdscribe = await install({});
+		ending = "length";
+		const events = await collect(mdscribe.fill(request({}, ["fev1", "/1", "verlauf/1"])));
+		ending = "stop";
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				tags: ["/1"],
+				type: "values",
+				values: { "/1": "Sehr geehrte Kollegen," },
+			}),
+		);
+		const cut = { message: expect.stringContaining("Längengrenze"), type: "error" as const };
+		expect(events).toContainEqual({ ...cut, tags: ["verlauf/1"] });
+		expect(events).toContainEqual({ ...cut, tags: ["fev1"] });
+		// Streamed while written, but never a finished value.
+		expect(JSON.stringify(events.filter((event) => event.type === "values"))).not.toContain(
+			"Rasche",
+		);
+	});
+
+	test("says when the case is too long, and logs nothing of the request", async () => {
+		const mdscribe = await install({});
+		const logged: unknown[] = [];
+		const original = console.error;
+		console.error = (...args: unknown[]) => logged.push(args);
+		ending = "too-long";
+		const events = await collect(mdscribe.fill(request({}, ["fev1", "/1"])));
+		ending = "stop";
+		console.error = original;
+		const tooLong = {
+			message: "Der Fall ist zu lang für das Modell. Kürze den Hintergrund oder lass Dateien weg.",
+			type: "error",
+		};
+		expect(events).toEqual(
+			expect.arrayContaining([
+				{ ...tooLong, tags: ["fev1"] },
+				{ ...tooLong, tags: ["/1"] },
+			]),
+		);
+		expect(events.filter((event) => event.type !== "error")).toEqual([]);
+		expect(logged).toEqual([]);
 	});
 
 	test("reads a file through the plugin it is for", async () => {

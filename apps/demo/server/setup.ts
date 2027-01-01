@@ -103,10 +103,12 @@ export const createServer = async (env: Record<string, string | undefined> = pro
 	});
 	const db = openSqlite<CoreTables>(join(settings.dataDir, "mdscribe.db"));
 	const auth = createAuth(db, settings);
-	await migrateCore(db);
-	const { runMigrations } = await getMigrations(auth.options);
-	await runMigrations();
-	await createFirstAdmin(auth, db, settings);
+	// One block, so a user command started beside the server waits instead of migrating twice.
+	await migrateCore(db, async () => {
+		const { runMigrations } = await getMigrations(auth.options);
+		await runMigrations();
+		await createFirstAdmin(auth, db, settings);
+	});
 	return {
 		auth,
 		db,

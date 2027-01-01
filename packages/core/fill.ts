@@ -1,4 +1,12 @@
-import { extractJsonMiddleware, generateText, Output, streamText, wrapLanguageModel } from "ai";
+import {
+	APICallError,
+	extractJsonMiddleware,
+	generateText,
+	Output,
+	RetryError,
+	streamText,
+	wrapLanguageModel,
+} from "ai";
 import type { LanguageModel } from "ai";
 import type { TemplateLanguage } from "markdoc-md/config";
 import { z } from "zod";
@@ -216,6 +224,9 @@ const fillValues = async function* fillValues(
 		output: Output.object({ name: "FillValues", schema: answerSchema }),
 		prompt: `${prompt.message}\n\n${valuesTask(tags)}`,
 	});
+	if (result.finishReason === "length") {
+		throw new Error(CUT_OFF);
+	}
 	const answer = answerSchema.safeParse(readAnswer(result));
 	if (!answer.success) {
 		throw new Error("Die Antwort des Modells war kein gültiges JSON.");
@@ -238,12 +249,28 @@ const fillValues = async function* fillValues(
 	};
 };
 
-/** Text per `ai` tag of a (still streaming) answer; a half-written tag at the end is held back. */
-const splitAiOutput = (output: string, sole?: string): Record<string, string> => {
-	// The model must name each text, so an `ai` tag without an id is part of the text around it.
-	const tokens = tagTokens(output, "ai").filter(
+/** What the model wrote at its length limit: cut off, so no text or value of it counts. */
+const CUT_OFF = "Das Modell hat an seiner Längengrenze aufgehört; die Antwort ist unvollständig.";
+
+// The model must name each text, so an `ai` tag without an id is part of the text around it.
+const aiTokens = (output: string) =>
+	tagTokens(output, "ai").filter(
 		({ attributes, isOpening }) => !isOpening || attributes.id !== undefined,
 	);
+
+/** The text still open at the end of an answer: a frame without its closing tag, or an unframed sole text. */
+const openText = (output: string, sole?: string): string | undefined => {
+	const tokens = aiTokens(output);
+	if (!tokens.some((token) => token.isOpening)) {
+		return sole;
+	}
+	const last = tokens.at(-1);
+	return last?.isOpening ? String(last.attributes.id) : undefined;
+};
+
+/** Text per `ai` tag of a (still streaming) answer; a half-written tag at the end is held back. */
+const splitAiOutput = (output: string, sole?: string): Record<string, string> => {
+	const tokens = aiTokens(output);
 	if (sole && !tokens.some((token) => token.isOpening)) {
 		// A single text may come without its frame; a frame being written is no text yet.
 		return output.trimStart().startsWith("{") ? {} : { [sole]: output.trim() };
@@ -270,10 +297,15 @@ const fillTexts = async function* fillTexts(
 ): AsyncGenerator<FillEvent, void> {
 	const wanted = new Set(tags.map((tag) => tag.name));
 	const sole = tags.length === 1 ? tags[0]?.name : undefined;
+	// Without its own handler, the AI SDK logs a failed call with its request, patient text included.
+	let failure: unknown;
 	const result = streamText({
 		abortSignal: request.abortSignal,
 		instructions: prompt.instructions,
 		model,
+		onError: ({ error }) => {
+			failure ??= error;
+		},
 		prompt: `${prompt.message}\n\n${textsTask(tags)}`,
 	});
 	const sent: Record<string, string> = {};
@@ -288,8 +320,12 @@ const fillTexts = async function* fillTexts(
 			}
 		}
 	}
+	if (failure !== undefined) {
+		throw failure;
+	}
+	const cutOff = (await result.finishReason) === "length" ? openText(output, sole) : undefined;
 	const written = Object.entries(splitAiOutput(output, sole)).filter(
-		([tag, text]) => wanted.has(tag) && text,
+		([tag, text]) => wanted.has(tag) && text && tag !== cutOff,
 	);
 	yield {
 		emptied,
@@ -300,7 +336,11 @@ const fillTexts = async function* fillTexts(
 	};
 	const missing = [...wanted].filter((tag) => !written.some(([name]) => name === tag));
 	if (missing.length > 0) {
-		yield { message: "Das Modell hat nicht alle Texte geschrieben.", tags: missing, type: "error" };
+		yield {
+			message: cutOff === undefined ? "Das Modell hat nicht alle Texte geschrieben." : CUT_OFF,
+			tags: missing,
+			type: "error",
+		};
 	}
 };
 
@@ -325,6 +365,25 @@ const merge = async function* merge<T>(
 	}
 };
 
+// The provider's error holds the whole request, so only its kind reaches the clinician.
+const TOO_LONG = /context|too long|too large|maximum.{0,20}length|tokens/iu;
+
+/** A failed model call as the clinician reads it. */
+const modelMessage = (error: unknown): string => {
+	const cause = RetryError.isInstance(error) ? error.lastError : error;
+	if (!APICallError.isInstance(cause)) {
+		return error instanceof Error ? error.message : String(error);
+	}
+	const status = cause.statusCode;
+	if (
+		(status === 400 || status === 413 || status === 422) &&
+		TOO_LONG.test(`${cause.message} ${cause.responseBody ?? ""}`)
+	) {
+		return "Der Fall ist zu lang für das Modell. Kürze den Hintergrund oder lass Dateien weg.";
+	}
+	return `Das Modell hat mit einem Fehler geantwortet${status ? ` (HTTP ${status})` : ""}.`;
+};
+
 // Turns a failed call into an `error` event for its tags; a stopped fill ends quietly.
 const guard = async function* guard(
 	tags: FillableTag[],
@@ -336,7 +395,7 @@ const guard = async function* guard(
 	} catch (error) {
 		if (!signal?.aborted) {
 			yield {
-				message: error instanceof Error ? error.message : String(error),
+				message: modelMessage(error),
 				tags: tags.map((tag) => tag.name),
 				type: "error",
 			};

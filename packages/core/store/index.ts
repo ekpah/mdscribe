@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import type { Kysely } from "kysely";
 import { Migrator } from "kysely/migration";
 import type { Migration } from "kysely/migration";
@@ -47,8 +48,30 @@ const migrations: Record<string, Migration> = {
 	},
 };
 
-/** Creates or updates Core's tables. Safe to run on every start. */
-export const migrateCore = async <Tables>(db: Kysely<Tables>): Promise<void> => {
+/**
+ * Creates or updates Core's tables, then runs `alongside`, such as the host's own migrations,
+ * all in one write transaction: a second process starting at the same time waits for it and
+ * finds everything done, and a failed start leaves the database as it was. Safe to run on every
+ * start. `db` must hold one connection, as `openSqlite` opens it, so `alongside` runs inside
+ * the transaction when it uses the same `db`.
+ */
+export const migrateCore = async <Tables>(
+	db: Kysely<Tables>,
+	alongside?: () => Promise<void>,
+): Promise<void> => {
+	// Kysely neither locks nor wraps migrations on SQLite, so two starts would both create tables.
+	await sql`begin immediate`.execute(db);
+	try {
+		await migrateTables(db);
+		await alongside?.();
+		await sql`commit`.execute(db);
+	} catch (error) {
+		await sql`rollback`.execute(db);
+		throw error;
+	}
+};
+
+const migrateTables = async <Tables>(db: Kysely<Tables>): Promise<void> => {
 	const migrator = new Migrator({
 		// Migrations run before the tables exist, so they see an untyped database.
 		db: db as unknown as Kysely<unknown>,
