@@ -108,7 +108,7 @@ throw new UserError("Die Aufnahme ist leer.");
 | `id` | Key under `plugins` in `mdscribe.json` and scheme of the plugin's sources, such as `documents://` | <Badge variant="success">Built</Badge> |
 | `settings` | Zod schema for the plugin's entry in `mdscribe.json`. Core checks it at start | <Badge variant="success">Built</Badge> |
 | `register(on)` | Hooks into triggers. Runs only if `mdscribe.json` lists the plugin | <Badge variant="success">Built</Badge> |
-| `schema` | The plugin's own tables, and fields it adds to Core's objects. All queries go through Core | <Badge variant="info">Decided</Badge> |
+| `schema` | The plugin's own tables, and fields it adds to Core's objects. All queries go through Core. A field without `required` is optional, unlike in better-auth, where a field without it is required | <Badge variant="info">Decided</Badge> |
 
 ## What a plugin leaves alone
 
