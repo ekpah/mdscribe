@@ -17,3 +17,21 @@ services:
     portal:
       title: MDScribe
       description: Production preview. Sign in with test@test.com / password123. Restart the app service to rebuild after changes; no hot reload.
+  demo:
+    health: /api/session
+    command: >-
+      bun run --cwd packages/markdoc-md build &&
+      cd apps/demo &&
+      bun run build &&
+      mkdir -p data &&
+      { [ -s data/.auth-secret ] || openssl rand -base64 32 > data/.auth-secret; } &&
+      export MDSCRIBE_URL="$PUBLIC_URL"
+      BETTER_AUTH_SECRET="$(cat data/.auth-secret)"
+      MDSCRIBE_CONFIG="mdscribe.dev.json"
+      MDSCRIBE_DATA_DIR="data"
+      MDSCRIBE_ADMIN_USERNAME="admin"
+      MDSCRIBE_ADMIN_PASSWORD="admin-passwort-1" &&
+      exec bun dist/main.js
+    portal:
+      title: MDScribe Demo
+      description: Demo with Gemma 4 31B through OpenRouter (OPENROUTER_API_KEY from Amp). Sign in with admin / admin-passwort-1 in a new database. Restart the demo service to rebuild after changes.
