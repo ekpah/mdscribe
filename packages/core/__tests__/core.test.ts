@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { markdocMd } from "markdoc-md/config";
 import { z } from "zod";
 
-import { applyEvent, fillableTags, letterPieces, shownValues } from "../case";
+import { applyEvent, fillableTags, letterPieces, letterVariables, shownValues } from "../case";
 import type { FillEvent, TagValues, Value } from "../case";
 import { parseExchange, serializeTemplate } from "../exchange";
 import { ConfigError, createMdscribe, parseConfig, resolveModel, UserError } from "../index";
@@ -287,6 +287,19 @@ describe("case", () => {
 const chunk = (delta: object) =>
 	`data: ${JSON.stringify({ choices: [{ delta, finish_reason: null, index: 0 }], created: 0, id: "c", model: "medgemma-2", object: "chat.completion.chunk" })}\n\n`;
 
+const request = (
+	values: FillRequest["values"] = {},
+	only?: string[],
+	content = LETTER,
+): FillRequest => ({
+	files: {},
+	background: "COPD, CRP 48",
+	only,
+	template: { content, examples: [], information: "", title: "COPD" },
+	todaysDate: "14.12.2026",
+	values,
+});
+
 describe("fill", () => {
 	interface Sent {
 		messages: { content: string; role: string }[];
@@ -311,8 +324,8 @@ describe("fill", () => {
 		'i %}{% ai id="verlauf/2" %}Tiotropium{% /ai %}',
 	];
 	const server = Bun.serve({
-		fetch: async (request) => {
-			const body = (await request.json()) as Sent;
+		fetch: async (incoming) => {
+			const body = (await incoming.json()) as Sent;
 			requests.push(body);
 			if (!body.stream) {
 				return valuesStatus === 200
@@ -370,15 +383,6 @@ describe("fill", () => {
 					}),
 				)),
 		settings,
-	});
-	const template = { content: LETTER, examples: [], information: "", title: "COPD" };
-	const request = (values: FillRequest["values"] = {}, only?: string[]): FillRequest => ({
-		files: {},
-		background: "COPD, CRP 48",
-		only,
-		template,
-		todaysDate: "14.12.2026",
-		values,
 	});
 	const sent = () => {
 		const [values, texts] = [false, true].map((stream) =>
@@ -519,6 +523,34 @@ describe("fill", () => {
 		expect(hidden).not.toContain("<values>\n");
 		expect(hidden).not.toContain("Alter KI-Text");
 		expect(hidden).not.toContain("1.25");
+	});
+
+	test("a section uses the result of a calculation in another one", async () => {
+		requests.length = 0;
+		const content = `{% section id="dx" title="Diagnosen" %}
+COPD {% condition "prozent" %}{% case lt=50 %}GOLD 3{% /case %}{% case default=true %}GOLD 2{% /case %}{% /condition %}, FEV1 {% info "prozent" type="number" /%} %
+{% /section %}
+
+{% section id="lufu" title="Lungenfunktion" %}
+{% calc primary="prozent" formula="[fev1] / [soll] * 100" round=0 /%} % Soll
+{% /section %}`;
+		const values: TagValues = { fev1: { ai: 1.25 }, soll: { manual: 2.75 } };
+		const mdscribe = await install({});
+		await collect(mdscribe.fill(request(values, undefined, content)));
+		expect(sent().values[1]).toContain("## Diagnosen\nCOPD GOLD 3, FEV1 45 %\n");
+
+		const variables = (all: TagValues) =>
+			letterVariables(content, shownValues(all), templateLanguage);
+		// A result has no origin, so pages show it as calculated, not as typed by hand.
+		expect(variables(values)).toEqual({
+			fev1: { origin: "ai", value: 1.25 },
+			prozent: 45,
+			soll: { origin: "manual", value: 2.75 },
+		});
+		expect(variables({ ...values, prozent: { manual: 62 } }).prozent).toEqual({
+			origin: "manual",
+			value: 62,
+		});
 	});
 
 	test("runs plugins in the order of mdscribe.json and gives each its settings", async () => {

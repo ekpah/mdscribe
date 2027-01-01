@@ -5,7 +5,7 @@ import type { InfoProps } from "markdoc-md/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { letterPieces, shownValues } from "./case";
+import { letterPieces, letterVariables, shownValues } from "./case";
 import type { TagValues } from "./case";
 import type { LetterText } from "./plugins";
 
@@ -55,9 +55,7 @@ export const letterText = (
 	if (Object.keys(shown).length === 0) {
 		return [];
 	}
-	const variables = Object.fromEntries(
-		Object.entries(shown).map(([name, { value }]) => [name, value]),
-	);
+	const variables = letterVariables(content, shown, { config });
 	const LetterAi = ({ name }: { name: string }) => {
 		const text = shown[name];
 		if (!text) {

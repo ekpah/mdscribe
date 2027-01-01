@@ -1,5 +1,11 @@
 import type { TemplateLanguage } from "markdoc-md/config";
-import { analyzeMarkdocTemplate, getFormulaVariables, toBooleanValue } from "markdoc-md/parse";
+import {
+	analyzeMarkdocTemplate,
+	getFormulaVariables,
+	parseMarkdocToInputs,
+	resolveCalculatedValues,
+	toBooleanValue,
+} from "markdoc-md/parse";
 import type { VariableType } from "markdoc-md/parse";
 
 import { letterParts, tagBlocks } from "./sections";
@@ -217,6 +223,33 @@ export const shownValues = (values: TagValues): Record<string, ShownValue> =>
 			];
 		}),
 	);
+
+/**
+ * What a part of the letter is rendered with: the shown values and every calculation of the whole
+ * template, so a part also knows the results of calculations that stand in another one.
+ */
+export const letterVariables = (
+	content: string,
+	shown: Record<string, ShownValue>,
+	{ config }: Pick<TemplateLanguage, "config">,
+): Record<string, ShownValue | Value> => {
+	const values = Object.fromEntries(
+		Object.entries(shown).map(([name, { value }]) => [name, value]),
+	);
+	const resolved = resolveCalculatedValues(
+		parseMarkdocToInputs(withoutAi(content), config),
+		values,
+	) as Record<string, Value | undefined>;
+	return Object.fromEntries(
+		Object.entries(resolved).flatMap(([name, value]): [string, ShownValue | Value][] => {
+			if (value === undefined) {
+				return [];
+			}
+			const state = shown[name];
+			return [[name, state ? { ...state, value } : value]];
+		}),
+	);
+};
 
 /** The case after one event of `fill`. Deltas change nothing: the host shows them while they stream. */
 export const applyEvent = (current: Case, event: FillEvent): Case => {

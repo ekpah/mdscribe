@@ -1,4 +1,10 @@
-import { applyEvent, fillableTags, letterPieces, shownValues } from "@mdscribe/core/case";
+import {
+	applyEvent,
+	fillableTags,
+	letterPieces,
+	letterVariables,
+	shownValues,
+} from "@mdscribe/core/case";
 import type { FillEvent, TagValues } from "@mdscribe/core/case";
 import { serializeTemplate } from "@mdscribe/core/exchange";
 import {
@@ -134,6 +140,10 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 	const partCopyRefs = useRef<(HTMLDivElement | null)[]>([]);
 
 	const shown = useMemo(() => shownValues(values), [values]);
+	const variables = useMemo(
+		() => letterVariables(template.content, shown, templateLanguage),
+		[shown, template.content],
+	);
 	const sectionTags = (id: string) =>
 		tags.filter((tag) => tag.sections.includes(id)).map((tag) => tag.name);
 
@@ -353,7 +363,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 												layout="template"
 												markdocContent={piece.markdoc}
 												onVariableChange={setManual}
-												variables={shown}
+												variables={variables}
 											/>
 										);
 										if (piece.id === undefined) {
@@ -434,7 +444,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 											config={LETTER_CONFIG}
 											layout="template"
 											markdocContent={letterMarkdown}
-											variables={shown}
+											variables={variables}
 										/>
 									</div>
 									{pieces.map((piece, index) => (
@@ -450,7 +460,7 @@ export const TemplatePage = ({ template }: { template: Template }) => {
 												config={LETTER_CONFIG}
 												layout="template"
 												markdocContent={piece.markdoc}
-												variables={shown}
+												variables={variables}
 											/>
 										</div>
 									))}

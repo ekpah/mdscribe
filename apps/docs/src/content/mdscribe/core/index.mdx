@@ -100,7 +100,9 @@ const current = {
 
 `shownValues(current.values)` returns the winning value of each tag and where it came from. A tag the clinician emptied stays empty until the next fill finds a value.
 
-`fillableTags`, `applyEvent` and `shownValues` come from `@mdscribe/core/case`, which also runs in the browser.
+To render the letter in parts, pass each part `letterVariables(template.content, shownValues(current.values), templateLanguage)`: it adds the result of every calculation in the template, so a condition in one section can use a calculation in another.
+
+`fillableTags`, `applyEvent`, `shownValues` and `letterVariables` come from `@mdscribe/core/case`, which also runs in the browser.
 
 ## Read a file
 
