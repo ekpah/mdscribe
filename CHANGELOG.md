@@ -171,6 +171,7 @@
 
 ### Fixed
 
+- The demo's sign-in limit is on in every mode, also for `bun run start` without `NODE_ENV=production`. The server no longer writes `X-Forwarded-For` itself; better-auth reads the address there as it intends, so behind the Caddy proxy each address has its own limit.
 - In the demo's letter and in the letter the model reads, a condition or field can use a calculation that stands in another section. Before, each section knew only its own calculations, so a condition on the predicted FEV1 showed its default case ("GOLD 2" at 45 %) on the page and to the model, while "Brief kopieren" copied the right one. `letterVariables` from `@mdscribe/core/case` adds the results of all calculations of a template to the values a page renders.
 - On the demo's letter page, changing an AI text by hand no longer offers the text it replaces as a new suggestion.
 - In the letter editor a proposal that was accepted or rejected no longer comes back when the page refreshes in the background.

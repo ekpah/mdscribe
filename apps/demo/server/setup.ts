@@ -70,6 +70,8 @@ const createAuth = (db: Kysely<CoreTables>, settings: Settings) =>
 			}),
 		},
 		plugins: [admin(), username()],
+		// better-auth limits sign-ins only with NODE_ENV=production; here always, also for `bun run start`.
+		rateLimit: { enabled: true },
 		secret: settings.secret,
 		telemetry: { enabled: false },
 	});

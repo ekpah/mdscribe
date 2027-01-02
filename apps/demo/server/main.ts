@@ -33,12 +33,6 @@ const start = async () => {
 		fetch: (request, bun) => {
 			// A model may think for minutes before its first word; Bun would hang up after 10 seconds.
 			bun.timeout(request, 0);
-			// better-auth limits sign-ins per address. A proxy names the user's; without one, it is
-			// the connection's.
-			const address = bun.requestIP(request)?.address;
-			if (address && !request.headers.has("x-forwarded-for")) {
-				request.headers.set("x-forwarded-for", address);
-			}
 			return app.fetch(request);
 		},
 		port: process.env.PORT || 3000,
