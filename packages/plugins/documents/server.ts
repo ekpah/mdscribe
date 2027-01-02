@@ -41,7 +41,84 @@ const withTimeout = (signal?: AbortSignal) =>
 		? AbortSignal.any([signal, AbortSignal.timeout(OCR_TIMEOUT_MS)])
 		: AbortSignal.timeout(OCR_TIMEOUT_MS);
 
+const datalabResultSchema = z.object({
+	markdown: z.string().nullish(),
+	result_url: z.string().nullish(),
+	status: z.string().optional(),
+	success: z.boolean().nullish(),
+});
+
+/**
+ * Datalab takes a page, answers with a request id and has the Markdown ready a few seconds
+ * later. Its results are deleted right away, because Datalab would keep them for a day.
+ */
+const recognizeWithDatalab = async (
+	image: Buffer,
+	url: string,
+	apiKey: string,
+	signal: AbortSignal,
+): Promise<string> => {
+	const base = url.replace(/\/+$/u, "");
+	const headers = { "X-API-Key": apiKey };
+	// Never forward the page and the key to a redirect target.
+	const request = (path: string, init?: RequestInit) =>
+		fetch(`${base}${path}`, { headers, redirect: "error", signal, ...init });
+	const form = new FormData();
+	form.append("file", new Blob([new Uint8Array(image)], { type: "image/jpeg" }), "page.jpg");
+	form.append("output_format", "markdown");
+	form.append("mode", "balanced");
+	// Medical documents: keep abbreviations and number formats as printed.
+	form.append("exact_transcription", "true");
+	form.append("disable_image_extraction", "true");
+	const submitted = await request("/convert", { body: form, method: "POST" });
+	if (!submitted.ok) {
+		throw new Error(`Datalab answered HTTP ${submitted.status}`);
+	}
+	const { request_id: id } = z
+		.object({ request_id: z.string().regex(/^[\w-]+$/u) })
+		.parse(await submitted.json());
+	try {
+		for (let delay = 500; ; delay = Math.min(delay * 1.5, 5000)) {
+			await Bun.sleep(delay);
+			signal.throwIfAborted();
+			// Poll the configured host, not a URL the answer names.
+			const polled = await request(`/convert/${id}`);
+			if (!polled.ok) {
+				throw new Error(`Datalab answered HTTP ${polled.status}`);
+			}
+			const result = datalabResultSchema.parse(await polled.json());
+			if (result.success === false || result.status === "failed") {
+				throw new Error("Datalab could not read the page");
+			}
+			if (result.status !== "complete") {
+				continue;
+			}
+			if (!result.result_url) {
+				return result.markdown ?? "";
+			}
+			// EU processing keeps the content behind a signed URL, which needs no key.
+			const download = new URL(result.result_url);
+			if (download.protocol !== "https:") {
+				throw new Error("Datalab named an insecure result URL");
+			}
+			const downloaded = await fetch(download, { signal });
+			return datalabResultSchema.parse(await downloaded.json()).markdown ?? "";
+		}
+	} finally {
+		void request(`/results/${id}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) }).catch(
+			() => null,
+		);
+	}
+};
+
 const createRecognizer = (ocr: Ocr, mdscribe: Documents): RecognizePage => {
+	if (ocr.type === "datalab") {
+		const apiKey = process.env[ocr.apiKeyEnv];
+		if (!apiKey) {
+			throw new Error(`OCR: environment variable ${ocr.apiKeyEnv} is not set`);
+		}
+		return (image, signal) => recognizeWithDatalab(image, ocr.url, apiKey, withTimeout(signal));
+	}
 	if (ocr.type === "model") {
 		const model = resolveModel(mdscribe.config, ocr.model);
 		return async (image, signal) => {

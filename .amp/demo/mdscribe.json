@@ -9,7 +9,10 @@
 	},
 	"plugins": {
 		"documents": {
-			"ocr": { "type": "model", "model": "openrouter/google/gemma-4-31b-it" }
+			"ocr": {
+				"type": "datalab",
+				"apiKeyEnv": "DATALAB_API_KEY"
+			}
 		}
 	}
 }

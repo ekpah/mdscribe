@@ -52,7 +52,35 @@ const modelServer = Bun.serve({
 	port: 0,
 });
 
+/** Datalab's protocol: submit, poll until complete, delete the result. */
+const datalabRequests: string[] = [];
+let datalabPolls = 0;
+const datalabServer = Bun.serve({
+	fetch: async (request) => {
+		const { pathname } = new URL(request.url);
+		datalabRequests.push(`${request.method} ${pathname} ${request.headers.get("x-api-key")}`);
+		if (request.method === "POST") {
+			const form = await request.formData();
+			return Response.json({
+				request_id: form.get("file") instanceof Blob ? "r-1" : "no-file",
+				success: true,
+			});
+		}
+		if (request.method === "DELETE") {
+			return Response.json({ success: true });
+		}
+		datalabPolls += 1;
+		return Response.json(
+			datalabPolls < 2
+				? { status: "processing" }
+				: { markdown: "| CRP | 48 mg/l |\n|---|---|", status: "complete", success: true },
+		);
+	},
+	port: 0,
+});
+
 afterAll(() => {
+	datalabServer.stop(true);
 	ocrServer.stop(true);
 	modelServer.stop(true);
 });
@@ -119,6 +147,31 @@ describe("file.read", () => {
 		expect(document.pages[0]?.text).toContain("Diagnose Pneumonie");
 		expect(document.pages[1]).toEqual({ pageNumber: 2, source: "ocr", text: "Hb 9,1 g/dl (OCR)" });
 		expect(ocrRequests).toEqual([{ auth: "Bearer secret", hasFile: true }]);
+	});
+
+	test("reads a photo with Datalab and deletes the result there", async () => {
+		datalabRequests.length = 0;
+		datalabPolls = 0;
+		process.env.DATALAB_KEY = "dl-secret";
+		const document = await readDocument(await photo(), {
+			ocr: {
+				apiKeyEnv: "DATALAB_KEY",
+				type: "datalab",
+				url: `http://127.0.0.1:${datalabServer.port}/api/v1`,
+			},
+		});
+		delete process.env.DATALAB_KEY;
+		expect(document.pages).toEqual([
+			{ pageNumber: 1, source: "ocr", text: "| CRP | 48 mg/l |\n|---|---|" },
+		]);
+		// The result is deleted without waiting for it.
+		await Bun.sleep(50);
+		expect(datalabRequests).toEqual([
+			"POST /api/v1/convert dl-secret",
+			"GET /api/v1/convert/r-1 dl-secret",
+			"GET /api/v1/convert/r-1 dl-secret",
+			"DELETE /api/v1/results/r-1 dl-secret",
+		]);
 	});
 
 	test("reads a photo with a vision model from the providers", async () => {

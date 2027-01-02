@@ -34,4 +34,4 @@ services:
       exec bun dist/main.js
     portal:
       title: MDScribe Demo
-      description: Demo with Gemma 4 31B through OpenRouter (OPENROUTER_API_KEY from Amp; model in .amp/demo/mdscribe.json). Sign in with admin / admin-passwort-1 in a new database. Restart the demo service to rebuild after changes.
+      description: Demo with Gemma 4 31B through OpenRouter and Datalab OCR (OPENROUTER_API_KEY and DATALAB_API_KEY from Amp; configured in .amp/demo/mdscribe.json). Sign in with admin / admin-passwort-1 in a new database. Restart the demo service to rebuild after changes.

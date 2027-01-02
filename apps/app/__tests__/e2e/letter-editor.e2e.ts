@@ -123,8 +123,12 @@ test("a letter shows, fills and copies the text around its sections", async ({ p
 		);
 
 		await page.getByRole("button", { name: "Brief kopieren" }).click();
-		const copied = await page.evaluate(() => navigator.clipboard.readText());
-		expect(copied.replaceAll(/\s*\n\s*/gu, "\n").trim()).toBe(`Sehr geehrte Kollegen,
+		// Copying is asynchronous, so the clipboard is read until it holds the letter.
+		const copied = () => page.evaluate(() => navigator.clipboard.readText());
+		await expect.poll(async () => {
+			const text = await copied();
+			return text.replaceAll(/\s*\n\s*/gu, "\n").trim();
+		}).toBe(`Sehr geehrte Kollegen,
 wir berichten über Erwin Beispiel, 68 Jahre, mit Atemnot, aus unserer Klinik.
 Diagnosen
 COPD. Kontrolle in 4 Wochen

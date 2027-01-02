@@ -224,49 +224,80 @@ const PdfPreview = ({ file }: { file: File }) => {
 	) : null;
 };
 
-const HTML_TABLE = /<table[\s\S]*?<\/table>/giu;
+/** A table the OCR wrote as HTML, or as Markdown rows between pipes. */
+const TABLE = /<table[\s\S]*?<\/table>|(?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,}/gmu;
+const SEPARATOR_ROW = /^\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*$/u;
 
-/** A table the OCR returned as HTML, as a table; only its cells' text is used, nothing of it runs. */
-const HtmlTable = ({ html }: { html: string }) => {
-	const rows = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("tr")];
-	return (
-		<div className="overflow-x-auto">
-			<table className="border-collapse text-xs">
-				<tbody>
-					{rows.map((row, rowIndex) => (
-						<tr key={rowIndex}>
-							{[...row.querySelectorAll("th, td")].map((cell, cellIndex) => {
-								const Cell = cell.tagName === "TH" ? "th" : "td";
-								return (
-									<Cell
-										className={cn(
-											"border px-2 py-1 text-left align-top",
-											Cell === "th" && "bg-muted font-medium",
-										)}
-										colSpan={Number(cell.getAttribute("colspan")) || undefined}
-										key={cellIndex}
-										rowSpan={Number(cell.getAttribute("rowspan")) || undefined}
-									>
-										{cell.textContent?.trim()}
-									</Cell>
-								);
-							})}
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+interface TableCell {
+	colSpan?: number;
+	header: boolean;
+	rowSpan?: number;
+	text: string;
+}
+
+/** Only the cells' text is used, so nothing of the OCR's HTML runs. */
+const htmlRows = (html: string): TableCell[][] =>
+	[...new DOMParser().parseFromString(html, "text/html").querySelectorAll("tr")].map((row) =>
+		[...row.querySelectorAll("th, td")].map((cell) => ({
+			colSpan: Number(cell.getAttribute("colspan")) || undefined,
+			header: cell.tagName === "TH",
+			rowSpan: Number(cell.getAttribute("rowspan")) || undefined,
+			text: cell.textContent?.trim() ?? "",
+		})),
 	);
+
+/** Markdown rows; the row above the `---` separator is the header. */
+const markdownRows = (markdown: string): TableCell[][] => {
+	const lines = markdown.trim().split("\n");
+	const headed = SEPARATOR_ROW.test(lines[1]?.trim() ?? "");
+	return lines
+		.filter((line) => !SEPARATOR_ROW.test(line.trim()))
+		.map((line, index) =>
+			line
+				.trim()
+				.replaceAll(/^\||\|$/gu, "")
+				.split("|")
+				.map((text) => ({ header: headed && index === 0, text: text.trim() })),
+		);
 };
 
-/** A page's text; the OCR writes tables as HTML, which show as tables. */
+const Table = ({ rows }: { rows: TableCell[][] }) => (
+	<div className="overflow-x-auto">
+		<table className="border-collapse text-xs">
+			<tbody>
+				{rows.map((row, rowIndex) => (
+					<tr key={rowIndex}>
+						{row.map(({ colSpan, header, rowSpan, text }, cellIndex) => {
+							const Cell = header ? "th" : "td";
+							return (
+								<Cell
+									className={cn(
+										"border px-2 py-1 text-left align-top",
+										header && "bg-muted font-medium",
+									)}
+									colSpan={colSpan}
+									key={cellIndex}
+									rowSpan={rowSpan}
+								>
+									{text}
+								</Cell>
+							);
+						})}
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</div>
+);
+
+/** A page's text, with the tables the OCR wrote as HTML or Markdown shown as tables. */
 const PageText = ({ text }: { text: string }) => {
 	if (!text.trim()) {
 		return <p className="text-muted-foreground">(leer)</p>;
 	}
 	const parts: ReactNode[] = [];
 	let start = 0;
-	for (const match of text.matchAll(HTML_TABLE)) {
+	for (const match of text.matchAll(TABLE)) {
 		const before = text.slice(start, match.index);
 		if (before.trim()) {
 			parts.push(
@@ -275,8 +306,14 @@ const PageText = ({ text }: { text: string }) => {
 				</p>,
 			);
 		}
-		parts.push(<HtmlTable html={match[0]} key={match.index} />);
-		start = match.index + match[0].length;
+		const [table] = match;
+		parts.push(
+			<Table
+				key={match.index}
+				rows={table.trimStart().startsWith("<") ? htmlRows(table) : markdownRows(table)}
+			/>,
+		);
+		start = match.index + table.length;
 	}
 	const rest = text.slice(start);
 	if (rest.trim()) {

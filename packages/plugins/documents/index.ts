@@ -20,6 +20,15 @@ const ocrSchema = z.discriminatedUnion("type", [
 		.strict(),
 	/** A vision model from `providers` that reads each page image. */
 	z.object({ model: modelRefSchema, type: z.literal("model") }).strict(),
+	/** Datalab's hosted OCR, which reads each page image into Markdown. */
+	z
+		.object({
+			apiKeyEnv: z.string().min(1),
+			type: z.literal("datalab"),
+			// The bare datalab.to host redirects, which keyed requests refuse to follow.
+			url: z.url().default("https://www.datalab.to/api/v1"),
+		})
+		.strict(),
 ]);
 
 const settingsSchema = z
